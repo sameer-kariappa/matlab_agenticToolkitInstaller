@@ -27,6 +27,7 @@ to set up these toolkits for your agent, from MATLAB:
 - [Connect to a MATLAB Session](#connect-to-a-matlab-session)
 - [Verify](#verify)
 - [Update the Toolkits](#update-the-toolkits)
+- [Upgrade from a Previous Installation](#upgrade-from-a-previous-installation)
 - [Options](#options)
 - [Uninstall](#uninstall)
 - [Troubleshooting](#troubleshooting)
@@ -78,7 +79,8 @@ setupMatlabAgents("Cursor")              % or "Claude", or ["Cursor", "Claude"]
 
 `setupMatlabAgents`:
 
-1. Shows the installed and latest versions of the toolkits, and asks you to confirm the install or update.
+1. Shows the installed and latest versions of the toolkits, looks for a previous installation, and asks you to
+   confirm the install or update.
 2. Downloads the Agentic Toolkit Installer and installs the MATLAB Agentic Toolkit, the Simulink Agentic
    Toolkit, and the MATLAB MCP Server.
 3. Registers the MATLAB MCP Server with each agent you choose:
@@ -87,6 +89,9 @@ setupMatlabAgents("Cursor")              % or "Claude", or ["Cursor", "Claude"]
 4. Enables the required skill groups (MATLAB Core, and Model-Based Design Core when Simulink is installed) at
    user scope.
 5. Runs checks, prints a summary, and offers to run `registerMatlabSkills`.
+
+If you used `setupAgenticToolkit` or the earlier agent-driven setup, see
+[Upgrade from a Previous Installation](#upgrade-from-a-previous-installation).
 
 ### Choose Skill Groups
 
@@ -158,6 +163,41 @@ To get the latest versions of the toolkits, including the MATLAB MCP Server, run
 It downloads the latest installer, updates the toolkits, and offers to run `registerMatlabSkills` so that you
 can enable skill groups added in the new release.
 
+## Upgrade from a Previous Installation
+
+If you set up the toolkits before the Agentic Toolkit Installer, with `setupAgenticToolkit`
+(`agenticToolkitInstaller.mltbx`) or the earlier agent-driven setup, the installer must remove that installation
+before it installs. It removes it only when you run it yourself and confirm, not when `setupMatlabAgents` runs it
+from MATLAB.
+
+`setupMatlabAgents` looks for a previous installation in step 1 and lists what it finds. If the install then
+stops, it prints the command to run with your paths filled in, which is easiest to copy. To finish:
+
+1. Close your coding agents.
+2. Run the installer that `setupMatlabAgents` downloaded. Replace `<matlabroot>` with the output of `matlabroot`
+   in MATLAB.
+
+   On macOS or Linux, in Terminal:
+   ```bash
+   ~/.matlab-agentic-setup/agentic-toolkit-installer install --skip-configure --matlab-root="<matlabroot>"
+   ```
+   For example, `--matlab-root="/Applications/MATLAB_R2026b.app"`.
+
+   On Windows, in PowerShell:
+   ```powershell
+   & "$env:USERPROFILE\.matlab-agentic-setup\agentic-toolkit-installer.exe" install --skip-configure --matlab-root="<matlabroot>"
+   ```
+   For example, `--matlab-root="C:\Program Files\MATLAB\R2026b"`. Keep the quotes: the path contains a space.
+3. When the installer asks to remove the previous installation, confirm.
+4. In MATLAB, finish the setup for the same agents:
+   ```matlab
+   setupMatlabAgents("Cursor", SkipInstall=true)   % or "Claude", or ["Cursor", "Claude"]
+   ```
+
+The installer does not remove `startup.m` lines or project-level settings from the previous installation.
+`setupMatlabAgents` offers to comment out the `startup.m` lines. For the rest, see
+[Migrate from a Previous Installation](https://github.com/matlab/simulink-agentic-toolkit/blob/main/Migrate-from-Previous-Installation.md).
+
 ## Options
 
 ### `setupMatlabAgents`
@@ -228,6 +268,7 @@ registerMatlabSkills(Name=Value)
 |---|---|
 | `shareMATLABSession` is not found | Restart MATLAB after setup, so that the toolbox the installer added is on the path. |
 | The agent does not see the MATLAB tools | Restart your agent after setup. In Cursor, check that the `matlab` MCP server is enabled in Cursor Settings. In Claude Code, run `claude mcp list`. |
+| Setup stops in step 4 because of a previous installation | Run the installer once yourself in a terminal, then run `setupMatlabAgents` again with `SkipInstall=true`. See [Upgrade from a Previous Installation](#upgrade-from-a-previous-installation). |
 | Skills from an update are missing | Run `registerMatlabSkills` again, and run `registerMatlabSkills(Scope="project")` in projects with project-scope skill groups. |
 
 ## Known Issues and Limitations
@@ -239,6 +280,10 @@ registerMatlabSkills(Name=Value)
 - Checking for the latest releases uses the GitHub API, which allows 60 unauthenticated requests per hour.
   Each check uses 4 requests. If a check fails, `registerMatlabSkills` uses the installed toolkits instead.
 - MCP servers are registered at user scope only, as in the Agentic Toolkit Installer.
+- The Agentic Toolkit Installer cannot remove a previous installation when it runs non-interactively, so
+  `setupMatlabAgents` cannot either. You run the installer once in a terminal instead. See
+  [Upgrade from a Previous Installation](#upgrade-from-a-previous-installation) and
+  [matlab/agentic-toolkit-installer#12](https://github.com/matlab/agentic-toolkit-installer/issues/12).
 
 ## Data Collection
 
