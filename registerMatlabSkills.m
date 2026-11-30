@@ -52,6 +52,11 @@ arguments
     opts.ShowBanner (1,1) logical = true
 end
 
+% These scripts need R2023a or later (Simulink Agentic Toolkit; readlines/writelines).
+if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R2023a")
+    error("registerMatlabSkills:oldRelease", "registerMatlabSkills needs MATLAB R2023a or later. This is R%s.", version("-release"));
+end
+
 listName = "chosenMatlabSkills.md";
 home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
 mainList = fullfile(home, ".agents", listName);
@@ -157,16 +162,20 @@ for k = 1:size(wanted, 1)
     if ~isfile(fullfile(src, "SKILL.md"))
         fprintf("    ? %-48s not in the installed toolkit (update it with %s)\n", name, setupName);
         counts.missing = counts.missing + 1;
+        continue
     elseif isProject && isfile(fullfile(userSkills, name, "SKILL.md"))
         counts.global = counts.global + 1;       % already registered for all projects
-    elseif isLink(dst) && samePath(linkTarget(dst), src)
+        continue
+    end
+    [dstIsLink, dstTarget] = linkInfo(dst);      % one lookup per skill, reused below
+    if dstIsLink && samePath(dstTarget, src)
         counts.already = counts.already + 1;     % already right: nothing to do or print
-    elseif isLink(dst) && (~isfolder(dst) || isOurLink(dst, toolkitsRoot))
+    elseif dstIsLink && (~isfolder(dst) || isOurLink(dst, dstTarget, toolkitsRoot))
         removeLink(dst);                         % broken, or ours pointing at an old place
         how = makeLinkOrCopy(src, dst);
         fprintf("    ~ %-48s link updated%s\n", name, ternary(how == "copied", " (copied: link failed)", ""));
         counts.(how) = counts.(how) + 1;
-    elseif isfile(fullfile(dst, ".copied-by-setup"))
+    elseif ~dstIsLink && isfile(fullfile(dst, ".copied-by-setup"))
         rmdir(dst, "s");                         % our own copy from an earlier run: refresh it
         how = makeLinkOrCopy(src, dst);
         fprintf("    ~ %-48s earlier copy refreshed (%s)\n", name, how);
@@ -184,9 +193,10 @@ for d = dir(target).'
     name = string(d.name);
     if startsWith(name, ".") || any(wanted(:, 3) == name) || any(core == name), continue; end
     p = fullfile(target, name);
-    if isLink(p) && isOurLink(p, toolkitsRoot)
+    [pIsLink, pTarget] = linkInfo(p);
+    if pIsLink && isOurLink(p, pTarget, toolkitsRoot)
         removeLink(p);
-    elseif isfile(fullfile(p, ".copied-by-setup"))
+    elseif ~pIsLink && isfile(fullfile(p, ".copied-by-setup"))   % never delete through a link
         rmdir(p, "s");
     else
         continue
@@ -324,31 +334,33 @@ end
 %% Skill links (symlinks on macOS/Linux, junctions on Windows)
 %% ======================================================================
 
-function tf = isOurLink(p, toolkitsRoot)
+function tf = isOurLink(p, target, toolkitsRoot)
 % A link made by these scripts: it points into a toolkit's skills-catalog.
-t = tidyPath(linkTarget(p));
+% target is where p points (from linkInfo).
+t = tidyPath(target);
 tf = contains(t, "skills-catalog") && ...
     (startsWith(t, tidyPath(toolkitsRoot), "IgnoreCase", ispc) || ~isfolder(p));
 end
 
-function tf = isLink(p)
-% True for a symlink or junction, even a broken one.
+function [tf, t] = linkInfo(p)
+% Whether p is a link (symlink or junction, even a broken one) and where it
+% points, from ONE outside call: readlink on macOS/Linux, PowerShell on Windows.
+% Look a path up once with this and reuse the answer: on Windows each call
+% starts PowerShell, which takes about half a second.
 if ispc
-    tf = winLinkInfo(p) ~= "";
+    [type, t] = winLinkInfo(p);
+    tf = type ~= "";
 else
-    tf = system(sprintf('test -L %s', q(p))) == 0;
-end
-end
-
-function t = linkTarget(p)
-% Where a link points ("" if p is not a link).
-if ispc
-    [~, t] = winLinkInfo(p);
-else
-    [st, t] = system(sprintf('readlink %s', q(p)));
-    if st ~= 0, t = ""; end
+    [st, t] = system(sprintf('readlink %s', q(p)));   % exit 0 only for a symlink
+    tf = st == 0;
+    if ~tf, t = ""; end
 end
 t = strtrim(string(t));
+end
+
+function tf = isLink(p)
+% True for a symlink or junction, even a broken one.
+tf = linkInfo(p);
 end
 
 function [type, target] = winLinkInfo(p)

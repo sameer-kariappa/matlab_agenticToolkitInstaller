@@ -38,9 +38,7 @@ to set up these toolkits for your agent, from MATLAB:
 
 ## Requirements
 
-- Supported versions of MATLAB:
-  - To use both MATLAB and Simulink: MATLAB R2023a or later.
-  - To use only MATLAB: MATLAB R2021a or later.
+- MATLAB R2023a or later (for both MATLAB and Simulink).
 - One or more supported AI coding agents:
   - [Cursor](https://cursor.com)
   - [Claude Code](https://claude.com/product/claude-code), or the Code tab in the Claude desktop app

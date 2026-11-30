@@ -73,6 +73,11 @@ arguments
     opts.ActionLabel (1,1) string = ""
 end
 
+% These scripts need R2023a or later (Simulink Agentic Toolkit; readlines/writelines).
+if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R2023a")
+    error("chooseMatlabSkills:oldRelease", "chooseMatlabSkills needs MATLAB R2023a or later. This is R%s.", version("-release"));
+end
+
 agentDir = ".agents";                  % lists live in <home or project>/.agents
 listName = "chosenMatlabSkills.md";
 home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));

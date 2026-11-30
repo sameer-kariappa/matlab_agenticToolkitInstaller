@@ -73,6 +73,11 @@ arguments
     opts.AskRegisterSkills (1,1) logical = true
 end
 
+% These scripts need R2023a or later (Simulink Agentic Toolkit; readlines/writelines).
+if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R2023a")
+    error("setupMatlabAgents:oldRelease", "setupMatlabAgents needs MATLAB R2023a or later. This is R%s.", version("-release"));
+end
+
 plat = detectPlatform();
 agents = checkAgents(agents, plat);
 useClaude = any(agents == "Claude");
@@ -174,12 +179,6 @@ end
 
 if ~isfolder(mlRoot)
     error("setupMatlabAgents:badRoot", "MatlabRoot does not exist: %s", mlRoot);
-end
-if isMATLABReleaseOlderThan("R2021a")
-    error("setupMatlabAgents:oldRelease", "The MATLAB Agentic Toolkit needs R2021a or later.");
-elseif hasSimulink && isMATLABReleaseOlderThan("R2023a")
-    printWarn("MATLAB + Simulink agentic workflows need R2023a or later. Continuing with MATLAB only.");
-    hasSimulink = false;
 end
 printOK("System checked.");
 summary(end+1, :) = ["2 System", "R" + rel + ternary(hasSimulink, " + Simulink", " (no Simulink)") + ", " + plat.label];
@@ -699,10 +698,11 @@ for grp = groups
         if ~isfolder(grpDir), continue; end
         for skill = string(listSkills(grpDir))
             dst = fullfile(userSkills, skill);
-            if isLink(dst) && startsWith(tidyPath(linkTarget(dst)), tidyPath(toolkits), "IgnoreCase", ispc)
+            [dstIsLink, dstTarget] = linkInfo(dst);
+            if dstIsLink && startsWith(tidyPath(dstTarget), tidyPath(toolkits), "IgnoreCase", ispc)
                 removeLink(dst);
                 n = n + 1;
-            elseif isfile(fullfile(dst, ".copied-by-setup"))
+            elseif ~dstIsLink && isfile(fullfile(dst, ".copied-by-setup"))   % never delete through a link
                 rmdir(dst, "s");
                 n = n + 1;
             end
@@ -1121,8 +1121,9 @@ function result = linkSkill(src, dst, replaceCopies, backupDir)
 % Make dst point to src, changing only what is not already right. Returns
 % "already", "new", "updated", "copied", "replaced" or "skipped".
 [~, name] = fileparts(dst);
-if isLink(dst)
-    if samePath(linkTarget(dst), src)
+[dstIsLink, dstTarget] = linkInfo(dst);          % one lookup, reused below
+if dstIsLink
+    if samePath(dstTarget, src)
         fprintf("    = %-40s already linked\n", name);
         result = "already";
         return
@@ -1131,7 +1132,7 @@ if isLink(dst)
     how = makeLinkOrCopy(src, dst);
     fprintf("    ~ %-40s link updated%s\n", name, ternary(how == "copied", " (copied: link failed)", ""));
     result = ternary(how == "copied", "copied", "updated");
-elseif isfile(fullfile(dst, ".copied-by-setup"))
+elseif ~dstIsLink && isfile(fullfile(dst, ".copied-by-setup"))
     rmdir(dst, "s");                             % our own copy from an earlier run: refresh it
     how = makeLinkOrCopy(src, dst);
     fprintf("    ~ %-40s earlier copy refreshed (%s)\n", name, how);
@@ -1154,24 +1155,25 @@ else
 end
 end
 
-function tf = isLink(p)
-% True for a symlink or junction, even a broken one.
+function [tf, t] = linkInfo(p)
+% Whether p is a link (symlink or junction, even a broken one) and where it
+% points, from ONE outside call: readlink on macOS/Linux, PowerShell on Windows.
+% Look a path up once with this and reuse the answer: on Windows each call
+% starts PowerShell, which takes about half a second.
 if ispc
-    tf = winLinkInfo(p) ~= "";
+    [type, t] = winLinkInfo(p);
+    tf = type ~= "";
 else
-    tf = system(sprintf('test -L %s', q(p))) == 0;
-end
-end
-
-function t = linkTarget(p)
-% Where a link points ("" if p is not a link).
-if ispc
-    [~, t] = winLinkInfo(p);
-else
-    [st, t] = system(sprintf('readlink %s', q(p)));
-    if st ~= 0, t = ""; end
+    [st, t] = system(sprintf('readlink %s', q(p)));   % exit 0 only for a symlink
+    tf = st == 0;
+    if ~tf, t = ""; end
 end
 t = strtrim(string(t));
+end
+
+function tf = isLink(p)
+% True for a symlink or junction, even a broken one.
+tf = linkInfo(p);
 end
 
 function [type, target] = winLinkInfo(p)
