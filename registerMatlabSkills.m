@@ -43,7 +43,7 @@ function result = registerMatlabSkills(opts)
 %                    desktop is running). false: use the choices already saved.
 %     ShowBanner     Print the title banner. Default: true.
 %
-%   See also CHOOSEMATLABSKILLS, SETUPMATLABAGENTS, STARTAGENT.
+%   See also CHOOSEMATLABSKILLS, SETUPMATLABAGENTS.
 
 arguments
     opts.Scope (1,1) string {mustBeMember(opts.Scope, ["user", "project"])} = "user"

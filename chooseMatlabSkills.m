@@ -63,7 +63,7 @@ function info = chooseMatlabSkills(opts)
 %
 %   GitHub allows 60 unauthenticated API requests per hour; one update uses 4.
 %
-%   See also REGISTERMATLABSKILLS, SETUPMATLABAGENTS, STARTAGENT.
+%   See also REGISTERMATLABSKILLS, SETUPMATLABAGENTS.
 
 arguments
     opts.Scope (1,1) string {mustBeMember(opts.Scope, ["user", "project"])} = "user"
@@ -81,7 +81,7 @@ here = string(fileparts(mfilename("fullpath")));
 mergeOldLists(mainFile, [fullfile(home, ".claude", "claudeMatlabSkills.md"), ...
     fullfile(home, ".agents", "cursorMatlabSkills.md"), fullfile(here, "claudeMatlabSkills.md"), ...
     fullfile(here, "forCursor", "cursorMatlabSkills.md")]);
-[setupAgents, setupName] = agentsForSetup(home);   % e.g. setupMatlabAgents(["Claude", "Cursor"])
+[setupAgents, setupName] = agentsForSetup(home);   % e.g. setupMatlabAgents(["Cursor", "Claude"])
 isProject = opts.Scope == "project";
 if isProject
     if ~isfolder(opts.ProjectFolder)
@@ -271,15 +271,15 @@ agents = strings(1, 0);
 if ispref("MatlabAgenticToolkits", "Agents")
     agents = string(getpref("MatlabAgenticToolkits", "Agents"));
 else
-    if isfolder(fullfile(home, ".claude")), agents(end+1) = "Claude"; end
     if isfolder(fullfile(home, ".cursor")) || isfolder("/Applications/Cursor.app") || ...
             isfile(fullfile(string(getenv("LOCALAPPDATA")), "Programs", "cursor", "Cursor.exe"))
         agents(end+1) = "Cursor";
     end
+    if isfolder(fullfile(home, ".claude")), agents(end+1) = "Claude"; end
 end
 agents = reshape(agents, 1, []);
 if isempty(agents)
-    call = "setupMatlabAgents(""Claude"" and/or ""Cursor"")";
+    call = "setupMatlabAgents(""Cursor"" and/or ""Claude"")";
 elseif isscalar(agents)
     call = "setupMatlabAgents(""" + agents + """)";
 else
@@ -644,7 +644,7 @@ if isProject
     L(end+1) = "Extra MATK / SATK skill groups for this project, on top of your main list (`~/.agents/chosenMatlabSkills.md`).";
     L(end+1) = "Groups marked `Yes (main list)` come from the main list and are always included; change them there.";
     L(end+1) = "Set **Use** to `Yes` for extra groups this project needs, then run `registerMatlabSkills(Scope=""project"")`";
-    L(end+1) = "in the project folder (or `startAgent`): it links them into `.agents/skills` here,";
+    L(end+1) = "in the project folder: it links them into `.agents/skills` here,";
     L(end+1) = "and into `.claude/skills` too when Claude Code is installed.";
 else
     L(end+1) = "# MATLAB / Simulink skills for your coding agents";

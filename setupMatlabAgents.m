@@ -1,9 +1,9 @@
 function setupInfo = setupMatlabAgents(agents, opts)
 %SETUPMATLABAGENTS  Install or update the MATLAB & Simulink Agentic Toolkits for your coding agents.
 %
-%   setupMatlabAgents("Claude")                 % Claude Code
 %   setupMatlabAgents("Cursor")                 % Cursor
-%   setupMatlabAgents(["Claude", "Cursor"])     % both
+%   setupMatlabAgents("Claude")                 % Claude Code
+%   setupMatlabAgents(["Cursor", "Claude"])     % both
 %   setupMatlabAgents(agents, Name=Value, ...)
 %   info = setupMatlabAgents(...)
 %
@@ -22,10 +22,10 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %     Step 4  Install / update the toolkits:
 %             "install --non-interactive --skip-configure", then a Before -> After table.
 %     Step 5  Set up each chosen agent's MATLAB MCP server:
-%               Claude  "claude mcp add --scope user matlab ..." (left as it is when
-%                       already right, or when the MathWorks installer manages it)
 %               Cursor  the "matlab" entry in ~/.cursor/mcp.json (other servers are
 %                       kept; a backup is saved first)
+%               Claude  "claude mcp add --scope user matlab ..." (left as it is when
+%                       already right, or when the MathWorks installer manages it)
 %     Step 6  Link the core skill groups (matlab-core, and model-based-design-core
 %             when Simulink is installed) into ~/.agents/skills, the cross-agent
 %             folder, and also into ~/.claude/skills when Claude is chosen (Claude
@@ -41,7 +41,7 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %   installer manages (they contain .mathworks-managed) are left to it.
 %
 %   The paths found here are saved with SETPREF (group "MatlabAgenticToolkits")
-%   so that CHOOSEMATLABSKILLS, REGISTERMATLABSKILLS and STARTAGENT can find
+%   so that CHOOSEMATLABSKILLS and REGISTERMATLABSKILLS can find
 %   the toolkits later.
 %
 %   Name-Value options:
@@ -60,7 +60,7 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %     AskRegisterSkills   true = at the end, ask whether to run registerMatlabSkills.
 %                         Default: true.
 %
-%   See also REGISTERMATLABSKILLS, CHOOSEMATLABSKILLS, STARTAGENT.
+%   See also REGISTERMATLABSKILLS, CHOOSEMATLABSKILLS.
 
 arguments
     agents (1,:) string = strings(1, 0)
@@ -163,13 +163,13 @@ end
 printKV("Home folder", plat.home);
 claudeExe = "";
 cursorApp = "";
-if useClaude
-    claudeExe = findClaudeCli(plat);
-    printKV("Claude Code", ternary(claudeExe == "", "not found (https://claude.com/claude-code)", claudeExe));
-end
 if useCursor
     cursorApp = findCursor();
     printKV("Cursor", ternary(cursorApp == "", "not found (https://cursor.com)", cursorApp));
+end
+if useClaude
+    claudeExe = findClaudeCli(plat);
+    printKV("Claude Code", ternary(claudeExe == "", "not found (https://claude.com/claude-code)", claudeExe));
 end
 
 if ~isfolder(mlRoot)
@@ -268,14 +268,14 @@ end
 useSimulink = hasSimulink && isfile(paths.toolsJson) && isfolder(paths.simulinkTK);
 managed = installerManaged(after.storage);
 
-% Remember everything for chooseMatlabSkills, registerMatlabSkills and startAgent.
+% Remember everything for chooseMatlabSkills and registerMatlabSkills.
 if ispref('ClaudeAgenticToolkits'), rmpref('ClaudeAgenticToolkits'); end   % older name
 setpref('MatlabAgenticToolkits', ...
     {'StorageFolder', 'ToolkitsFolder', 'MatlabToolkit', 'SimulinkToolkit', 'McpServer', ...
      'ToolsJson', 'InstallerPath', 'MatlabRoot', 'UseSimulink', 'Agents', 'SetupDate'}, ...
     {paths.storage, paths.toolkits, paths.matlabTK, paths.simulinkTK, paths.mcpServer, ...
      paths.toolsJson, installer, mlRoot, useSimulink, cellstr(agents), char(datetime("now"))});
-printOK("Saved the paths for chooseMatlabSkills, registerMatlabSkills and startAgent.");
+printOK("Saved the paths for chooseMatlabSkills and registerMatlabSkills.");
 summary(end+1, :) = ["4 Install toolkits", ternary(opts.SkipInstall, "skipped (SkipInstall)", ...
     strjoin([versionOf(after.versions, "matlab-agentic-toolkit"), versionOf(after.versions, "simulink-agentic-toolkit")], ", "))];
 
@@ -285,10 +285,6 @@ serverArgs = strings(1, 0);
 if useSimulink, serverArgs(end+1) = "--extension-file=" + paths.toolsJson; end
 serverArgs(end+1) = "--matlab-root=" + mlRoot;   % the agent starts the server: point it at this MATLAB
 mcpFile = fullfile(plat.home, ".cursor", "mcp.json");
-if useClaude
-    fprintf("\n  Claude Code\n");
-    summary(end+1, :) = ["5 Claude Code MCP", setupClaudeMcp(claudeExe, paths.mcpServer, serverArgs, managed.claudeMcp)];
-end
 if useCursor
     fprintf("\n  Cursor\n");
     printKV("MCP config", mcpFile);
@@ -306,6 +302,10 @@ if useCursor
             fprintf("\n%s\n\n", indent(mcpEntryText(paths.mcpServer, serverArgs)));
             summary(end+1, :) = ["5 Cursor MCP", "WARN: not configured"];
     end
+end
+if useClaude
+    fprintf("\n  Claude Code\n");
+    summary(end+1, :) = ["5 Claude Code MCP", setupClaudeMcp(claudeExe, paths.mcpServer, serverArgs, managed.claudeMcp)];
 end
 
 %% ---------------------------------------------------------------- Step 6
@@ -351,6 +351,12 @@ for dirName = dirsToLink
     end
     tests(end+1, :) = testRow(nBad == 0 && nOK > 0, "Core skills in ~/" + dirName, sprintf("%d OK, %d missing", nOK, nBad)); %#ok<AGROW>
 end
+if useCursor
+    tests(end+1, :) = [ternary(cursorApp ~= "", "PASS", "WARN"), "Cursor installed", ...
+        ternary(cursorApp ~= "", cursorApp, "not found: install Cursor")];
+    [ok, detail] = checkCursorMcp(mcpFile, paths.mcpServer);
+    tests(end+1, :) = testRow(ok, "Cursor MCP in mcp.json", detail);
+end
 if useClaude
     if claudeExe == ""
         tests(end+1, :) = ["WARN", "Claude Code MCP server", "Claude Code CLI not found"];
@@ -363,12 +369,6 @@ if useClaude
             tests(end+1, :) = [ternary(connected, "PASS", "WARN"), "Claude Code MCP connects", reg.status];
         end
     end
-end
-if useCursor
-    tests(end+1, :) = [ternary(cursorApp ~= "", "PASS", "WARN"), "Cursor installed", ...
-        ternary(cursorApp ~= "", cursorApp, "not found: install Cursor")];
-    [ok, detail] = checkCursorMcp(mcpFile, paths.mcpServer);
-    tests(end+1, :) = testRow(ok, "Cursor MCP in mcp.json", detail);
 end
 rehash toolboxcache
 hasShare = exist("shareMATLABSession", "file") > 0;
@@ -393,15 +393,15 @@ if nFail > 0
 end
 fprintf("\n  Next:\n");
 fprintf("   - Restart MATLAB (so the toolbox the installer added is on the path).\n");
-if useClaude
-    fprintf("   - Quit and reopen Claude Code (desktop app or CLI) so it loads the MCP server and skills.\n");
-end
 if useCursor
     fprintf("   - Quit and reopen Cursor; in Cursor Settings check that the ""matlab"" MCP server is enabled.\n");
     if ~isempty(otherAgents)
         fprintf("   - In Cursor, turn off Settings > Chat > Third-Party Imports >\n");
         fprintf("     ""Include Third-Party Plugins, Skills, and Other Configs"" so skills don't appear twice.\n");
     end
+end
+if useClaude
+    fprintf("   - Quit and reopen Claude Code (desktop app or CLI) so it loads the MCP server and skills.\n");
 end
 fprintf(['   - Test MATLAB:   "Create a variable named k with a value of 5 in the MATLAB workspace,\n' ...
     '                     then plot a sine wave whose amplitude is the value of k."\n' ...
@@ -435,22 +435,22 @@ end
 %% ======================================================================
 
 function agents = checkAgents(agents, plat)
-% The agents to set up, spelled "Claude" / "Cursor". There is no default.
-known = ["Claude", "Cursor"];
+% The agents to set up, spelled "Cursor" / "Claude". There is no default.
+known = ["Cursor", "Claude"];
 found = strings(1, 0);
-if findClaudeCli(plat) ~= "" || isfolder(fullfile(plat.home, ".claude")), found(end+1) = "Claude"; end
 if findCursor() ~= "", found(end+1) = "Cursor"; end
+if findClaudeCli(plat) ~= "" || isfolder(fullfile(plat.home, ".claude")), found(end+1) = "Claude"; end
 foundText = ternary(isempty(found), "none", strjoin(found, ", "));
 if isempty(agents)
     error("setupMatlabAgents:noAgents", ['Say which coding agents to set up, for example:\n' ...
-        '    setupMatlabAgents("Claude")\n    setupMatlabAgents("Cursor")\n' ...
-        '    setupMatlabAgents(["Claude", "Cursor"])\nFound on this computer: %s.'], foundText);
+        '    setupMatlabAgents("Cursor")\n    setupMatlabAgents("Claude")\n' ...
+        '    setupMatlabAgents(["Cursor", "Claude"])\nFound on this computer: %s.'], foundText);
 end
 out = strings(1, 0);
 for a = agents
     hit = known(strcmpi(known, a) | (strcmpi(a, "Claude Code") & known == "Claude"));
     if isempty(hit)
-        error("setupMatlabAgents:unknownAgent", "Unknown agent ""%s"". Use ""Claude"" and/or ""Cursor"".", a);
+        error("setupMatlabAgents:unknownAgent", "Unknown agent ""%s"". Use ""Cursor"" and/or ""Claude"".", a);
     end
     out(end+1) = hit; %#ok<AGROW>
 end
