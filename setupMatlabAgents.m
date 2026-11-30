@@ -14,13 +14,18 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %   The toolkits are replaced in place; nothing is uninstalled.
 %
 %     Step 1  Existing toolkits: show installed vs latest versions and what will be
-%             replaced, then ask once: Install/Update or Cancel. Also checks
-%             startup.m for lines from an old manual SATK setup.
+%             replaced, then ask once: Install/Update or Cancel. Also looks for a
+%             previous installation (setupAgenticToolkit or the earlier
+%             agent-driven setup), which the installer must remove first, and
+%             checks startup.m for lines from an old manual SATK setup.
 %     Step 2  System: MATLAB version, Simulink (version, licence), OS and version,
 %             and which of the chosen agents are installed.
 %     Step 3  Download the latest Agentic Toolkit Installer for this OS.
 %     Step 4  Install / update the toolkits:
 %             "install --non-interactive --skip-configure", then a Before -> After table.
+%             The installer will not remove a previous installation when it runs
+%             non-interactively. If it stops for that reason, setup explains why and
+%             gives the command to run once in a terminal, then how to finish.
 %     Step 5  Set up each chosen agent's MATLAB MCP server:
 %               Cursor  the "matlab" entry in ~/.cursor/mcp.json (other servers are
 %                       kept; a backup is saved first)
@@ -103,6 +108,8 @@ before = readInstalled(plat, setupDir, opts.InstallerPath);
 printKV("Installed in", ternary(before.storage == "", "(nothing installed yet)", before.storage));
 managed = installerManaged(before.storage);
 reportManaged(managed, useClaude);
+previous = findPreviousInstall(plat);
+reportPreviousInstall(previous);
 printInfo("Checking GitHub for the latest releases ...");
 latest = latestReleases([components.repo]);
 fprintf("\n  %-27s %-16s %-16s %s\n", "Component", "Installed", "Latest", "Action");
@@ -147,7 +154,7 @@ end
 fprintf("\n");
 checkStartupFile(opts.FixStartup);
 summary(end+1, :) = ["1 Existing toolkits", ternary(before.storage == "", "first install", ...
-    sprintf("%d to install or replace", nChanges))];
+    sprintf("%d to install or replace", nChanges)) + ternary(isempty(previous), "", ", previous installation found")];
 
 %% ---------------------------------------------------------------- Step 2
 printStep(2, "System");
@@ -226,9 +233,20 @@ if ~opts.SkipInstall
     if opts.DisableTelemetry, cmd = cmd + " --disable-telemetry"; end
     printInfo("Running the installer (this can take a few minutes; its output follows):");
     fprintf("\n");
-    status = system(char(cmd), "-echo");
+    [status, out] = system(char(cmd), "-echo");
     fprintf("\n");
     if status ~= 0
+        % The installer will not remove a previous installation unattended
+        % (matlab/agentic-toolkit-installer issue #12).
+        if ~isempty(regexp(out, "(?i)previous install|migrat", "once"))
+            printPreviousInstallHelp(installer, mlRoot, plat, agents, opts);
+            error("setupMatlabAgents:previousInstall", ...
+                "The installer must remove a previous installation first. Follow the steps above.");
+        end
+        if ~isempty(previous)
+            printInfo("Step 1 found a previous installation. If the output above is about it, run the");
+            printInfo("installer yourself once in a terminal: " + q(installer) + " install --skip-configure");
+        end
         error("setupMatlabAgents:installFailed", ...
             "The installer exited with code %d. See its output above.", status);
     end
@@ -788,6 +806,144 @@ try
 catch
     % keep "version unknown"
 end
+end
+
+function found = findPreviousInstall(plat)
+% Look for a toolkit installation from before the Agentic Toolkit Installer: the
+% setupAgenticToolkit installer (agenticToolkitInstaller.mltbx) or the earlier
+% agent-driven setup. These are the items MathWorks lists in "Migrate from a
+% Previous Installation" (simulink-agentic-toolkit repository). The installer
+% refuses to install over them with --non-interactive. Only looks; changes nothing.
+% Returns an N-by-2 string array: [what, where].
+found = strings(0, 2);
+home = plat.home;
+
+% Folders and files the old setups created.
+oldFolders = [ ...
+    "setupAgenticToolkit install folder",   string(fullfile(home, ".matlab", "agentic-toolkits")); ...
+    "Agent-driven setup folder",            string(fullfile(home, ".simulink-agentic-toolkit"))];
+for k = 1:size(oldFolders, 1)
+    if isfolder(oldFolders(k, 2)), found(end+1, :) = oldFolders(k, :); end %#ok<AGROW>
+end
+d = dir(fullfile(home, ".local", "bin", "matlab-mcp-core-server*"));
+for k = 1:numel(d)
+    found(end+1, :) = ["Agent-driven setup MCP server", string(fullfile(d(k).folder, d(k).name))]; %#ok<AGROW>
+end
+
+% Add-ons from the old setup. (The current installer's toolbox is called
+% "MATLAB MCP Server Toolbox", so it does not match.)
+try
+    addons = matlab.addons.installedAddons;
+    old = ["MathWorks Agentic Toolkit Setup", "MATLAB MCP Core Server Toolbox"];
+    for name = reshape(intersect(old, string(addons.Name)), 1, [])
+        found(end+1, :) = ["MATLAB add-on", name]; %#ok<AGROW>
+    end
+catch
+    % add-on list not available: skip this check
+end
+
+% Skill links that point into an old installation (one outside call per folder).
+for dirName = [".agents", ".claude", ".copilot"]
+    skills = fullfile(home, dirName, "skills");
+    if ~isfolder(skills), continue; end
+    links = listLinks(skills);
+    old = links(isOldInstallPath(links(:, 2)), :);
+    if ~isempty(old)
+        found(end+1, :) = [sprintf("%d skill link(s) to the old install", size(old, 1)), string(skills)]; %#ok<AGROW>
+    end
+end
+
+% Agent MCP configurations that still start the old MCP server.
+mcpFiles = string(fullfile(home, [".claude.json", ".cursor/mcp.json", ".copilot/mcp-config.json", ...
+    ".codex/config.toml", ".gemini/settings.json"]));
+if plat.isMac
+    mcpFiles(end+1) = fullfile(home, "Library", "Application Support", "Code", "User", "mcp.json");
+elseif plat.isWindows
+    mcpFiles(end+1) = fullfile(getenv("APPDATA"), "Code", "User", "mcp.json");
+else
+    mcpFiles(end+1) = fullfile(home, ".config", "Code", "User", "mcp.json");
+end
+for f = mcpFiles
+    if isfile(f) && isOldInstallPath(replace(fileread(f), "\\", "\"))
+        found(end+1, :) = ["MCP server entry for the old install", f]; %#ok<AGROW>
+    end
+end
+end
+
+function tf = isOldInstallPath(txt)
+% True where the text names a path from the old setups.
+txt = lower(replace(string(txt), "\", "/"));
+tf = contains(txt, ["/.matlab/agentic-toolkits", "/.simulink-agentic-toolkit", "matlab-mcp-core-server"]);
+end
+
+function links = listLinks(folder)
+% [path, target] of every link (symlink or junction) directly in folder.
+links = strings(0, 2);
+if ispc
+    lit = replace(string(folder), "'", "''");
+    cmd = "powershell -NoProfile -NonInteractive -Command ""Get-ChildItem -LiteralPath '" + lit + ...
+        "' -Force -ErrorAction SilentlyContinue | Where-Object { $_.LinkType } | ForEach-Object { $_.FullName + [char]9 + ($_.Target -join ';') }""";
+else
+    cmd = "for f in " + q(folder) + "/*; do [ -L ""$f"" ] && printf '%s\t%s\n' ""$f"" ""$(readlink ""$f"")""; done; true";
+end
+[st, out] = system(char(cmd));
+if st ~= 0, return; end
+for ln = splitlines(strtrim(string(out))).'
+    parts = split(ln, char(9));
+    if numel(parts) == 2, links(end+1, :) = parts.'; end %#ok<AGROW>
+end
+end
+
+function reportPreviousInstall(found)
+% Step 1: say what was found and what it means for the install in step 4.
+if isempty(found)
+    printOK("No previous installation (setupAgenticToolkit or agent-driven setup) found.");
+    return
+end
+printWarn("Found a previous installation of the toolkits (setupAgenticToolkit or the earlier agent-driven setup):");
+for k = 1:size(found, 1)
+    fprintf("      - %-38s %s\n", found(k, 1), found(k, 2));
+end
+printInfo("The MathWorks installer must remove it before it installs, and it does that only when");
+printInfo("you run it yourself in a terminal. If step 4 stops because of this, setup shows you how.");
+fprintf("\n");
+end
+
+function printPreviousInstallHelp(installer, mlRoot, plat, agents, opts)
+% Step 4 stopped: the installer will not remove a previous installation unattended.
+cmd = q(installer) + " install --skip-configure --matlab-root=" + q(mlRoot);
+if opts.DisableTelemetry, cmd = cmd + " --disable-telemetry"; end
+if plat.isWindows
+    terminal = "PowerShell";
+    cmd = "& " + cmd;
+elseif plat.isMac
+    terminal = "Terminal";
+else
+    terminal = "a terminal";
+end
+rerun = "setupMatlabAgents([""" + strjoin(agents, """, """) + """], SkipInstall=true";
+if mlRoot ~= string(matlabroot), rerun = rerun + ", MatlabRoot=""" + mlRoot + """"; end
+rerun = rerun + ")";
+guide = "https://github.com/matlab/simulink-agentic-toolkit/blob/main/Migrate-from-Previous-Installation.md";
+
+fprintf("\n");
+printWarn("It seems a previous installation of the toolkits is on this computer.");
+fprintf(['\n' ...
+    '  The newer MathWorks Agentic Toolkit Installer (v0.4.0, released 19 November 2026,\n' ...
+    '  and later) requires older installations, made with setupAgenticToolkit or the\n' ...
+    '  earlier agent-driven setup, to be deleted before it installs the toolkits. The\n' ...
+    '  installer deletes them for you, but only as part of a manual install, where you\n' ...
+    '  confirm the removal. It cannot do this when it is started from MATLAB.\n\n' ...
+    '  To finish the install:\n\n' ...
+    '    1. Close your coding agents (Cursor, Claude Code, and any others).\n\n' ...
+    '    2. Open %s and run this command:\n\n' ...
+    '         %s\n\n' ...
+    '    3. When the installer asks to remove the previous installation, confirm.\n\n' ...
+    '    4. Back in MATLAB, finish the setup:\n\n' ...
+    '         %s\n\n' ...
+    '  For what the installer removes, and what you still need to clean up yourself, see:\n' ...
+    '  <a href="matlab:web(''%s'',''-browser'')">Migrate from a Previous Installation</a>\n\n'], ...
+    terminal, cmd, rerun, guide);
 end
 
 function checkStartupFile(fix)
