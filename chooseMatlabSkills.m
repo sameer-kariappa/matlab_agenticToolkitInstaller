@@ -440,7 +440,8 @@ end
 home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
 cands = [cands, ...
     fullfile(home, "Library", "Application Support", "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...
-    fullfile(string(getenv("LOCALAPPDATA")), "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...
+    fullfile(string(getenv("APPDATA")), "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...       % Windows (Roaming)
+    fullfile(string(getenv("LOCALAPPDATA")), "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...  % fallback
     fullfile(home, ".local", "share", "MathWorks", "Agentic Toolkits", "v1", "toolkits")];
 for c = cands
     if isfolder(c), root = c; return; end
