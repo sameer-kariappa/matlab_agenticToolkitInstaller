@@ -50,24 +50,22 @@ to set up these toolkits for your agent, from MATLAB:
 
 ## Get Started
 
-### Install This Repository
+### Download This Repository
 
-Clone this repository:
+You do not need to clone this repository. Download its contents as a ZIP file instead:
 
-```bash
-git clone https://github.com/sameer-kariappa/matlab_agenticToolkitInstaller.git
-```
+1. [Download the ZIP file](https://github.com/sameer-kariappa/matlab_agenticToolkitInstaller/archive/refs/heads/main.zip),
+   or on the repository page, click **Code > Download ZIP**.
+2. Extract the ZIP file to a folder of your choice. This creates a folder named
+   `matlab_agenticToolkitInstaller-main`.
 
-In MATLAB, add the repository folder to the path and save the path, so that it is available every time
+In MATLAB, add the extracted folder to the path and save the path, so that it is available every time
 MATLAB starts:
 
 ```matlab
-addpath("<clone folder>")
+addpath("<extracted folder>")
 savepath
 ```
-
-If `savepath` fails (for example, because MATLAB cannot write its path file), add the `addpath` line to your
-[`startup.m`](https://www.mathworks.com/help/matlab/ref/startup.html) file instead.
 
 ### Install the Toolkits
 
@@ -259,7 +257,7 @@ registerMatlabSkills(Name=Value)
 4. Delete the MATLAB and Simulink skill links from `~/.agents/skills` and `~/.claude/skills`, and from the
    `.agents/skills` and `.claude/skills` folders of any project. Deleting a link does not change the toolkits.
 5. In MATLAB, run `rmpref("MatlabAgenticToolkits")`.
-6. Delete `~/.matlab-agentic-setup/`, `~/.agents/chosenMatlabSkills.md`, and the repository folder. Then
+6. Delete `~/.matlab-agentic-setup/`, `~/.agents/chosenMatlabSkills.md`, and the extracted folder. Then
    remove the folder from the MATLAB path and run `savepath`.
 
 ## Troubleshooting
