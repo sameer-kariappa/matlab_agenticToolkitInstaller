@@ -409,7 +409,11 @@ if nFail > 0
     printWarn("Some tests failed: see Step 7 above.");
 end
 fprintf("\n  Next:\n");
-fprintf("   - Restart MATLAB (so the toolbox the installer added is on the path).\n");
+fprintf("   - Restart MATLAB now, before anything else: the toolboxes the installer added are on the\n");
+fprintf("     path only after a restart (until then shareMATLABSession and satk_doctor may not be found).\n");
+if useSimulink
+    fprintf("   - After the restart, run satk_doctor in MATLAB and fix anything it reports.\n");
+end
 if useCursor
     fprintf("   - Quit and reopen Cursor; in Cursor Settings check that the ""matlab"" MCP server is enabled.\n");
     if ~isempty(otherAgents)
@@ -420,7 +424,8 @@ end
 if useClaude
     fprintf("   - Quit and reopen Claude Code (desktop app or CLI) so it loads the MCP server and skills.\n");
 end
-fprintf(['   - Test MATLAB:   "Create a variable named k with a value of 5 in the MATLAB workspace,\n' ...
+fprintf(['   - Then run the verification tests (ask your agent):\n' ...
+    '   - Test MATLAB:   "Create a variable named k with a value of 5 in the MATLAB workspace,\n' ...
     '                     then plot a sine wave whose amplitude is the value of k."\n' ...
     '   - Test Simulink: "Open the Simulink example sldemo_househeat in MATLAB using\n' ...
     '                     openExample("simulink_general/sldemo_househeatExample"),\n' ...
@@ -522,6 +527,7 @@ function counts = linkCoreSkills(groups, userSkills, managedGroups, replaceCopie
 % Link the core skill groups into one skills folder (groups the installer manages
 % there are left to it).
 if ~isfolder(userSkills), mkdir(userSkills); end
+known = linkMap(userSkills);                     % one lookup for the whole folder
 counts = struct("already", 0, "new", 0, "updated", 0, "copied", 0, "replaced", 0, "skipped", 0, "managed", 0);
 for g = 1:numel(groups)
     grp = groups{g};
@@ -540,7 +546,7 @@ for g = 1:numel(groups)
     end
     fprintf("    Group: %s\n", grpName);
     for s = 1:numel(skills)
-        r = linkSkill(fullfile(grp, skills{s}), fullfile(userSkills, skills{s}), replaceCopies, backupDir);
+        r = linkSkill(fullfile(grp, skills{s}), fullfile(userSkills, skills{s}), replaceCopies, backupDir, known);
         counts.(r) = counts.(r) + 1;
     end
 end
@@ -710,13 +716,15 @@ function n = handBackToInstaller(groups, toolkits, userSkills)
 % installer manages, so the installer can put its copies back. Anything else in
 % ~/.claude/skills is left alone.
 n = 0;
+if isempty(groups) || ~isfolder(userSkills), return; end
+known = linkMap(userSkills);                     % one lookup for the whole folder
 for grp = groups
     for repo = ["matlab-agentic-toolkit", "simulink-agentic-toolkit"]
         grpDir = fullfile(toolkits, repo, "skills-catalog", grp);
         if ~isfolder(grpDir), continue; end
         for skill = string(listSkills(grpDir))
             dst = fullfile(userSkills, skill);
-            [dstIsLink, dstTarget] = linkInfo(dst);
+            [dstIsLink, dstTarget] = lookupLink(known, dst);
             if dstIsLink && startsWith(tidyPath(dstTarget), tidyPath(toolkits), "IgnoreCase", ispc)
                 removeLink(dst);
                 n = n + 1;
@@ -737,7 +745,8 @@ function folders = defaultStorageFolders(plat)
 % Where the Agentic Toolkit Installer keeps its data by default on each OS.
 folders = [ ...
     string(fullfile(plat.home, "Library", "Application Support", "MathWorks", "Agentic Toolkits", "v1")), ...
-    string(fullfile(getenv("LOCALAPPDATA"), "MathWorks", "Agentic Toolkits", "v1")), ...
+    string(fullfile(getenv("APPDATA"), "MathWorks", "Agentic Toolkits", "v1")), ...        % Windows (Roaming)
+    string(fullfile(getenv("LOCALAPPDATA"), "MathWorks", "Agentic Toolkits", "v1")), ...   % fallback
     string(fullfile(plat.home, ".local", "share", "MathWorks", "Agentic Toolkits", "v1"))];
 saved = savedPref("StorageFolder");
 if saved ~= "", folders = [saved, folders]; end
@@ -876,22 +885,60 @@ txt = lower(replace(string(txt), "\", "/"));
 tf = contains(txt, ["/.matlab/agentic-toolkits", "/.simulink-agentic-toolkit", "matlab-mcp-core-server"]);
 end
 
-function links = listLinks(folder)
-% [path, target] of every link (symlink or junction) directly in folder.
+function [links, ok] = listLinks(folder)
+% [path, target] of every link (symlink or junction, even a broken one) directly
+% in folder, from ONE outside call. ok is false when the call itself failed.
 links = strings(0, 2);
+if ~isfolder(folder), ok = true; return; end
 if ispc
     lit = replace(string(folder), "'", "''");
     cmd = "powershell -NoProfile -NonInteractive -Command ""Get-ChildItem -LiteralPath '" + lit + ...
         "' -Force -ErrorAction SilentlyContinue | Where-Object { $_.LinkType } | ForEach-Object { $_.FullName + [char]9 + ($_.Target -join ';') }""";
 else
-    cmd = "for f in " + q(folder) + "/*; do [ -L ""$f"" ] && printf '%s\t%s\n' ""$f"" ""$(readlink ""$f"")""; done; true";
+    cmd = "for f in " + q(folder) + "/* " + q(folder) + "/.[!.]*; do [ -L ""$f"" ] && printf '%s\t%s\n' ""$f"" ""$(readlink ""$f"")""; done; true";
 end
 [st, out] = system(char(cmd));
-if st ~= 0, return; end
+ok = st == 0;
+if ~ok, return; end
 for ln = splitlines(strtrim(string(out))).'
     parts = split(ln, char(9));
-    if numel(parts) == 2, links(end+1, :) = parts.'; end %#ok<AGROW>
+    if numel(parts) == 2
+        t = extractBefore(parts(2) + ";", ";");              % first target only
+        t = regexprep(t, "^\\\\\?\?\\", "");                % junctions: drop the \??\ prefix
+        links(end+1, :) = [parts(1), t]; %#ok<AGROW>
+    end
 end
+end
+
+function m = linkMap(folder)
+% Every link directly in folder, looked up ONCE: a map from entry name to target.
+% Pass it to lookupLink instead of calling linkInfo for each entry: on Windows
+% each linkInfo call starts PowerShell (about half a second), this starts it
+% once per folder. Returns [] if the listing failed, and lookupLink then falls
+% back to linkInfo.
+[links, ok] = listLinks(folder);
+if ~ok, m = []; return; end
+m = containers.Map('KeyType', 'char', 'ValueType', 'char');
+for k = 1:size(links, 1)
+    m(linkKey(links(k, 1))) = char(links(k, 2));
+end
+end
+
+function [tf, t] = lookupLink(m, p)
+% Like linkInfo(p), but from a map made by linkMap for p's folder.
+if ~isa(m, 'containers.Map')
+    [tf, t] = linkInfo(p);
+    return
+end
+key = linkKey(p);
+tf = isKey(m, key);
+if tf, t = strtrim(string(m(key))); else, t = ""; end
+end
+
+function key = linkKey(p)
+[~, n, e] = fileparts(string(p));
+key = char(n + e);
+if ispc, key = lower(key); end    % Windows file names ignore case
 end
 
 function reportPreviousInstall(found)
@@ -1273,11 +1320,12 @@ names = {d.name};
 names = names(cellfun(@(n) isfile(fullfile(groupDir, n, "SKILL.md")), names));
 end
 
-function result = linkSkill(src, dst, replaceCopies, backupDir)
+function result = linkSkill(src, dst, replaceCopies, backupDir, known)
 % Make dst point to src, changing only what is not already right. Returns
-% "already", "new", "updated", "copied", "replaced" or "skipped".
+% "already", "new", "updated", "copied", "replaced" or "skipped". known is the
+% linkMap of dst's folder, so no outside call is needed to check dst.
 [~, name] = fileparts(dst);
-[dstIsLink, dstTarget] = linkInfo(dst);          % one lookup, reused below
+[dstIsLink, dstTarget] = lookupLink(known, dst);
 if dstIsLink
     if samePath(dstTarget, src)
         fprintf("    = %-40s already linked\n", name);
