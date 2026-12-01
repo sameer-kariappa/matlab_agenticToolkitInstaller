@@ -88,6 +88,9 @@ setupMatlabAgents("Cursor")              % or "Claude", or ["Cursor", "Claude"]
    user scope.
 5. Runs checks, prints a summary, and offers to run `registerMatlabSkills`.
 
+When setup finishes, [restart MATLAB and run `satk_doctor`](#restart-matlab-and-check-the-setup) before you
+verify the setup.
+
 If you used `setupAgenticToolkit` or the earlier agent-driven setup, see
 [Upgrade from a Previous Installation](#upgrade-from-a-previous-installation).
 
@@ -125,6 +128,21 @@ registerMatlabSkills(Scope="project")
 
 This enables the additional skill groups at **project scope**, on top of your user-scope skill groups.
 
+### Restart MATLAB and Check the Setup
+
+After `setupMatlabAgents` finishes, restart MATLAB. The installer adds toolboxes to MATLAB, and they are on
+the path only after a restart. Until then, `shareMATLABSession` and `satk_doctor` might not be found.
+
+After MATLAB restarts, run this command:
+
+```matlab
+satk_doctor
+```
+
+`satk_doctor` checks the toolkit's MATLAB tools, the MATLAB path, and MATLAB session sharing. It is part of
+the Simulink Agentic Toolkit, so it is available only when Simulink is installed. Fix any problems it reports,
+then [verify the setup](#verify).
+
 ## Connect to a MATLAB Session
 
 By default, your agent creates a new MATLAB session when you call it. To connect your agent to an existing
@@ -144,7 +162,8 @@ recently ran this command. You can also add this command to your
 
 ## Verify
 
-Restart your agent, then ask it:
+Before you verify, [restart MATLAB and run `satk_doctor`](#restart-matlab-and-check-the-setup).
+Then restart your agent and ask it:
 
 - To test MATLAB:
   ```

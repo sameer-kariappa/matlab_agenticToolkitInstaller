@@ -155,6 +155,7 @@ function counts = linkInto(target, userSkills, isProject, wanted, core, toolkits
 % longer wanted, and report.
 counts = struct("already", 0, "linked", 0, "copied", 0, "removed", 0, "exists", 0, "global", 0, "missing", 0);
 if ~isfolder(target), mkdir(target); end
+known = linkMap(target);                         % one lookup for the whole folder
 for k = 1:size(wanted, 1)
     name = wanted(k, 3);
     src = fullfile(toolkitsRoot, kitRepo(wanted(k, 1)), "skills-catalog", wanted(k, 2), name);
@@ -167,7 +168,7 @@ for k = 1:size(wanted, 1)
         counts.global = counts.global + 1;       % already registered for all projects
         continue
     end
-    [dstIsLink, dstTarget] = linkInfo(dst);      % one lookup per skill, reused below
+    [dstIsLink, dstTarget] = lookupLink(known, dst);
     if dstIsLink && samePath(dstTarget, src)
         counts.already = counts.already + 1;     % already right: nothing to do or print
     elseif dstIsLink && (~isfolder(dst) || isOurLink(dst, dstTarget, toolkitsRoot))
@@ -193,7 +194,7 @@ for d = dir(target).'
     name = string(d.name);
     if startsWith(name, ".") || any(wanted(:, 3) == name) || any(core == name), continue; end
     p = fullfile(target, name);
-    [pIsLink, pTarget] = linkInfo(p);
+    [pIsLink, pTarget] = lookupLink(known, p);   % links made above are wanted: skipped
     if pIsLink && isOurLink(p, pTarget, toolkitsRoot)
         removeLink(p);
     elseif ~pIsLink && isfile(fullfile(p, ".copied-by-setup"))   % never delete through a link
@@ -437,6 +438,62 @@ if ispc
 else
     [~, ~] = system(sprintf('rm %s', q(p)));
 end
+end
+
+function [links, ok] = listLinks(folder)
+% [path, target] of every link (symlink or junction, even a broken one) directly
+% in folder, from ONE outside call. ok is false when the call itself failed.
+links = strings(0, 2);
+if ~isfolder(folder), ok = true; return; end
+if ispc
+    lit = replace(string(folder), "'", "''");
+    cmd = "powershell -NoProfile -NonInteractive -Command ""Get-ChildItem -LiteralPath '" + lit + ...
+        "' -Force -ErrorAction SilentlyContinue | Where-Object { $_.LinkType } | ForEach-Object { $_.FullName + [char]9 + ($_.Target -join ';') }""";
+else
+    cmd = "for f in " + q(folder) + "/* " + q(folder) + "/.[!.]*; do [ -L ""$f"" ] && printf '%s\t%s\n' ""$f"" ""$(readlink ""$f"")""; done; true";
+end
+[st, out] = system(char(cmd));
+ok = st == 0;
+if ~ok, return; end
+for ln = splitlines(strtrim(string(out))).'
+    parts = split(ln, char(9));
+    if numel(parts) == 2
+        t = extractBefore(parts(2) + ";", ";");              % first target only
+        t = regexprep(t, "^\\\\\?\?\\", "");                % junctions: drop the \??\ prefix
+        links(end+1, :) = [parts(1), t]; %#ok<AGROW>
+    end
+end
+end
+
+function m = linkMap(folder)
+% Every link directly in folder, looked up ONCE: a map from entry name to target.
+% Pass it to lookupLink instead of calling linkInfo for each entry: on Windows
+% each linkInfo call starts PowerShell (about half a second), this starts it
+% once per folder. Returns [] if the listing failed, and lookupLink then falls
+% back to linkInfo.
+[links, ok] = listLinks(folder);
+if ~ok, m = []; return; end
+m = containers.Map('KeyType', 'char', 'ValueType', 'char');
+for k = 1:size(links, 1)
+    m(linkKey(links(k, 1))) = char(links(k, 2));
+end
+end
+
+function [tf, t] = lookupLink(m, p)
+% Like linkInfo(p), but from a map made by linkMap for p's folder.
+if ~isa(m, 'containers.Map')
+    [tf, t] = linkInfo(p);
+    return
+end
+key = linkKey(p);
+tf = isKey(m, key);
+if tf, t = strtrim(string(m(key))); else, t = ""; end
+end
+
+function key = linkKey(p)
+[~, n, e] = fileparts(string(p));
+key = char(n + e);
+if ispc, key = lower(key); end    % Windows file names ignore case
 end
 
 %% ======================================================================
