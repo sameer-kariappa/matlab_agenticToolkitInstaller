@@ -1,47 +1,62 @@
 function result = registerMatlabSkills(opts)
-%REGISTERMATLABSKILLS  Choose your MATLAB / Simulink skill groups and link them for your coding agents.
+%REGISTERMATLABSKILLS  Choose your MATLAB / Simulink skill groups and set them up for your coding agents.
 %
 %   registerMatlabSkills()                                   % all projects
 %   registerMatlabSkills(Scope="project")                    % the current folder's project
 %   registerMatlabSkills(Scope="project", ProjectFolder=f)   % that project only
 %   registerMatlabSkills(Choose=false)                       % no window: use the saved choices
-%   r = registerMatlabSkills(...)                            % also returns what was linked
+%   r = registerMatlabSkills(...)                            % also returns what was set up
 %
-%   Run this after SETUPMATLABAGENTS, and again whenever you want to change
-%   your skills.
+%   SETUPMATLABAGENTS runs this for you with your saved choices. Run it yourself
+%   whenever you want to change your skills.
 %     1  Opens the skills window (CHOOSEMATLABSKILLS) so you can choose the groups.
-%        Cancel stops here: nothing is linked or removed.
-%     2  Links every skill of each chosen group, as installed now, into:
-%          .agents/skills   always: the cross-agent folder read by Cursor, Codex,
-%                           GitHub Copilot, Gemini CLI, Devin and others
-%          .claude/skills   also, when Claude Code is installed (it does not read
-%                           .agents); these links point at the same toolkit skills
-%        Scope="user"     in your home folder (~/.agents, ~/.claude): every project,
-%                         from your main list ~/.agents/chosenMatlabSkills.md
-%        Scope="project"  in the project folder: your main-list groups plus the
-%                         project's extra groups, <project>/.agents/chosenMatlabSkills.md
+%        Cancel stops here: nothing is changed.
+%     2  Removes the skill links (and copies) that older versions of these scripts
+%        made in .agents/skills, .claude/skills and .cursor/skills. Only links that
+%        point into the toolkits, and copies marked .copied-by-setup, are removed.
+%     3  Claude Code, Codex and GitHub Copilot: runs the MathWorks Agentic Toolkit
+%        Installer's "configure" with the core groups plus your chosen groups. The
+%        installer sets up every one of these agents it finds on this computer: it
+%        copies the skills into ~/.claude/skills, ~/.codex/skills and
+%        ~/.copilot/skills (each marked .mathworks-managed) and registers the MATLAB
+%        MCP server. Agents you install later are set up the next time this runs.
+%     4  Cursor (not supported by the installer yet), when it is found on this
+%        computer: copies the same skills into ~/.cursor/skills, each marked with a
+%        .matlab-customInstaller-managed file. Like the installer, it skips Cursor
+%        when Cursor is not installed; run this again after you install it.
 %
-%   Each run changes only what is needed, in each folder:
-%     - skills added to a chosen group by a toolkit update are linked,
-%     - links it made earlier for groups no longer chosen are removed,
-%     - links that are already right are left alone.
-%   Skill folders it did not make are never changed (for example the core skills
-%   set up by the setup scripts or managed by the MathWorks installer). At project
-%   scope, skills already registered for all projects are not linked again.
+%   Every run applies the full set (core groups + chosen groups) from scratch, the
+%   same way the installer does: the marked copies are deleted and copied again from
+%   the installed toolkits, so toolkit updates, new skills and groups you turned off
+%   all take effect. Do not edit these copies. Skill folders without a marker are
+%   never changed.
 %
-%   When Cursor and Claude Code (or Codex) are both installed, a note says the
-%   skills might appear twice (Cursor also loads .claude/skills and .codex/skills).
+%   Scope="user"     in your home folder, for every project, from your main list
+%                    ~/.agents/chosenMatlabSkills.md
+%   Scope="project"  in the project folder (<project>/.claude/skills, .codex/skills,
+%                    .github/skills for Copilot, .cursor/skills), for the extra groups in
+%                    <project>/.agents/chosenMatlabSkills.md. Skills already set up for
+%                    all projects are not copied again for Cursor.
 %
-%   Links are symlinks on macOS/Linux and directory junctions on Windows (no admin
-%   rights or Developer Mode needed). If a link cannot be made, the skill is copied
-%   instead and refreshed the next time this runs.
+%   After setupMatlabAgents("Cursor"), only Cursor is set up: the installer's
+%   "configure" is not run.
+%
+%   When Claude Code or Codex skills are set up as well as Cursor's, a note says the
+%   skills might appear twice in Cursor, which can also load .claude/skills and
+%   .codex/skills.
 %
 %   Name-Value options:
-%     Scope          "user" (default) | "project"
-%     ProjectFolder  The project for Scope="project". Default: the current folder.
-%     Choose         true: open the skills window first (default when the MATLAB
-%                    desktop is running). false: use the choices already saved.
-%     ShowBanner     Print the title banner. Default: true.
+%     Scope               "user" (default) | "project"
+%     ProjectFolder       The project for Scope="project". Default: the current folder.
+%     Choose              true: open the skills window first (default when the MATLAB
+%                         desktop is running). false: use the choices already saved.
+%     Source              "github" (default): check GitHub for the latest releases.
+%                         "local": use the installed toolkits only.
+%     ReplaceSkillCopies  true: a folder in the Cursor skills folder with the same name
+%                         as a MATLAB skill, but without the marker, is moved to
+%                         skills-backup/<time>/ and replaced. false: it is left alone.
+%                         Default: true.
+%     ShowBanner          Print the title banner. Default: true.
 %
 %   See also CHOOSEMATLABSKILLS, SETUPMATLABAGENTS.
 
@@ -49,6 +64,8 @@ arguments
     opts.Scope (1,1) string {mustBeMember(opts.Scope, ["user", "project"])} = "user"
     opts.ProjectFolder (1,1) string = string(pwd)
     opts.Choose (1,1) logical = usejava("desktop")
+    opts.Source (1,1) string {mustBeMember(opts.Source, ["github", "local"])} = "github"
+    opts.ReplaceSkillCopies (1,1) logical = true
     opts.ShowBanner (1,1) logical = true
 end
 
@@ -57,12 +74,11 @@ if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R
     error("registerMatlabSkills:oldRelease", "registerMatlabSkills needs MATLAB R2023a or later. This is R%s.", version("-release"));
 end
 
+marker = ".matlab-customInstaller-managed";   % marks the Cursor copies made here
 listName = "chosenMatlabSkills.md";
 home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
 mainList = fullfile(home, ".agents", listName);
-hasClaude = claudeInstalled(home);
-dirs = ".agents";                      % skills folders to fill, under home or the project
-if hasClaude, dirs(end+1) = ".claude"; end
+useInstaller = agentMode() == "all";
 setupName = "setupMatlabAgents";
 if opts.Scope == "user"
     root = home;
@@ -76,25 +92,27 @@ else
     where = "project " + root;
     lists = [mainList, fullfile(root, ".agents", listName)];
 end
-folders = fullfile(root, dirs, "skills");
+cursorTarget = fullfile(root, ".cursor", "skills");
 
 if opts.ShowBanner
     printBanner("Register MATLAB / Simulink skills for your coding agents");
 end
 printKV("Scope", opts.Scope + " (" + where + ")");
-printKV("Skills folders", strjoin(folders, ", "));
-printKV("Claude Code", ternary(hasClaude, "installed: .claude/skills is filled too", "not found: .agents only"));
+hasCursor = findCursor() ~= "";
+printKV("Agents", ternary(useInstaller, ...
+    "every agent found: Claude Code, Codex, GitHub Copilot (via the MathWorks installer) and Cursor", ...
+    "Cursor only (as set up by setupMatlabAgents(""Cursor""))"));
+printKV("Cursor", ternary(hasCursor, "found", "not found: skipped (install it, then run this again)"));
 
-counts = struct("already", 0, "linked", 0, "copied", 0, "removed", 0, "exists", 0, "global", 0, "missing", 0);
-result = struct("scope", opts.Scope, "folders", folders, "skills", strings(0, 3), ...
-    "counts", repmat(counts, 1, numel(folders)), "chosen", false);
+result = struct("scope", opts.Scope, "skills", strings(0, 3), "installer", "", ...
+    "cursorFolder", cursorTarget, "cursor", struct(), "chosen", false);
 
 % ---------------------------------------------------------------- choose
 chosen = chooseMatlabSkills(Scope=opts.Scope, ProjectFolder=opts.ProjectFolder, Choose=opts.Choose, ...
-    ActionLabel="Register these skills");
+    Source=opts.Source, ActionLabel="Register these skills");
 if chosen.ranSetup
-    printInfo("Setup ran instead (a toolkit needed installing or updating). It offers to register");
-    printInfo("the skills when it finishes; otherwise run this again.");
+    printInfo("Setup ran instead (a toolkit needed installing or updating). It sets up the");
+    printInfo("skills when it finishes; otherwise run this again.");
     return
 elseif ~chosen.saved
     printWarn("Cancelled in the skills window: nothing was registered or removed.");
@@ -110,159 +128,402 @@ if toolkitsRoot == ""
 end
 printKV("Installed toolkits", toolkitsRoot);
 
-% ---------------------------------------------------------------- what to link
+% ---------------------------------------------------------------- what to set up
 fprintf("\n");
-wanted = strings(0, 3);
-for f = lists
-    if isfile(f), wanted = [wanted; readYesRows(f, toolkitsRoot, setupName)]; end %#ok<AGROW>
+core = coreRows(toolkitsRoot);
+wanted = core;
+for k = 1:numel(lists)              % main list; at project scope also the project's own extras
+    if isfile(lists(k))
+        wanted = [wanted; readYesRows(lists(k), toolkitsRoot, setupName, k > 1, false)]; %#ok<AGROW>
+    end
 end
-if ~isempty(wanted)
-    [~, firstIdx] = unique(wanted(:, 3), "stable");   % main list and project list may overlap
-    wanted = wanted(sort(firstIdx), :);
-end
-core = coreSkills(lists(end));
-nGroups = size(unique(wanted(:, 1:2), "rows"), 1);
-printOK(sprintf("%d group%s set to Yes: %d skill%s.", nGroups, plural(nGroups), ...
+wanted = uniqueSkills(wanted);
+groups = unique(wanted(:, 2), "stable").';
+printOK(sprintf("%d group%s (core groups included): %d skill%s.", numel(groups), plural(numel(groups)), ...
     size(wanted, 1), plural(size(wanted, 1))));
 
-% ---------------------------------------------------------------- link, folder by folder
-anyChange = false;
-for i = 1:numel(dirs)
-    target = folders(i);
-    userSkills = fullfile(home, dirs(i), "skills");
-    fprintf("\n  %s\n", target);
-    c = linkInto(target, userSkills, opts.Scope == "project", wanted, core, toolkitsRoot, setupName);
-    result.counts(i) = c;
-    anyChange = anyChange || c.linked + c.copied + c.removed > 0;
+% ---------------------------------------------------------------- 1 older setups
+cleanUpOldSetup(fullfile(root, [".agents", ".claude", ".cursor"], "skills"), toolkitsRoot);
+
+% ---------------------------------------------------------------- 2 installer agents
+if useInstaller
+    instGroups = groups;
+    if opts.Scope == "project"    % the project's own extra groups (the core ones are always added)
+        extras = strings(0, 3);
+        if isfile(lists(end)), extras = readYesRows(lists(end), toolkitsRoot, setupName, true, true); end
+        instGroups = unique([unique(core(:, 2), "stable").', extras(:, 2).'], "stable");
+    end
+    result.installer = configureWithInstaller(instGroups, opts.Scope, root);
+else
+    fprintf("\n");
+    printInfo("Cursor only: the MathWorks installer's configure is not run.");
 end
+
+% ---------------------------------------------------------------- 3 Cursor
+skip = strings(1, 0);
+if opts.Scope == "project"        % already set up for all projects
+    skip = markedFolders(fullfile(home, ".cursor", "skills"), marker);
+end
+if hasCursor
+    result.cursor = syncMarkedCopies(cursorTarget, wanted, skip, toolkitsRoot, marker, opts.ReplaceSkillCopies);
+else
+    fprintf("\n  Cursor\n");
+    printInfo("Cursor not found: skipped, the same way the installer skips agents it does not find.");
+    result.cursor = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0, "global", 0);
+end
+
 if opts.Scope == "project" && isfolder(fullfile(root, ".git"))
-    printInfo("Git repo: the links point outside the project. Consider adding " + ...
-        strjoin(dirs + "/skills/", " and ") + " to .gitignore.");
+    printInfo("Git repo: these skill folders are copies that registerMatlabSkills replaces on every run.");
+    printInfo("Consider adding .cursor/skills/, .claude/skills/, .codex/skills/ and .github/skills/ to .gitignore.");
 end
-cursorReminder(home);
-if anyChange
-    printInfo("Skills load when your coding agent starts a new session.");
+if useInstaller && hasCursor
+    cursorReminder(home);
 end
+fprintf("\n");
+printInfo("Skills load when your coding agent starts a new session.");
 result.skills = wanted;
 end
 
 %% ======================================================================
-%% Linking
+%% Agents
 %% ======================================================================
 
-function counts = linkInto(target, userSkills, isProject, wanted, core, toolkitsRoot, setupName)
-% Link the wanted skills into one skills folder, remove our links for skills no
-% longer wanted, and report.
-counts = struct("already", 0, "linked", 0, "copied", 0, "removed", 0, "exists", 0, "global", 0, "missing", 0);
-if ~isfolder(target), mkdir(target); end
-known = linkMap(target);                         % one lookup for the whole folder
-for k = 1:size(wanted, 1)
-    name = wanted(k, 3);
-    src = fullfile(toolkitsRoot, kitRepo(wanted(k, 1)), "skills-catalog", wanted(k, 2), name);
-    dst = fullfile(target, name);
-    if ~isfile(fullfile(src, "SKILL.md"))
-        fprintf("    ? %-48s not in the installed toolkit (update it with %s)\n", name, setupName);
-        counts.missing = counts.missing + 1;
-        continue
-    elseif isProject && isfile(fullfile(userSkills, name, "SKILL.md"))
-        counts.global = counts.global + 1;       % already registered for all projects
-        continue
-    end
-    [dstIsLink, dstTarget] = lookupLink(known, dst);
-    if dstIsLink && samePath(dstTarget, src)
-        counts.already = counts.already + 1;     % already right: nothing to do or print
-    elseif dstIsLink && (~isfolder(dst) || isOurLink(dst, dstTarget, toolkitsRoot))
-        removeLink(dst);                         % broken, or ours pointing at an old place
-        how = makeLinkOrCopy(src, dst);
-        fprintf("    ~ %-48s link updated%s\n", name, ternary(how == "copied", " (copied: link failed)", ""));
-        counts.(how) = counts.(how) + 1;
-    elseif ~dstIsLink && isfile(fullfile(dst, ".copied-by-setup"))
-        rmdir(dst, "s");                         % our own copy from an earlier run: refresh it
-        how = makeLinkOrCopy(src, dst);
-        fprintf("    ~ %-48s earlier copy refreshed (%s)\n", name, how);
-        counts.(how) = counts.(how) + 1;
-    elseif isfolder(dst) || isfile(dst)
-        fprintf("    = %-48s already there (not made by this script), left alone\n", name);
-        counts.exists = counts.exists + 1;
-    else
-        how = makeLinkOrCopy(src, dst);
-        fprintf("    + %-48s %s\n", name, ternary(how == "copied", "copied (link failed)", "linked"));
-        counts.(how) = counts.(how) + 1;
-    end
+function mode = agentMode()
+% "all" (the default): the installer's agents and Cursor. "Cursor": Cursor only,
+% after setupMatlabAgents("Cursor").
+mode = "all";
+if ispref("MatlabAgenticToolkits", "Agents")
+    a = string(getpref("MatlabAgenticToolkits", "Agents"));
+    if ~isempty(a) && all(a == "Cursor"), mode = "Cursor"; end
 end
-for d = dir(target).'
-    name = string(d.name);
-    if startsWith(name, ".") || any(wanted(:, 3) == name) || any(core == name), continue; end
-    p = fullfile(target, name);
-    [pIsLink, pTarget] = lookupLink(known, p);   % links made above are wanted: skipped
-    if pIsLink && isOurLink(p, pTarget, toolkitsRoot)
-        removeLink(p);
-    elseif ~pIsLink && isfile(fullfile(p, ".copied-by-setup"))   % never delete through a link
-        rmdir(p, "s");
-    else
-        continue
-    end
-    fprintf("    - %-48s removed (its group is no longer set to Yes)\n", name);
-    counts.removed = counts.removed + 1;
 end
-if counts.linked + counts.copied + counts.removed == 0
-    printOK(sprintf("No changes: %d skill%s already linked%s.", counts.already, plural(counts.already), ...
-        ternary(counts.global > 0, sprintf(", %d already registered for all projects", counts.global), "")));
+
+function out = configureWithInstaller(groups, scope, root)
+% Run the MathWorks installer's configure with these skill groups. It sets up every
+% supported agent it finds (Claude Code, Codex, GitHub Copilot) and replaces the
+% skills it manages with exactly this set (it always adds the required groups).
+fprintf("\n  MathWorks Agentic Toolkit Installer: configure\n");
+installer = findInstaller();
+if installer == ""
+    printWarn("The Agentic Toolkit Installer was not found. Run setupMatlabAgents first.");
+    out = "WARN: installer not found";
+    return
+end
+args = " configure --non-interactive" + join(" --skill-group " + groups, "");
+if scope == "project", args = args + " --scope project --scope-path " + q(root); end
+printInfo("Running: agentic-toolkit-installer" + args);
+% The installer finds agents by their commands (claude, codex, copilot) on the PATH.
+% A MATLAB started from the Dock, Finder or Start menu often has only a basic PATH,
+% so add the folders these agents usually install their commands into.
+oldPath = getenv("PATH");
+added = agentCommandFolders(oldPath);
+if ~isempty(added)
+    setenv("PATH", strjoin([added, string(oldPath)], pathsep));
+end
+restorePath = onCleanup(@() setenv("PATH", oldPath));
+[st, txt] = system(char(q(installer) + args));
+clear restorePath
+txt = stripTerminalCodes(txt);
+for ln = splitlines(strtrim(txt)).'
+    if strtrim(ln) ~= "", fprintf("      %s\n", strtrim(ln)); end
+end
+names = regexp(txt, "Configuring ([^\r\n]+?)\s*\.\.\.\s*done", "tokens");
+names = string(cellfun(@(c) regexprep(c{1}, "\s*\([^)]*\)$", ""), names, "UniformOutput", false));
+if isempty(names) && (st == 0 || contains(txt, "No supported agents", "IgnoreCase", true))
+    % Not an error: for example a computer with only Cursor.
+    printInfo("The installer found no Claude Code, Codex or GitHub Copilot command on this computer,");
+    printInfo("so it set up none of them (Cursor is set up below). If one is installed, check that its");
+    printInfo("command (claude, codex, copilot) runs in a terminal, then run this again.");
+    out = "no supported agents found";
+elseif st ~= 0
+    printWarn(sprintf("The installer's configure exited with code %d. See its output above.", st));
+    out = "WARN: configure failed";
 else
-    printOK(sprintf("%d linked, %d copied, %d removed, %d already linked, %d already for all projects, %d left alone, %d not installed.", ...
-        counts.linked, counts.copied, counts.removed, counts.already, counts.global, counts.exists, counts.missing));
-end
-if counts.copied > 0
-    printWarn("Some skills were copied because a link could not be made. Copies do not follow");
-    printWarn("toolkit updates: run this again after each update to refresh them.");
+    printOK("Set up by the installer: " + strjoin(names, ", ") + ".");
+    out = strjoin(names, ", ");
 end
 end
 
-%% ======================================================================
-%% Agents on this computer
-%% ======================================================================
-
-function tf = claudeInstalled(home)
-% Claude Code is installed: its user folder or its command line tool exists.
-cands = [fullfile(home, ".local", "bin", "claude"), fullfile(home, ".local", "bin", "claude.exe"), ...
-    "/opt/homebrew/bin/claude", "/usr/local/bin/claude"];
-tf = isfolder(fullfile(home, ".claude")) || any(arrayfun(@isfile, cands));
+function folders = agentCommandFolders(pathNow)
+% Folders where Claude Code, Codex and GitHub Copilot usually put their commands
+% that exist on this computer and are not on the PATH yet.
+home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
+if ispc
+    cands = [fullfile(home, ".local", "bin"), fullfile(string(getenv("APPDATA")), "npm"), ...
+        fullfile(string(getenv("LOCALAPPDATA")), "Programs", "claude"), ...
+        fullfile(string(getenv("LOCALAPPDATA")), "Microsoft", "WinGet", "Links")];
+else
+    cands = [fullfile(home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", ...
+        fullfile(home, ".claude", "local"), fullfile(home, ".npm-global", "bin"), ...
+        fullfile(home, ".bun", "bin"), fullfile(home, ".volta", "bin")];
+end
+onPath = split(string(pathNow), pathsep).';
+folders = strings(1, 0);
+for c = cands
+    if c ~= "" && isfolder(c) && ~any(strcmpi(onPath, c))
+        folders(end+1) = c; %#ok<AGROW>
+    end
+end
 end
 
-function tf = cursorInstalled(home)
-tf = isfolder(fullfile(home, ".cursor")) || isfolder("/Applications/Cursor.app") || ...
-    isfile(fullfile(string(getenv("LOCALAPPDATA")), "Programs", "cursor", "Cursor.exe"));
+function app = findCursor()
+% Where Cursor is installed ("" if not found): the app, or else its "cursor" command.
+app = "";
+if ismac
+    for c = ["/Applications/Cursor.app", string(fullfile(getenv("HOME"), "Applications", "Cursor.app"))]
+        if isfolder(c), app = c; return; end
+    end
+    [st, out] = system("command -v cursor 2>/dev/null");
+elseif ispc
+    c = string(fullfile(getenv("LOCALAPPDATA"), "Programs", "cursor", "Cursor.exe"));
+    if isfile(c), app = c; return; end
+    [st, out] = system("where cursor 2>nul");
+else
+    [st, out] = system("command -v cursor 2>/dev/null");
+end
+if st == 0 && strtrim(string(out)) ~= ""
+    lines = splitlines(strtrim(string(out)));
+    app = lines(1);
+end
+end
+
+function p = findInstaller()
+% The installer setupMatlabAgents downloaded (or was given).
+p = "";
+exe = ternary(ispc, "agentic-toolkit-installer.exe", "agentic-toolkit-installer");
+home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
+cands = strings(1, 0);
+if ispref("MatlabAgenticToolkits", "InstallerPath")
+    cands(end+1) = string(getpref("MatlabAgenticToolkits", "InstallerPath"));
+end
+cands(end+1) = fullfile(home, ".matlab-agentic-setup", exe);
+for c = cands
+    if isfile(c), p = c; return; end
+end
 end
 
 function cursorReminder(home)
-% Cursor also loads Claude Code's and Codex's skill folders unless that is turned
-% off, which shows skills twice when those agents are installed too.
-if ~cursorInstalled(home), return; end
+% Cursor can also load Claude Code's and Codex's skill folders, which shows the
+% skills twice unless that is turned off.
 others = strings(1, 0);
-if isfolder(fullfile(home, ".claude")), others(end+1) = "Claude Code"; end
-if isfolder(fullfile(home, ".codex")), others(end+1) = "Codex"; end
+folders = strings(1, 0);
+if isfolder(fullfile(home, ".claude", "skills")), others(end+1) = "Claude Code"; folders(end+1) = "~/.claude/skills"; end
+if isfolder(fullfile(home, ".codex", "skills")), others(end+1) = "Codex"; folders(end+1) = "~/.codex/skills"; end
 if isempty(others), return; end
-folders = ".agents/skills";
-if any(others == "Claude Code"), folders(end+1) = ".claude/skills"; end
-if any(others == "Codex"), folders(end+1) = ".codex/skills"; end
 docs = "https://cursor.com/docs/skills#skill-directories";
 fprintf("\n");
-printNote("Cursor and " + strjoin(others, " and ") + " are both installed, so the skills might appear " + ...
-    "twice in Cursor, as it looks at both " + strjoin(folders, " and ") + ".");
-fprintf("         Make sure you turn off Cursor looking at third-party extensions for skills:\n");
+printNote("The skills are set up for Cursor and for " + strjoin(others, " and ") + ". Cursor can also load " + ...
+    strjoin(folders, " and ") + ", so the skills might appear twice in Cursor.");
+fprintf("         Turn off Cursor loading other agents' skills:\n");
 fprintf("         Cursor Settings > Chat > Third-Party Imports > ""Include Third-Party Plugins, Skills, and Other Configs"".\n");
 fprintf("         For more details: <a href=""matlab:web('%s','-browser')"">%s</a>\n", docs, docs);
+end
+
+%% ======================================================================
+%% Cursor copies
+%% ======================================================================
+
+function c = syncMarkedCopies(target, wanted, skip, toolkitsRoot, marker, replaceCopies)
+% Delete every copy in target marked as made here, then copy the wanted skills
+% again from the installed toolkits and mark them. Folders without the marker
+% are never deleted.
+fprintf("\n  Cursor: %s\n", target);
+c = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0, "global", 0);
+if ~isfolder(target), mkdir(target); end
+for name = markedFolders(target, marker)
+    rmdir(fullfile(target, name), "s");
+    c.removed = c.removed + 1;
+end
+backupDir = fullfile(fileparts(target), "skills-backup", char(datetime("now", "Format", "yyyyMMdd_HHmmss")));
+stamp = string(datetime("now", "Format", "yyyy-MM-dd HH:mm"));
+for k = 1:size(wanted, 1)
+    name = wanted(k, 3);
+    if any(skip == name)
+        c.global = c.global + 1;
+        continue
+    end
+    src = fullfile(toolkitsRoot, kitRepo(wanted(k, 1)), "skills-catalog", wanted(k, 2), name);
+    dst = fullfile(target, name);
+    if isfolder(dst) || isfile(dst)
+        if ~replaceCopies
+            fprintf("    ! %-44s a folder not made by this setup is in the way: left alone\n", name);
+            c.skipped = c.skipped + 1;
+            continue
+        end
+        if ~isfolder(backupDir), mkdir(backupDir); end
+        movefile(dst, fullfile(backupDir, name));
+        fprintf("    ~ %-44s a folder not made by this setup was moved to the backup folder\n", name);
+        c.replaced = c.replaced + 1;
+    end
+    [ok, msg] = copyfile(src, dst);
+    if ~ok
+        error("registerMatlabSkills:copyFailed", "Could not copy %s to %s:\n%s", src, dst, msg);
+    end
+    writelines(["Copied by setupMatlabAgents / registerMatlabSkills (MATLAB agentic setup for Cursor) on " + stamp + ".", ...
+        "Source: " + src, ...
+        "Deleted and copied again every time those scripts run: do not edit this copy."], fullfile(dst, marker));
+    c.copied = c.copied + 1;
+end
+printOK(sprintf("%d skill%s copied (%d earlier cop%s deleted first).", c.copied, plural(c.copied), ...
+    c.removed, ternary(c.removed == 1, "y", "ies")));
+if c.global > 0
+    printInfo(sprintf("%d skill%s already set up for all projects in ~/.cursor/skills: not copied again.", ...
+        c.global, plural(c.global)));
+end
+if c.replaced > 0
+    printInfo("Folders moved aside: " + backupDir);
+end
+if c.skipped > 0
+    printWarn(sprintf("%d skill%s not copied because a folder of the same name is in the way (ReplaceSkillCopies=false).", ...
+        c.skipped, plural(c.skipped)));
+end
+end
+
+function names = markedFolders(folder, marker)
+% Names of the sub-folders of folder that contain the marker file.
+names = strings(1, 0);
+if ~isfolder(folder), return; end
+for d = dir(folder).'
+    if d.isdir && ~startsWith(d.name, ".") && isfile(fullfile(folder, d.name, marker))
+        names(end+1) = string(d.name); %#ok<AGROW>
+    end
+end
+end
+
+%% ======================================================================
+%% Older setups
+%% ======================================================================
+
+function n = cleanUpOldSetup(folders, toolkitsRoot)
+% Remove what older versions of these scripts made: links that point into a
+% toolkit's skills-catalog, and copies marked .copied-by-setup. Never deletes
+% through a link and never touches anything else.
+n = 0;
+for f = folders
+    if ~isfolder(f), continue; end
+    nHere = 0;
+    [links, ok] = listLinks(f);
+    if ~ok
+        printWarn("Could not list the links in " + f + ": old links there were not checked.");
+    end
+    linkNames = strings(1, 0);
+    for k = 1:size(links, 1)
+        [~, nm, ext] = fileparts(links(k, 1));
+        linkNames(end+1) = nm + ext; %#ok<AGROW>
+        if isOurLink(links(k, 1), links(k, 2), toolkitsRoot)
+            removeLink(links(k, 1));
+            nHere = nHere + 1;
+        end
+    end
+    for d = dir(f).'
+        if d.isdir && ~startsWith(d.name, ".") && ~any(strcmpi(linkNames, d.name)) && ...
+                isfile(fullfile(f, d.name, ".copied-by-setup"))
+            rmdir(fullfile(f, d.name), "s");
+            nHere = nHere + 1;
+        end
+    end
+    if nHere > 0
+        printInfo(sprintf("Removed %d skill link%s made by an earlier version of this setup from %s.", ...
+            nHere, plural(nHere), f));
+    end
+    n = n + nHere;
+end
+end
+
+function tf = isOurLink(p, target, toolkitsRoot)
+% A link made by these scripts: it points into a toolkit's skills-catalog.
+t = tidyPath(target);
+tf = contains(t, "skills-catalog") && ...
+    (startsWith(t, tidyPath(toolkitsRoot), "IgnoreCase", ispc) || ~isfolder(p));
+end
+
+function [links, ok] = listLinks(folder)
+% [path, target] of every link (symlink or junction, even a broken one) directly
+% in folder, from ONE outside call. ok is false when the call itself failed.
+links = strings(0, 2);
+if ~isfolder(folder), ok = true; return; end
+if ispc
+    lit = replace(string(folder), "'", "''");
+    cmd = "powershell -NoProfile -NonInteractive -Command ""Get-ChildItem -LiteralPath '" + lit + ...
+        "' -Force -ErrorAction SilentlyContinue | Where-Object { $_.LinkType } | ForEach-Object { $_.FullName + [char]9 + ($_.Target -join ';') }""";
+else
+    % macOS / Linux: ask Java directly (no shell: zsh fails on globs that match nothing).
+    ok = true;
+    try
+        files = java.io.File(char(folder)).listFiles();
+        for k = 1:numel(files)
+            jp = files(k).toPath();
+            if java.nio.file.Files.isSymbolicLink(jp)
+                links(end+1, :) = [string(files(k).getPath()), ...
+                    string(java.nio.file.Files.readSymbolicLink(jp).toString())]; %#ok<AGROW>
+            end
+        end
+    catch
+        ok = false;
+    end
+    return
+end
+[st, out] = system(char(cmd));
+ok = st == 0;
+if ~ok, return; end
+for ln = splitlines(strtrim(string(out))).'
+    parts = split(ln, char(9));
+    if numel(parts) == 2
+        t = extractBefore(parts(2) + ";", ";");              % first target only
+        t = regexprep(t, "^\\\\\?\?\\", "");                % junctions: drop the \??\ prefix
+        links(end+1, :) = [parts(1), t]; %#ok<AGROW>
+    end
+end
+end
+
+function removeLink(p)
+% Removes only the link itself, never the files it points to.
+if ispc
+    [~, ~] = system(sprintf('rmdir %s', q(p)));
+else
+    [~, ~] = system(sprintf('rm %s', q(p)));
+end
 end
 
 %% ======================================================================
 %% Skills list
 %% ======================================================================
 
-function wanted = readYesRows(file, toolkitsRoot, setupName)
+function rows = coreRows(toolkitsRoot)
+% The core groups, always set up: matlab-core, and model-based-design-core when
+% Simulink is set up. Rows are [kit, group, skill].
+rows = strings(0, 3);
+groups = ["MATK", "matlab-core"];
+if useSimulink(), groups(end+1, :) = ["SATK", "model-based-design-core"]; end
+for g = 1:size(groups, 1)
+    files = dir(fullfile(toolkitsRoot, kitRepo(groups(g, 1)), "skills-catalog", groups(g, 2), "*", "SKILL.md"));
+    if isempty(files)
+        printWarn("Core group " + groups(g, 2) + " is not in the installed toolkit.");
+        continue
+    end
+    printInfo(sprintf("%s group %-36s -> %d skill%s (core)", groups(g, 1), groups(g, 2), numel(files), plural(numel(files))));
+    for f = 1:numel(files)
+        [~, s] = fileparts(files(f).folder);
+        rows(end+1, :) = [groups(g, 1), groups(g, 2), string(s)]; %#ok<AGROW>
+    end
+end
+end
+
+function tf = useSimulink()
+% Whether setup set up Simulink (saved by setupMatlabAgents), else whether it is installed.
+if ispref("MatlabAgenticToolkits", "UseSimulink")
+    tf = logical(getpref("MatlabAgenticToolkits", "UseSimulink"));
+else
+    tf = ~isempty(ver("simulink"));
+end
+end
+
+function wanted = readYesRows(file, toolkitsRoot, setupName, ownOnly, quiet)
 % Every skill of each group whose Use column is Yes, as [kit, group, skill].
 % The skills are taken from the installed toolkit (not from the list), so skills
-% added to a group by a toolkit update are linked too. The "Global skills" table
-% (core groups, set up by the setup script) is not part of the choices.
+% added to a group by a toolkit update are included. The "Global skills" table
+% (core groups) is not part of the choices. ownOnly: only groups set to exactly
+% "Yes" (a project's own extra groups, not "Yes (main list)"). quiet: no printing.
 wanted = strings(0, 3);
 kit = "";
 for ln = splitlines(string(fileread(file))).'
@@ -275,39 +536,33 @@ for ln = splitlines(string(fileread(file))).'
     if kit == "" || ~startsWith(strtrim(ln), "|"), continue; end
     cells = strtrim(split(strip(strtrim(ln), "|"), "|"));
     if numel(cells) < 3 || startsWith(cells(1), "-") || cells(1) == "Group", continue; end
-    if ~startsWith(lower(cells(end)), "y"), continue; end
+    if ownOnly
+        if lower(cells(end)) ~= "yes", continue; end
+    elseif ~startsWith(lower(cells(end)), "y")
+        continue
+    end
     grp = erase(cells(1), ["*", "`"]);
     files = dir(fullfile(toolkitsRoot, kitRepo(kit), "skills-catalog", grp, "*", "SKILL.md"));
-    if isempty(files)
-        printWarn("Group " + grp + " is not in the installed toolkit (update it with " + setupName + ").");
-    else
-        printInfo(sprintf("%s group %-36s -> %d skill%s", kit, grp, numel(files), plural(numel(files))));
+    if ~quiet
+        if isempty(files)
+            printWarn("Group " + grp + " is not in the installed toolkit (update it with " + setupName + ").");
+        else
+            printInfo(sprintf("%s group %-36s -> %d skill%s%s", kit, grp, numel(files), plural(numel(files)), ...
+                ternary(ownOnly, " (this project)", "")));
+        end
     end
     for f = 1:numel(files)
         [~, s] = fileparts(files(f).folder);
         wanted(end+1, :) = [kit, grp, string(s)]; %#ok<AGROW>
     end
 end
-if ~isempty(wanted)
-    [~, firstIdx] = unique(wanted(:, 3), "stable");   % a skill listed twice is linked once
-    wanted = wanted(sort(firstIdx), :);
-end
 end
 
-function names = coreSkills(file)
-% Skill names in the "Global skills" table (the core groups). Never removed here.
-names = strings(1, 0);
-inGlobal = false;
-for ln = splitlines(string(fileread(file))).'
-    if startsWith(ln, "## ")
-        inGlobal = startsWith(ln, "## Global");
-        continue
-    end
-    if ~inGlobal || ~startsWith(strtrim(ln), "|"), continue; end
-    cells = strtrim(split(strip(strtrim(ln), "|"), "|"));
-    if numel(cells) < 4 || startsWith(cells(1), "-") || cells(1) == "Toolkit", continue; end
-    names = [names, strtrim(split(cells(3), ",")).']; %#ok<AGROW>
-end
+function rows = uniqueSkills(rows)
+% A skill listed twice (core group, main list, project list) is set up once.
+if isempty(rows), return; end
+[~, firstIdx] = unique(rows(:, 3), "stable");
+rows = rows(sort(firstIdx), :);
 end
 
 function repo = kitRepo(kit)
@@ -333,65 +588,8 @@ end
 end
 
 %% ======================================================================
-%% Skill links (symlinks on macOS/Linux, junctions on Windows)
+%% Small helpers
 %% ======================================================================
-
-function tf = isOurLink(p, target, toolkitsRoot)
-% A link made by these scripts: it points into a toolkit's skills-catalog.
-% target is where p points (from linkInfo).
-t = tidyPath(target);
-tf = contains(t, "skills-catalog") && ...
-    (startsWith(t, tidyPath(toolkitsRoot), "IgnoreCase", ispc) || ~isfolder(p));
-end
-
-function [tf, t] = linkInfo(p)
-% Whether p is a link (symlink or junction, even a broken one) and where it
-% points, from ONE outside call: readlink on macOS/Linux, PowerShell on Windows.
-% Look a path up once with this and reuse the answer: on Windows each call
-% starts PowerShell, which takes about half a second.
-if ispc
-    [type, t] = winLinkInfo(p);
-    tf = type ~= "";
-else
-    [st, t] = system(sprintf('readlink %s', q(p)));   % exit 0 only for a symlink
-    tf = st == 0;
-    if ~tf, t = ""; end
-end
-t = strtrim(string(t));
-end
-
-function tf = isLink(p)
-% True for a symlink or junction, even a broken one.
-tf = linkInfo(p);
-end
-
-function [type, target] = winLinkInfo(p)
-% Windows: link type and target from PowerShell (works without admin rights,
-% unlike fsutil). type is "" when p is not a link.
-lit = replace(string(p), "'", "''");
-cmd = "powershell -NoProfile -NonInteractive -Command ""$i = Get-Item -LiteralPath '" + lit + ...
-    "' -Force -ErrorAction SilentlyContinue; if ($i -and $i.LinkType) { $i.LinkType; $i.Target }""";
-[st, out] = system(char(cmd));
-type = ""; target = "";
-lines = splitlines(strtrim(string(out)));
-if st ~= 0 || lines(1) == "", return; end
-type = lines(1);
-if numel(lines) >= 2, target = regexprep(lines(2), "^\\\\\?\?\\", ""); end
-end
-
-function tf = samePath(a, b)
-% Compare two paths: same text after tidying, or the same real location.
-a = tidyPath(a); b = tidyPath(b);
-if a == "" || b == "", tf = false; return; end
-if ispc, tf = strcmpi(a, b); else, tf = a == b; end
-if ~tf
-    try
-        tf = strcmp(javaCanonical(a), javaCanonical(b)) || (ispc && strcmpi(javaCanonical(a), javaCanonical(b)));
-    catch
-        % no Java: keep the text comparison
-    end
-end
-end
 
 function p = javaCanonical(p)
 % Real path (symlinks in the folder path resolved), or the path itself.
@@ -408,98 +606,12 @@ if ispc, p = replace(p, "/", "\"); end
 p = regexprep(p, "(?<=.)[\\/]+$", "");    % no trailing separator (keeps a bare root)
 end
 
-function how = makeLinkOrCopy(src, dst)
-% Link dst -> src. If the system refuses (e.g. network or synced folder,
-% locked-down machine), copy the folder instead and mark the copy so a later run
-% refreshes it. Returns "linked" or "copied".
-if ispc
-    [st, out] = system(sprintf('mklink /J %s %s', q(dst), q(src)));
-else
-    [st, out] = system(sprintf('ln -s %s %s', q(src), q(dst)));
+function out = stripTerminalCodes(out)
+% The installer may format its output for a terminal: drop colour and cursor codes.
+out = regexprep(string(out), "\x1B\[\d*G", " ");
+out = regexprep(out, "\x1B(\[[0-9;?]*[A-Za-z]|[78()][A-Za-z0-9]?)", "");
+out = replace(out, char(13), "");
 end
-if st == 0 && isfolder(dst)
-    how = "linked";
-    return
-end
-if isLink(dst), removeLink(dst); end
-[ok, msg] = copyfile(src, dst);
-if ~ok
-    error("registerSkills:linkFailed", "Could not link or copy %s -> %s:\n%s\n%s", ...
-        dst, src, strtrim(out), msg);
-end
-writelines("Copied by the MATLAB agentic setup scripts because a link could not be made." + newline + ...
-    "Run the register or setup script again to refresh it.", fullfile(dst, ".copied-by-setup"));
-how = "copied";
-end
-
-function removeLink(p)
-% Removes only the link itself, never the files it points to.
-if ispc
-    [~, ~] = system(sprintf('rmdir %s', q(p)));
-else
-    [~, ~] = system(sprintf('rm %s', q(p)));
-end
-end
-
-function [links, ok] = listLinks(folder)
-% [path, target] of every link (symlink or junction, even a broken one) directly
-% in folder, from ONE outside call. ok is false when the call itself failed.
-links = strings(0, 2);
-if ~isfolder(folder), ok = true; return; end
-if ispc
-    lit = replace(string(folder), "'", "''");
-    cmd = "powershell -NoProfile -NonInteractive -Command ""Get-ChildItem -LiteralPath '" + lit + ...
-        "' -Force -ErrorAction SilentlyContinue | Where-Object { $_.LinkType } | ForEach-Object { $_.FullName + [char]9 + ($_.Target -join ';') }""";
-else
-    cmd = "for f in " + q(folder) + "/* " + q(folder) + "/.[!.]*; do [ -L ""$f"" ] && printf '%s\t%s\n' ""$f"" ""$(readlink ""$f"")""; done; true";
-end
-[st, out] = system(char(cmd));
-ok = st == 0;
-if ~ok, return; end
-for ln = splitlines(strtrim(string(out))).'
-    parts = split(ln, char(9));
-    if numel(parts) == 2
-        t = extractBefore(parts(2) + ";", ";");              % first target only
-        t = regexprep(t, "^\\\\\?\?\\", "");                % junctions: drop the \??\ prefix
-        links(end+1, :) = [parts(1), t]; %#ok<AGROW>
-    end
-end
-end
-
-function m = linkMap(folder)
-% Every link directly in folder, looked up ONCE: a map from entry name to target.
-% Pass it to lookupLink instead of calling linkInfo for each entry: on Windows
-% each linkInfo call starts PowerShell (about half a second), this starts it
-% once per folder. Returns [] if the listing failed, and lookupLink then falls
-% back to linkInfo.
-[links, ok] = listLinks(folder);
-if ~ok, m = []; return; end
-m = containers.Map('KeyType', 'char', 'ValueType', 'char');
-for k = 1:size(links, 1)
-    m(linkKey(links(k, 1))) = char(links(k, 2));
-end
-end
-
-function [tf, t] = lookupLink(m, p)
-% Like linkInfo(p), but from a map made by linkMap for p's folder.
-if ~isa(m, 'containers.Map')
-    [tf, t] = linkInfo(p);
-    return
-end
-key = linkKey(p);
-tf = isKey(m, key);
-if tf, t = strtrim(string(m(key))); else, t = ""; end
-end
-
-function key = linkKey(p)
-[~, n, e] = fileparts(string(p));
-key = char(n + e);
-if ispc, key = lower(key); end    % Windows file names ignore case
-end
-
-%% ======================================================================
-%% Small helpers
-%% ======================================================================
 
 function s = q(p)
 % Double-quote a path for the shell.

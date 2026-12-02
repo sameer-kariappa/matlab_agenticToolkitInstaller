@@ -7,9 +7,10 @@ function info = chooseMatlabSkills(opts)
 %   chooseMatlabSkills(Choose=false)            % refresh only, no checkbox window
 %   info = chooseMatlabSkills(...)              % info.saved: false if the window was cancelled
 %
-%   Usually run for you by REGISTERMATLABSKILLS, which then links the chosen groups
-%   into .agents/skills (Cursor, Codex, Copilot, Gemini, Devin, ...) and, when Claude
-%   Code is installed, also into .claude/skills.
+%   Usually run for you by REGISTERMATLABSKILLS, which then sets up the chosen groups
+%   (plus the core groups) for your coding agents: through the MathWorks installer for
+%   Claude Code, Codex and GitHub Copilot, and as marked copies in .cursor/skills for
+%   Cursor.
 %
 %   One list per scope, in the cross-agent .agents folder:
 %     main list     ~/.agents/chosenMatlabSkills.md            (all projects)
@@ -86,7 +87,7 @@ here = string(fileparts(mfilename("fullpath")));
 mergeOldLists(mainFile, [fullfile(home, ".claude", "claudeMatlabSkills.md"), ...
     fullfile(home, ".agents", "cursorMatlabSkills.md"), fullfile(here, "claudeMatlabSkills.md"), ...
     fullfile(here, "forCursor", "cursorMatlabSkills.md")]);
-[setupAgents, setupName] = agentsForSetup(home);   % e.g. setupMatlabAgents(["Cursor", "Claude"])
+[setupAgents, setupName] = agentsForSetup(home);   % setupMatlabAgents() or setupMatlabAgents("Cursor")
 isProject = opts.Scope == "project";
 if isProject
     if ~isfolder(opts.ProjectFolder)
@@ -111,7 +112,7 @@ printKV("Source", opts.Source);
 if findToolkitsRoot() == ""
     fprintf("\n");
     printWarn("The MATLAB / Simulink Agentic Toolkits are not installed on this computer.");
-    printWarn("Run setupMatlabAgents first: registerMatlabSkills links skills from the installed toolkits.");
+    printWarn("Run setupMatlabAgents first: registerMatlabSkills sets up skills from the installed toolkits.");
 end
 
 kits = struct( ...
@@ -195,7 +196,7 @@ if any(needSetup)
     end
     printWarn(strjoin(problems, " "));
     printWarn("Run " + setupName + " to install or update them.");
-    if opts.Choose && ~isempty(setupAgents)
+    if opts.Choose
         question = strjoin(problems, newline) + newline + newline + ...
             "Run " + setupName + " now? It installs the toolkits, then offers to " + ...
             "bring you back here to choose your skill groups.";
@@ -259,9 +260,9 @@ printKV("Groups set to Yes", sprintf("%d%s", numel(yesGroups), ternary(isempty(y
 
 fprintf("\n");
 if isProject
-    printOK("Done. registerMatlabSkills(Scope=""project"") links them into this project.");
+    printOK("Done. registerMatlabSkills(Scope=""project"") sets them up for this project.");
 else
-    printOK("Done. Run registerMatlabSkills to link the skills of the Yes groups for all projects.");
+    printOK("Done. Run registerMatlabSkills to set up the skills of the Yes groups for all projects.");
 end
 fprintf("  Open the list: <a href=""matlab:edit('%s')"">%s</a>\n\n", skillsFile, skillsFile);
 
@@ -269,27 +270,15 @@ info.saved = saved;
 info.releases = rmfield(kits, "skills");
 end
 
-function [agents, call] = agentsForSetup(home)
-% The agents to pass to setupMatlabAgents: the ones set up last time, otherwise
-% the ones found on this computer. call is how to type it, for messages.
+function [agents, call] = agentsForSetup(~)
+% What to pass to setupMatlabAgents: "Cursor" when it was set up for Cursor only
+% last time, otherwise nothing (all agents, the default). call is how to type it.
 agents = strings(1, 0);
 if ispref("MatlabAgenticToolkits", "Agents")
-    agents = string(getpref("MatlabAgenticToolkits", "Agents"));
-else
-    if isfolder(fullfile(home, ".cursor")) || isfolder("/Applications/Cursor.app") || ...
-            isfile(fullfile(string(getenv("LOCALAPPDATA")), "Programs", "cursor", "Cursor.exe"))
-        agents(end+1) = "Cursor";
-    end
-    if isfolder(fullfile(home, ".claude")), agents(end+1) = "Claude"; end
+    saved = string(getpref("MatlabAgenticToolkits", "Agents"));
+    if ~isempty(saved) && all(saved == "Cursor"), agents = "Cursor"; end
 end
-agents = reshape(agents, 1, []);
-if isempty(agents)
-    call = "setupMatlabAgents(""Cursor"" and/or ""Claude"")";
-elseif isscalar(agents)
-    call = "setupMatlabAgents(""" + agents + """)";
-else
-    call = "setupMatlabAgents([" + strjoin("""" + agents + """", ", ") + "])";
-end
+call = ternary(isempty(agents), "setupMatlabAgents()", "setupMatlabAgents(""Cursor"")");
 end
 
 function mergeOldLists(target, oldFiles)
@@ -650,18 +639,19 @@ if isProject
     L(end+1) = "Extra MATK / SATK skill groups for this project, on top of your main list (`~/.agents/chosenMatlabSkills.md`).";
     L(end+1) = "Groups marked `Yes (main list)` come from the main list and are always included; change them there.";
     L(end+1) = "Set **Use** to `Yes` for extra groups this project needs, then run `registerMatlabSkills(Scope=""project"")`";
-    L(end+1) = "in the project folder: it links them into `.agents/skills` here,";
-    L(end+1) = "and into `.claude/skills` too when Claude Code is installed.";
+    L(end+1) = "in the project folder: it sets them up for this project for every agent (`.claude/skills`, `.codex/skills`,";
+    L(end+1) = "`.github/skills` through the MathWorks installer, and `.cursor/skills` for Cursor).";
 else
     L(end+1) = "# MATLAB / Simulink skills for your coding agents";
     L(end+1) = "";
     L(end+1) = "These are the agent skill groups in the MATLAB Agentic Toolkit (MATK) and the Simulink Agentic Toolkit (SATK),";
     L(end+1) = "with the skills in each group. Set **Use** to `Yes` for the groups you want, then run `registerMatlabSkills`";
-    L(end+1) = "to link every skill of each Yes group for all projects: into `~/.agents/skills` (Cursor, Codex, Copilot,";
-    L(end+1) = "Gemini, Devin, ...) and, when Claude Code is installed, into `~/.claude/skills`.";
+    L(end+1) = "to set up every skill of each Yes group for all projects and all your coding agents: Claude Code, Codex and";
+    L(end+1) = "GitHub Copilot through the MathWorks installer (`~/.claude/skills`, `~/.codex/skills`, `~/.copilot/skills`),";
+    L(end+1) = "and Cursor as copies in `~/.cursor/skills`.";
     L(end+1) = "";
     L(end+1) = "This is your main list. A project can add groups on top of it with its own list in `<project>/.agents/`.";
-    L(end+1) = "New groups in a release are added as `No`, and new skills in a Yes group are linked the next time you run";
+    L(end+1) = "New groups in a release are added as `No`, and new skills in a Yes group are set up the next time you run";
     L(end+1) = "`registerMatlabSkills`.";
 end
 L(end+1) = "";
@@ -687,7 +677,7 @@ end
 L(end+1) = "";
 L(end+1) = "## Global skills (already included for every project)";
 L(end+1) = "";
-L(end+1) = "`setupMatlabAgents` adds these core groups for every project (`~/.agents/skills`, and `~/.claude/skills` for Claude Code). Nothing to edit here.";
+L(end+1) = "`setupMatlabAgents` and `registerMatlabSkills` always set up these core groups for every project and every agent. Nothing to edit here.";
 L(end+1) = "";
 L(end+1) = "| Toolkit | Group | Skills | Use |";
 L(end+1) = "|---|---|---|---|";
