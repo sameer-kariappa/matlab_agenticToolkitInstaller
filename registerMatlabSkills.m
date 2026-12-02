@@ -21,9 +21,13 @@ function result = registerMatlabSkills(opts)
 %        ~/.copilot/skills (each marked .mathworks-managed) and registers the MATLAB
 %        MCP server. Agents you install later are set up the next time this runs.
 %     4  Cursor (not supported by the installer yet), when it is found on this
-%        computer: copies the same skills into ~/.cursor/skills, each marked with a
-%        .matlab-customInstaller-managed file. Like the installer, it skips Cursor
-%        when Cursor is not installed; run this again after you install it.
+%        computer: copies the same skills into ~/.cursor/skills, each marked with an
+%        empty .mathworks-managed file, exactly as the installer marks its own
+%        copies. So when the installer supports Cursor, its configure deletes and
+%        replaces these copies itself, and this step is skipped. Like the installer,
+%        it skips Cursor when Cursor is not installed; run this again after you
+%        install it. Copies marked .matlab-customInstaller-managed by older versions
+%        are deleted too.
 %
 %   Every run applies the full set (core groups + chosen groups) from scratch, the
 %   same way the installer does: the marked copies are deleted and copied again from
@@ -74,7 +78,8 @@ if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R
     error("registerMatlabSkills:oldRelease", "registerMatlabSkills needs MATLAB R2023a or later. This is R%s.", version("-release"));
 end
 
-marker = ".matlab-customInstaller-managed";   % marks the Cursor copies made here
+marker = ".mathworks-managed";                    % the installer's own marker: it takes these copies over
+oldMarkers = ".matlab-customInstaller-managed";   % marker of older versions of these scripts
 listName = "chosenMatlabSkills.md";
 home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
 mainList = fullfile(home, ".agents", listName);
@@ -162,10 +167,15 @@ end
 % ---------------------------------------------------------------- 3 Cursor
 skip = strings(1, 0);
 if opts.Scope == "project"        % already set up for all projects
-    skip = markedFolders(fullfile(home, ".cursor", "skills"), marker);
+    skip = markedFolders(fullfile(home, ".cursor", "skills"), [marker, oldMarkers]);
 end
-if hasCursor
-    result.cursor = syncMarkedCopies(cursorTarget, wanted, skip, toolkitsRoot, marker, opts.ReplaceSkillCopies);
+if hasCursor && contains(result.installer, "Cursor")
+    fprintf("\n  Cursor\n");
+    printOK("Set up by the MathWorks installer's configure above: nothing to copy here.");
+    result.cursor = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0, "global", 0);
+elseif hasCursor
+    result.cursor = syncMarkedCopies(cursorTarget, wanted, skip, toolkitsRoot, marker, oldMarkers, ...
+        opts.ReplaceSkillCopies);
 else
     fprintf("\n  Cursor\n");
     printInfo("Cursor not found: skipped, the same way the installer skips agents it does not find.");
@@ -323,19 +333,19 @@ end
 %% Cursor copies
 %% ======================================================================
 
-function c = syncMarkedCopies(target, wanted, skip, toolkitsRoot, marker, replaceCopies)
-% Delete every copy in target marked as made here, then copy the wanted skills
-% again from the installed toolkits and mark them. Folders without the marker
-% are never deleted.
+function c = syncMarkedCopies(target, wanted, skip, toolkitsRoot, marker, oldMarkers, replaceCopies)
+% The installer's refresh, for Cursor: delete every copy in target that carries the
+% marker (or an older marker of these scripts), then copy the wanted skills again
+% from the installed toolkits and add an empty marker file, as the installer does.
+% Folders without a marker are never deleted.
 fprintf("\n  Cursor: %s\n", target);
 c = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0, "global", 0);
 if ~isfolder(target), mkdir(target); end
-for name = markedFolders(target, marker)
+for name = markedFolders(target, [marker, oldMarkers])
     rmdir(fullfile(target, name), "s");
     c.removed = c.removed + 1;
 end
 backupDir = fullfile(fileparts(target), "skills-backup", char(datetime("now", "Format", "yyyyMMdd_HHmmss")));
-stamp = string(datetime("now", "Format", "yyyy-MM-dd HH:mm"));
 for k = 1:size(wanted, 1)
     name = wanted(k, 3);
     if any(skip == name)
@@ -359,9 +369,7 @@ for k = 1:size(wanted, 1)
     if ~ok
         error("registerMatlabSkills:copyFailed", "Could not copy %s to %s:\n%s", src, dst, msg);
     end
-    writelines(["Copied by setupMatlabAgents / registerMatlabSkills (MATLAB agentic setup for Cursor) on " + stamp + ".", ...
-        "Source: " + src, ...
-        "Deleted and copied again every time those scripts run: do not edit this copy."], fullfile(dst, marker));
+    fclose(fopen(fullfile(dst, marker), "w"));   % empty, like the installer's own marker
     c.copied = c.copied + 1;
 end
 printOK(sprintf("%d skill%s copied (%d earlier cop%s deleted first).", c.copied, plural(c.copied), ...
@@ -379,12 +387,12 @@ if c.skipped > 0
 end
 end
 
-function names = markedFolders(folder, marker)
-% Names of the sub-folders of folder that contain the marker file.
+function names = markedFolders(folder, markers)
+% Names of the sub-folders of folder that contain any of these marker files.
 names = strings(1, 0);
 if ~isfolder(folder), return; end
 for d = dir(folder).'
-    if d.isdir && ~startsWith(d.name, ".") && isfile(fullfile(folder, d.name, marker))
+    if d.isdir && ~startsWith(d.name, ".") && any(isfile(fullfile(folder, d.name, markers)))
         names(end+1) = string(d.name); %#ok<AGROW>
     end
 end
