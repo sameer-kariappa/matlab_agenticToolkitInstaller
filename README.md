@@ -168,19 +168,22 @@ symbolic-link permissions, and each agent loads each skill only once.
 | Claude Code | `~/.claude/skills` | `<project>/.claude/skills` | Agentic Toolkit Installer | `.mathworks-managed` |
 | Codex | `~/.codex/skills` | `<project>/.codex/skills` | Agentic Toolkit Installer | `.mathworks-managed` |
 | GitHub Copilot | `~/.copilot/skills` | `<project>/.github/skills` | Agentic Toolkit Installer | `.mathworks-managed` |
-| Cursor | `~/.cursor/skills` | `<project>/.cursor/skills` | This repository | `.matlab-customInstaller-managed` |
+| Cursor | `~/.cursor/skills` | `<project>/.cursor/skills` | This repository, until the installer supports Cursor | `.mathworks-managed` |
 
-Every time `setupMatlabAgents` or `registerMatlabSkills` runs, the skill folders that carry one of these marker
-files are deleted and copied again from the installed toolkits, with your current skill groups. That is how
-toolkit updates, new skills, and groups you turn off take effect, the same way the Agentic Toolkit Installer
-does it. So:
+The Cursor copies are made exactly as the Agentic Toolkit Installer makes its own: the same folders and the same
+empty `.mathworks-managed` marker file. When the installer supports Cursor, its `configure` replaces these copies
+itself, and `registerMatlabSkills` stops copying skills for Cursor. You do not need to clean anything up.
+
+Every time `setupMatlabAgents` or `registerMatlabSkills` runs, the skill folders that carry the marker file are
+deleted and copied again from the installed toolkits, with your current skill groups. That is how toolkit
+updates, new skills, and groups you turn off take effect, the same way the Agentic Toolkit Installer does it. So:
 
 - Do not edit these copies: your changes are lost on the next run.
 - Skill folders without a marker file, such as your own skills, are never changed.
 
 Older versions of these scripts linked the skills into `~/.agents/skills` and `~/.claude/skills`.
 `setupMatlabAgents` and `registerMatlabSkills` remove those links, and nothing else, before they set up the
-copies.
+copies. They also replace Cursor copies marked `.matlab-customInstaller-managed` by an earlier version.
 
 ### Codex and GitHub Copilot
 
@@ -334,8 +337,9 @@ registerMatlabSkills(Name=Value)
    %USERPROFILE%\.matlab-agentic-setup\agentic-toolkit-installer.exe uninstall
    ```
 2. Cursor: delete the `matlab` entry from `~/.cursor/mcp.json`.
-3. Cursor: delete the skill folders that contain a `.matlab-customInstaller-managed` file from
-   `~/.cursor/skills`, and from the `.cursor/skills` folder of any project.
+3. Cursor: delete the skill folders that contain a `.mathworks-managed` file (or, from older versions, a
+   `.matlab-customInstaller-managed` file) from `~/.cursor/skills`, and from the `.cursor/skills` folder of any
+   project.
 4. If you used an older version of these scripts and did not run the new version: delete the MATLAB and
    Simulink skill links from `~/.agents/skills` and `~/.claude/skills`. Deleting a link does not change the
    toolkits.

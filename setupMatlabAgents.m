@@ -14,8 +14,10 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %                 Agents you install later are set up when you run this again.
 %     Cursor      not supported by the installer yet, so set up here, the same way:
 %                 when Cursor is found on this computer, the skills are copied into
-%                 ~/.cursor/skills (marked .matlab-customInstaller-managed) and the MCP
-%                 server is added to ~/.cursor/mcp.json.
+%                 ~/.cursor/skills (marked .mathworks-managed, like the installer's
+%                 own copies) and the MCP server is added to ~/.cursor/mcp.json with
+%                 the same arguments the installer uses. When the installer supports
+%                 Cursor, its configure takes these over and setup stops copying.
 %   Agents that are not found are skipped, by the installer and here alike. Install
 %   them, then run this again.
 %   Older calls such as setupMatlabAgents("Claude") or setupMatlabAgents(["Cursor",
@@ -309,9 +311,14 @@ summary(end+1, :) = ["4 Install toolkits", ternary(opts.SkipInstall, "skipped (S
 
 %% ---------------------------------------------------------------- Step 5
 printStep(5, "Set up the MCP server");
+% The same arguments, in the same form, as the installer's own "matlab" entry for
+% the agents it supports, plus --matlab-root so the server starts this MATLAB.
 serverArgs = strings(1, 0);
-if useSimulink, serverArgs(end+1) = "--extension-file=" + paths.toolsJson; end
-serverArgs(end+1) = "--matlab-root=" + mlRoot;   % the agent starts the server: point it at this MATLAB
+if useSimulink, serverArgs(end+1:end+2) = ["--extension-file", paths.toolsJson]; end
+if opts.DisableTelemetry || installerTelemetryOff(paths.storage)
+    serverArgs(end+1) = "--disable-telemetry";
+end
+serverArgs(end+1:end+2) = ["--matlab-root", mlRoot];   % the agent starts the server: point it at this MATLAB
 mcpFile = fullfile(plat.home, ".cursor", "mcp.json");
 fprintf("\n  Cursor\n");
 if cursorApp == ""
@@ -369,7 +376,7 @@ if useSimulink
     tests(end+1, :) = testRow(isfile(paths.toolsJson), "Simulink tools.json", paths.toolsJson);
 end
 cursorSkills = fullfile(plat.home, ".cursor", "skills");
-nMarked = numel(markedFolders(cursorSkills, ".matlab-customInstaller-managed"));
+nMarked = numel(markedFolders(cursorSkills, ".mathworks-managed"));
 nWanted = size(reg.skills, 1);
 if cursorApp == ""
     tests(end+1, :) = ["SKIP", "Cursor", "not found on this computer: not set up"];
@@ -520,6 +527,14 @@ items = yamlListItems(fileread(stateFile));
 base = "agentic-registrations/";
 m.dirs = unique(items(items(:, 1) == base + "agent-skills/user/directories", 2), "stable").';
 m.groups = unique(items(startsWith(items(:, 1), base + "agent-skills/user/skill-groups/"), 2), "stable").';
+end
+
+function tf = installerTelemetryOff(storage)
+% True when the installer's state.yaml says telemetry was turned off
+% ("disable-telemetry: true"), so the Cursor entry matches the installer's entries.
+stateFile = fullfile(storage, "state.yaml");
+tf = storage ~= "" && isfile(stateFile) && ...
+    ~isempty(regexp(fileread(stateFile), "^disable-telemetry:\s*true\s*$", "once", "lineanchors"));
 end
 
 function reportManaged(m, useInstaller)
@@ -1204,12 +1219,12 @@ tf = contains(t, "skills-catalog") && ...
     (startsWith(t, tidyPath(toolkitsRoot), "IgnoreCase", ispc) || ~isfolder(p));
 end
 
-function names = markedFolders(folder, marker)
-% Names of the sub-folders of folder that contain the marker file.
+function names = markedFolders(folder, markers)
+% Names of the sub-folders of folder that contain any of these marker files.
 names = strings(1, 0);
 if ~isfolder(folder), return; end
 for d = dir(folder).'
-    if d.isdir && ~startsWith(d.name, ".") && isfile(fullfile(folder, d.name, marker))
+    if d.isdir && ~startsWith(d.name, ".") && any(isfile(fullfile(folder, d.name, markers)))
         names(end+1) = string(d.name); %#ok<AGROW>
     end
 end
