@@ -142,6 +142,10 @@ This enables the additional skill groups at **project scope**, on top of your us
 skills are copied into the project's skills folders (see [Where Skills Go](#where-skills-go)). If the project
 uses Git, consider adding those folders to `.gitignore`: they are replaced on every run.
 
+As the Agentic Toolkit Installer does, the project's skills folders get the core groups (`matlab-core`,
+`model-based-design-core`) plus the project's own extra groups, even though the core groups are also set up
+for all projects. Cursor's project folder gets the same set.
+
 ### Restart MATLAB and Check the Setup
 
 After `setupMatlabAgents` finishes, restart MATLAB. The installer adds toolboxes to MATLAB, and they are on
