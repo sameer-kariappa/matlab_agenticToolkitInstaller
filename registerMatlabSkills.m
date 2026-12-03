@@ -39,8 +39,10 @@ function result = registerMatlabSkills(opts)
 %                    ~/.agents/chosenMatlabSkills.md
 %   Scope="project"  in the project folder (<project>/.claude/skills, .codex/skills,
 %                    .github/skills for Copilot, .cursor/skills), for the extra groups in
-%                    <project>/.agents/chosenMatlabSkills.md. Skills already set up for
-%                    all projects are not copied again for Cursor.
+%                    <project>/.agents/chosenMatlabSkills.md. As the installer does, the
+%                    project gets the core groups plus those extra groups, even though
+%                    the core groups are also set up for all projects. Cursor gets the
+%                    same set.
 %
 %   After setupMatlabAgents("Cursor"), only Cursor is set up: the installer's
 %   "configure" is not run.
@@ -150,14 +152,23 @@ printOK(sprintf("%d group%s (core groups included): %d skill%s.", numel(groups),
 % ---------------------------------------------------------------- 1 older setups
 cleanUpOldSetup(fullfile(root, [".agents", ".claude", ".cursor"], "skills"), toolkitsRoot);
 
+% What goes into the target folders. User scope: everything wanted. Project scope:
+% the core groups plus the project's own extra groups, the same set the installer's
+% configure copies into a project (it always adds the core groups there, even when
+% they are already set up for all projects). Cursor gets the same set on purpose, to
+% match the installer: when the installer stops adding the core groups to projects,
+% make Cursor skip the skills already in ~/.cursor/skills again.
+instGroups = groups;
+cursorWanted = wanted;
+if opts.Scope == "project"
+    extras = strings(0, 3);
+    if isfile(lists(end)), extras = readYesRows(lists(end), toolkitsRoot, setupName, true, true); end
+    instGroups = unique([unique(core(:, 2), "stable").', extras(:, 2).'], "stable");
+    cursorWanted = uniqueSkills([core; extras]);
+end
+
 % ---------------------------------------------------------------- 2 installer agents
 if useInstaller
-    instGroups = groups;
-    if opts.Scope == "project"    % the project's own extra groups (the core ones are always added)
-        extras = strings(0, 3);
-        if isfile(lists(end)), extras = readYesRows(lists(end), toolkitsRoot, setupName, true, true); end
-        instGroups = unique([unique(core(:, 2), "stable").', extras(:, 2).'], "stable");
-    end
     result.installer = configureWithInstaller(instGroups, opts.Scope, root);
 else
     fprintf("\n");
@@ -165,21 +176,17 @@ else
 end
 
 % ---------------------------------------------------------------- 3 Cursor
-skip = strings(1, 0);
-if opts.Scope == "project"        % already set up for all projects
-    skip = markedFolders(fullfile(home, ".cursor", "skills"), [marker, oldMarkers]);
-end
 if hasCursor && contains(result.installer, "Cursor")
     fprintf("\n  Cursor\n");
     printOK("Set up by the MathWorks installer's configure above: nothing to copy here.");
-    result.cursor = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0, "global", 0);
+    result.cursor = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0);
 elseif hasCursor
-    result.cursor = syncMarkedCopies(cursorTarget, wanted, skip, toolkitsRoot, marker, oldMarkers, ...
+    result.cursor = syncMarkedCopies(cursorTarget, cursorWanted, toolkitsRoot, marker, oldMarkers, ...
         opts.ReplaceSkillCopies);
 else
     fprintf("\n  Cursor\n");
     printInfo("Cursor not found: skipped, the same way the installer skips agents it does not find.");
-    result.cursor = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0, "global", 0);
+    result.cursor = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0);
 end
 
 if opts.Scope == "project" && isfolder(fullfile(root, ".git"))
@@ -191,7 +198,7 @@ if useInstaller && hasCursor
 end
 fprintf("\n");
 printInfo("Skills load when your coding agent starts a new session.");
-result.skills = wanted;
+result.skills = cursorWanted;
 end
 
 %% ======================================================================
@@ -333,13 +340,13 @@ end
 %% Cursor copies
 %% ======================================================================
 
-function c = syncMarkedCopies(target, wanted, skip, toolkitsRoot, marker, oldMarkers, replaceCopies)
+function c = syncMarkedCopies(target, wanted, toolkitsRoot, marker, oldMarkers, replaceCopies)
 % The installer's refresh, for Cursor: delete every copy in target that carries the
 % marker (or an older marker of these scripts), then copy the wanted skills again
 % from the installed toolkits and add an empty marker file, as the installer does.
 % Folders without a marker are never deleted.
 fprintf("\n  Cursor: %s\n", target);
-c = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0, "global", 0);
+c = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0);
 if ~isfolder(target), mkdir(target); end
 for name = markedFolders(target, [marker, oldMarkers])
     rmdir(fullfile(target, name), "s");
@@ -348,10 +355,6 @@ end
 backupDir = fullfile(fileparts(target), "skills-backup", char(datetime("now", "Format", "yyyyMMdd_HHmmss")));
 for k = 1:size(wanted, 1)
     name = wanted(k, 3);
-    if any(skip == name)
-        c.global = c.global + 1;
-        continue
-    end
     src = fullfile(toolkitsRoot, kitRepo(wanted(k, 1)), "skills-catalog", wanted(k, 2), name);
     dst = fullfile(target, name);
     if isfolder(dst) || isfile(dst)
@@ -374,10 +377,6 @@ for k = 1:size(wanted, 1)
 end
 printOK(sprintf("%d skill%s copied (%d earlier cop%s deleted first).", c.copied, plural(c.copied), ...
     c.removed, ternary(c.removed == 1, "y", "ies")));
-if c.global > 0
-    printInfo(sprintf("%d skill%s already set up for all projects in ~/.cursor/skills: not copied again.", ...
-        c.global, plural(c.global)));
-end
 if c.replaced > 0
     printInfo("Folders moved aside: " + backupDir);
 end
