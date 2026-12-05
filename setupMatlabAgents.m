@@ -31,8 +31,12 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %     Step 1  Existing toolkits: show installed vs latest versions and what will be
 %             replaced, then ask once: Install/Update or Cancel. Also looks for a
 %             previous installation (setupAgenticToolkit or the earlier
-%             agent-driven setup), which the installer must remove first, and
-%             checks startup.m for lines from an old manual SATK setup.
+%             agent-driven setup) and checks startup.m for lines from an old manual
+%             SATK setup. After you confirm, removes the previous installation, as
+%             the manual-install guide does: setupAgenticToolkit("uninstall"), the
+%             old add-ons, ~/.matlab/agentic-toolkits, the old MCP server
+%             (matlab-mcp-core-server) and the agents' MCP entries that start it
+%             (a backup of each changed file is saved first).
 %     Step 2  System: MATLAB version, Simulink (version, licence), OS and version,
 %             and which agents are installed.
 %     Step 3  Download the latest Agentic Toolkit Installer for this OS.
@@ -40,9 +44,10 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %             "install --non-interactive --skip-configure", then a Before -> After table.
 %             First removes the skill links that older versions of these scripts made
 %             in ~/.agents/skills, ~/.claude/skills and ~/.cursor/skills.
-%             The installer will not remove a previous installation when it runs
-%             non-interactively. If it stops for that reason, setup explains why and
-%             gives the command to run once in a terminal, then how to finish.
+%             If the installer still finds a previous installation, it will not
+%             remove it non-interactively. If it stops for that reason, setup
+%             explains why and gives the command to run once in a terminal.
+%             Warns when the output shows the installer did not find MATLAB.
 %     Step 5  Cursor's MCP server, when Cursor is found: the "matlab" entry in
 %             ~/.cursor/mcp.json (other servers are kept; a backup is saved first).
 %             The other agents' MCP server is set up by the installer in step 6.
@@ -64,6 +69,7 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %   Name-Value options:
 %     MatlabRoot          MATLAB installation the MCP server should start.
 %                         Default: matlabroot (on macOS this is the .app bundle).
+%                         Must be R2023a or later, like the MATLAB running setup.
 %     InstallerPath       Use an installer you already downloaded instead of
 %                         downloading the latest release. Default: "" (download).
 %     SkipInstall         true = do not run "install" (only re-check the agents, the
@@ -95,6 +101,8 @@ end
 if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R2023a")
     error("setupMatlabAgents:oldRelease", "setupMatlabAgents needs MATLAB R2023a or later. This is R%s.", version("-release"));
 end
+% The MATLAB that the agents use (MatlabRoot) must be R2023a or later too.
+targetRel = matlabRootRelease(opts.MatlabRoot);
 
 plat = detectPlatform();
 [mode, explicitInstallerAgent] = checkAgents(agents);
@@ -166,14 +174,25 @@ if opts.SkipInstall
     printInfo("SkipInstall = true: the installer will not be run.");
     question = "Re-check " + agentText + ", the core skills and the tests (no install)?";
 end
+if ~isempty(previous)
+    question = question + " The previous installation found above is removed first.";
+end
 if askChoice("Install or update", question, ["Install/Update", "Cancel"], "Install/Update") ~= "Install/Update"
     printWarn("Cancelled: nothing was changed.");
     return
 end
 fprintf("\n");
 checkStartupFile(opts.FixStartup);
+hadPrevious = ~isempty(previous);
+if hadPrevious
+    % Remove it here, from MATLAB, as the manual-install guide does: the installer
+    % removes it only when run interactively, and is slow or hangs doing so. What is
+    % left afterwards is caught in step 4, which then shows the terminal steps.
+    previous = removePreviousInstall(plat);
+end
 summary(end+1, :) = ["1 Existing toolkits", ternary(before.storage == "", "first install", ...
-    sprintf("%d to install or replace", nChanges)) + ternary(isempty(previous), "", ", previous installation found")];
+    sprintf("%d to install or replace", nChanges)) + ternary(~hadPrevious, "", ...
+    ternary(isempty(previous), ", previous installation removed", ", previous installation partly removed"))];
 
 %% ---------------------------------------------------------------- Step 2
 printStep(2, "System");
@@ -186,6 +205,9 @@ printKV("Operating system", plat.label + ", " + osVersion());
 printKV("Installer file", plat.asset);
 printKV("MATLAB", "R" + rel + "  (" + string(version) + ")");
 printKV("matlabroot", mlRoot);
+if ~samePath(mlRoot, matlabroot)
+    printKV("MatlabRoot release", targetRel);
+end
 if isempty(simVer)
     printKV("Simulink", "not installed (MATLAB-only setup)");
 else
@@ -205,7 +227,7 @@ if ~isfolder(mlRoot)
     error("setupMatlabAgents:badRoot", "MatlabRoot does not exist: %s", mlRoot);
 end
 printOK("System checked.");
-summary(end+1, :) = ["2 System", "R" + rel + ternary(hasSimulink, " + Simulink", " (no Simulink)") + ", " + plat.label];
+summary(end+1, :) = ["2 System", targetRel + ternary(hasSimulink, " + Simulink", " (no Simulink)") + ", " + plat.label];
 
 %% ---------------------------------------------------------------- Step 3
 printStep(3, "Download the agentic installer");
@@ -265,6 +287,15 @@ if ~opts.SkipInstall
             "The installer exited with code %d. See its output above.", status);
     end
     printOK("Installer finished.");
+    % The installer finishes without error even when it did not find this MATLAB;
+    % then it installed no MATLAB toolboxes (shareMATLABSession, satk_doctor).
+    if contains(out, "Unable to find MATLAB", "IgnoreCase", true) || ...
+            ~contains(out, "Installing toolkits for R", "IgnoreCase", true)
+        printWarn("The installer output does not show 'Installing toolkits for R20xx': it may not have");
+        printWarn("found MATLAB at " + string(mlRoot) + ", so the MATLAB toolboxes may be missing.");
+        printWarn("Check the output above. If it says 'Unable to find MATLAB', run setup again with");
+        printWarn("MatlabRoot set to your MATLAB installation (not its bin folder).");
+    end
 else
     printInfo("SkipInstall = true: not running 'install'.");
 end
@@ -297,6 +328,9 @@ if ~isfile(paths.mcpServer) || ~isfolder(paths.matlabTK)
         "The MCP server or MATLAB toolkit is missing from %s. Run setup again without SkipInstall.", paths.storage);
 end
 useSimulink = hasSimulink && isfile(paths.toolsJson) && isfolder(paths.simulinkTK);
+if plat.isMac   % Gatekeeper must not block the server when an agent starts it
+    [~, ~] = system(sprintf('xattr -d com.apple.quarantine %s 2>/dev/null', q(paths.mcpServer)));
+end
 
 % Remember everything for chooseMatlabSkills and registerMatlabSkills.
 if ispref('ClaudeAgenticToolkits'), rmpref('ClaudeAgenticToolkits'); end   % older name
@@ -652,7 +686,8 @@ folders = [ ...
     string(fullfile(plat.home, "Library", "Application Support", "MathWorks", "Agentic Toolkits", "v1")), ...
     string(fullfile(getenv("APPDATA"), "MathWorks", "Agentic Toolkits", "v1")), ...        % Windows (Roaming)
     string(fullfile(getenv("LOCALAPPDATA"), "MathWorks", "Agentic Toolkits", "v1")), ...   % fallback
-    string(fullfile(plat.home, ".local", "share", "MathWorks", "Agentic Toolkits", "v1"))];
+    string(fullfile(plat.home, ".MathWorks", "AgenticToolkits", "v1")), ...                 % Linux
+    string(fullfile(plat.home, ".local", "share", "MathWorks", "Agentic Toolkits", "v1"))];   % Linux, older installers
 saved = savedPref("StorageFolder");
 if saved ~= "", folders = [saved, folders]; end
 end
@@ -700,6 +735,38 @@ if plat.isWindows
 else
     plat.exeName = "agentic-toolkit-installer";
     plat.serverName = "matlab-mcp-server";
+end
+end
+
+function rel = matlabRootRelease(root)
+% Release ("R2026b") of the MATLAB installation at root. Errors when root is not a
+% MATLAB installation, or is older than R2023a: these scripts and the toolkits they
+% set up support R2023a and later only.
+root = tidyPath(root);
+if samePath(root, matlabroot)
+    rel = "R" + string(version("-release"));
+    return
+end
+if ~isfolder(root)
+    error("setupMatlabAgents:badRoot", "MatlabRoot does not exist: %s", root);
+end
+rel = "";
+info = fullfile(root, "VersionInfo.xml");
+if isfile(info)
+    tok = regexp(fileread(info), "<release>\s*(R\d{4}[ab])\s*</release>", "tokens", "once");
+    if ~isempty(tok), rel = string(tok{1}); end
+end
+if rel == ""
+    hint = "";
+    if endsWith(lower(root), ["/bin", "\bin"])
+        hint = " Do not include the bin folder.";
+    end
+    error("setupMatlabAgents:badRoot", ...
+        "MatlabRoot is not a MATLAB installation (no release in VersionInfo.xml): %s.%s", root, hint);
+end
+if rel < "R2023a"
+    error("setupMatlabAgents:oldRelease", ...
+        "MatlabRoot is MATLAB %s. These scripts need MATLAB R2023a or later: %s", rel, root);
 end
 end
 
@@ -768,20 +835,251 @@ for dirName = [".agents", ".claude", ".copilot"]
 end
 
 % Agent MCP configurations that still start the old MCP server.
-mcpFiles = string(fullfile(home, [".claude.json", ".cursor/mcp.json", ".copilot/mcp-config.json", ...
-    ".codex/config.toml", ".gemini/settings.json"]));
-if plat.isMac
-    mcpFiles(end+1) = fullfile(home, "Library", "Application Support", "Code", "User", "mcp.json");
-elseif plat.isWindows
-    mcpFiles(end+1) = fullfile(getenv("APPDATA"), "Code", "User", "mcp.json");
-else
-    mcpFiles(end+1) = fullfile(home, ".config", "Code", "User", "mcp.json");
-end
-for f = mcpFiles
+for f = agentMcpFiles(plat)
     if isfile(f) && isOldInstallPath(replace(fileread(f), "\\", "\"))
         found(end+1, :) = ["MCP server entry for the old install", f]; %#ok<AGROW>
     end
 end
+end
+
+function files = agentMcpFiles(plat)
+% The agents' user-level MCP configuration files.
+home = plat.home;
+files = string(fullfile(home, [".claude.json", ".cursor/mcp.json", ".copilot/mcp-config.json", ...
+    ".codex/config.toml", ".gemini/settings.json"]));
+if plat.isMac
+    files(end+1) = fullfile(home, "Library", "Application Support", "Code", "User", "mcp.json");
+elseif plat.isWindows
+    files(end+1) = fullfile(getenv("APPDATA"), "Code", "User", "mcp.json");
+else
+    files(end+1) = fullfile(home, ".config", "Code", "User", "mcp.json");
+end
+end
+
+function remaining = removePreviousInstall(plat)
+% Remove a toolkit installation from before the Agentic Toolkit Installer, the way
+% the manual-install guide does it from MATLAB: setupAgenticToolkit("uninstall"),
+% the old add-ons, the old install folder, the old MCP server, and the agents' MCP
+% entries that start it. Each part is tried on its own; a failure is reported and
+% the rest goes on. Returns what findPreviousInstall still finds afterwards.
+printInfo("Removing the previous installation ...");
+home = plat.home;
+
+% 1. The earlier installer's own uninstall.
+if exist("setupAgenticToolkit", "file")
+    try
+        setupAgenticToolkit("uninstall");
+        printOK("Ran setupAgenticToolkit(""uninstall"").");
+    catch err
+        printWarn("setupAgenticToolkit(""uninstall"") failed: " + err.message);
+    end
+end
+
+% 2. The old add-ons. (The current installer's toolbox is "MATLAB MCP Server
+%    Toolbox", which is not touched.)
+try
+    addons = matlab.addons.installedAddons;
+    for name = ["MathWorks Agentic Toolkit Setup", "MATLAB MCP Core Server Toolbox"]
+        for id = reshape(unique(string(addons.Identifier(string(addons.Name) == name))), 1, [])
+            try
+                matlab.addons.uninstall(id, "All", true);
+                printOK("Uninstalled add-on: " + name);
+            catch err
+                printWarn("Could not uninstall add-on " + name + ": " + err.message);
+            end
+        end
+    end
+catch err
+    printWarn("Could not list the MATLAB add-ons: " + err.message);
+end
+
+% 3. The earlier installer's folder.
+oldFolder = fullfile(home, ".matlab", "agentic-toolkits");
+if isfolder(oldFolder)
+    [ok, msg] = rmdir(oldFolder, "s");
+    if ok, printOK("Deleted " + oldFolder); else, printWarn("Could not delete " + oldFolder + ": " + msg); end
+end
+
+% 4. The old MCP server (agent-driven setup) and the agents' entries that start it.
+d = dir(fullfile(home, ".local", "bin", "matlab-mcp-core-server*"));
+for k = 1:numel(d)
+    f = fullfile(d(k).folder, d(k).name);
+    try
+        delete(f);
+        printOK("Deleted the old MCP server: " + f);
+    catch err
+        printWarn("Could not delete " + f + ": " + err.message);
+    end
+end
+for f = agentMcpFiles(plat)
+    if ~isfile(f), continue; end
+    [names, msg] = removeOldMcpEntries(f);
+    if msg ~= ""
+        printWarn(msg);
+    elseif ~isempty(names)
+        printOK("Removed old MCP server entr" + ternary(isscalar(names), "y ", "ies ") + ...
+            strjoin("""" + names + """", ", ") + " from " + f);
+    end
+end
+
+remaining = findPreviousInstall(plat);
+if isempty(remaining)
+    printOK("Previous installation removed.");
+else
+    printWarn("Still found from the previous installation (the installer may stop in step 4 because of it):");
+    for k = 1:size(remaining, 1)
+        fprintf("      - %-38s %s\n", remaining(k, 1), remaining(k, 2));
+    end
+end
+fprintf("\n");
+end
+
+function [removed, msg] = removeOldMcpEntries(file)
+% Remove, from one agent MCP configuration file, every server entry that starts the
+% old MCP server (paths matched by isOldInstallPath). Other entries and the rest
+% of the file are kept as they are; a backup is saved first. JSON files: entries
+% under any "mcpServers" or "servers" object, also nested (for example the
+% per-project entries in ~/.claude.json). TOML (Codex): [mcp_servers.<name>]
+% tables, with their sub-tables. Returns the names removed, and a message when the
+% file could not be changed safely.
+removed = strings(1, 0);
+msg = "";
+raw = string(fileread(file));
+if ~isOldInstallPath(replace(raw, "\\", "\")), return; end
+if endsWith(lower(file), ".toml")
+    [newText, removed] = removeTomlServers(raw);
+else
+    try
+        jsondecode(raw);
+    catch
+        msg = file + " is not valid JSON, so its old MCP entries were not removed.";
+        return
+    end
+    c = char(raw);
+    top = find(c == '{', 1);
+    spans = zeros(0, 2);
+    [spans, removed] = oldServerSpans(c, top, spans, removed, 0);
+    [~, order] = sort(spans(:, 1), "descend");
+    for k = reshape(order, 1, [])
+        c = deleteMember(c, spans(k, 1), spans(k, 2));
+    end
+    newText = string(c);
+    try
+        jsondecode(newText);
+    catch
+        removed = strings(1, 0);
+        msg = "Could not remove the old MCP entries from " + file + " safely, so it was left as it is.";
+        return
+    end
+end
+if isempty(removed), return; end
+copyfile(file, file + ".bak_" + string(datetime("now", "Format", "yyyyMMdd_HHmmss")));
+writeText(file, newText);
+end
+
+function [spans, names] = oldServerSpans(c, objStart, spans, names, level)
+% Walk the JSON object at objStart (a few levels deep) and collect the members of
+% "mcpServers" / "servers" objects whose entry names an old-install path.
+if level > 4, return; end
+[keys, members] = objectMembers(c, objStart);
+for k = 1:numel(keys)
+    if any(keys(k) == ["mcpServers", "servers"])
+        [sKeys, sMembers] = objectMembers(c, members(k, 2));
+        for j = 1:numel(sKeys)
+            body = string(c(sMembers(j, 2):sMembers(j, 3)));
+            if isOldInstallPath(replace(body, "\\", "\"))
+                spans(end+1, :) = [sMembers(j, 1), sMembers(j, 3)]; %#ok<AGROW>
+                names(end+1) = sKeys(j); %#ok<AGROW>
+            end
+        end
+    else
+        [spans, names] = oldServerSpans(c, members(k, 2), spans, names, level + 1);
+    end
+end
+end
+
+function [keys, members] = objectMembers(c, objStart)
+% Members of the JSON object that starts at objStart whose values are objects:
+% their names, and [key start, value {, value }] positions.
+keys = strings(1, 0);
+members = zeros(0, 3);
+n = numel(c);
+j = objStart + 1;
+depth = 0;
+while j <= n
+    ch = c(j);
+    if ch == '"'
+        k = j + 1;
+        while k <= n && c(k) ~= '"'
+            if c(k) == '\', k = k + 1; end
+            k = k + 1;
+        end
+        if depth == 0
+            m = k + 1;
+            while m <= n && isspace(c(m)), m = m + 1; end
+            if m <= n && c(m) == ':'
+                m = m + 1;
+                while m <= n && isspace(c(m)), m = m + 1; end
+                if m <= n && c(m) == '{'
+                    e = matchingBrace(c, m);
+                    keys(end+1) = string(c(j+1:k-1)); %#ok<AGROW>
+                    members(end+1, :) = [j, m, e]; %#ok<AGROW>
+                    j = e + 1;
+                    continue
+                end
+            end
+        end
+        j = k + 1;
+        continue
+    elseif ch == '{' || ch == '['
+        depth = depth + 1;
+    elseif ch == '}' || ch == ']'
+        if depth == 0, return; end
+        depth = depth - 1;
+    end
+    j = j + 1;
+end
+end
+
+function c = deleteMember(c, s, e)
+% Delete the object member c(s:e) ("name": {...}) and the comma that separates it
+% from its neighbour, keeping the layout of the rest.
+p = s - 1;
+while p >= 1 && isspace(c(p)), p = p - 1; end      % c(p) is "{" or ","
+a = e + 1;
+while a <= numel(c) && isspace(c(a)), a = a + 1; end
+if a <= numel(c) && c(a) == ','                      % not the last member
+    c(p+1:a) = [];
+elseif c(p) == ','                                    % last member: drop the comma before it
+    c(p:e) = [];
+else                                                  % the only member
+    c(p+1:e) = [];
+end
+end
+
+function [txt, removed] = removeTomlServers(txt)
+% Remove [mcp_servers.<name>] tables (and [mcp_servers.<name>.*] sub-tables) whose
+% lines name an old-install path.
+removed = strings(1, 0);
+lines = splitlines(txt);
+header = regexp(lines, '^\s*\[\s*mcp_servers\.("[^"]+"|[A-Za-z0-9_-]+)', "tokens", "once");
+isTable = ~cellfun(@isempty, regexp(lines, '^\s*\[', "once"));
+owner = strings(size(lines));                    % server each line belongs to
+cur = "";
+for k = 1:numel(lines)
+    if isTable(k)
+        if isempty(header{k}), cur = ""; else, cur = erase(string(header{k}{1}), """"); end
+    end
+    owner(k) = cur;
+end
+for name = unique(owner(owner ~= "")).'
+    rows = owner == name;
+    if any(isOldInstallPath(replace(lines(rows), "\\", "\")))
+        lines(rows) = missing;
+        removed(end+1) = name; %#ok<AGROW>
+    end
+end
+txt = join(lines(~ismissing(lines)), newline);
 end
 
 function tf = isOldInstallPath(txt)
@@ -839,8 +1137,8 @@ printWarn("Found a previous installation of the toolkits (setupAgenticToolkit or
 for k = 1:size(found, 1)
     fprintf("      - %-38s %s\n", found(k, 1), found(k, 2));
 end
-printInfo("The MathWorks installer must remove it before it installs, and it does that only when");
-printInfo("you run it yourself in a terminal. If step 4 stops because of this, setup shows you how.");
+printInfo("It must be removed before the toolkits are installed. After you confirm, setup removes");
+printInfo("it: the old add-ons, the old install folder, the old MCP server and its agent entries.");
 fprintf("\n");
 end
 
@@ -862,13 +1160,14 @@ rerun = rerun + ")";
 guide = "https://github.com/matlab/simulink-agentic-toolkit/blob/main/Migrate-from-Previous-Installation.md";
 
 fprintf("\n");
-printWarn("It seems a previous installation of the toolkits is on this computer.");
+printWarn("The installer still finds a previous installation of the toolkits on this computer.");
 fprintf(['\n' ...
     '  The newer MathWorks Agentic Toolkit Installer (v0.4.0, released 19 November 2026,\n' ...
     '  and later) requires older installations, made with setupAgenticToolkit or the\n' ...
-    '  earlier agent-driven setup, to be deleted before it installs the toolkits. The\n' ...
-    '  installer deletes them for you, but only as part of a manual install, where you\n' ...
-    '  confirm the removal. It cannot do this when it is started from MATLAB.\n\n' ...
+    '  earlier agent-driven setup, to be deleted before it installs the toolkits. Setup\n' ...
+    '  removed what it could in step 1, but the installer still finds something. The\n' ...
+    '  installer deletes the rest for you, but only as part of a manual install, where\n' ...
+    '  you confirm the removal. It cannot do this when it is started from MATLAB.\n\n' ...
     '  To finish the install:\n\n' ...
     '    1. Close your coding agents (Cursor, Claude Code, and any others).\n\n' ...
     '    2. Open %s and run this command:\n\n' ...

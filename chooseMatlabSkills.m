@@ -408,6 +408,11 @@ for k = 1:numel(lines)
     if ~isempty(t), groups(end).display = string(t{1}); end
     if ~isempty(regexp(ln, "^\s+required:\s*true", "once")), groups(end).required = true; end
 end
+% The core groups are always set up by these scripts (registerMatlabSkills), even
+% where the toolkit marks them optional: MATK-2026.12.a made matlab-core optional.
+for k = find(ismember([groups.name], ["matlab-core", "model-based-design-core"]))
+    groups(k).required = true;
+end
 end
 
 function groups = addMissingGroups(groups, skills)
@@ -431,7 +436,8 @@ cands = [cands, ...
     fullfile(home, "Library", "Application Support", "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...
     fullfile(string(getenv("APPDATA")), "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...       % Windows (Roaming)
     fullfile(string(getenv("LOCALAPPDATA")), "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...  % fallback
-    fullfile(home, ".local", "share", "MathWorks", "Agentic Toolkits", "v1", "toolkits")];
+    fullfile(home, ".MathWorks", "AgenticToolkits", "v1", "toolkits"), ...                           % Linux
+    fullfile(home, ".local", "share", "MathWorks", "Agentic Toolkits", "v1", "toolkits")];             % Linux, older installers
 for c = cands
     if isfolder(c), root = c; return; end
 end
