@@ -408,6 +408,11 @@ for k = 1:numel(lines)
     if ~isempty(t), groups(end).display = string(t{1}); end
     if ~isempty(regexp(ln, "^\s+required:\s*true", "once")), groups(end).required = true; end
 end
+% The core groups are always set up by these scripts (registerMatlabSkills), even
+% where the toolkit marks them optional: MATK-2026.12.a made matlab-core optional.
+for k = find(ismember([groups.name], ["matlab-core", "model-based-design-core"]))
+    groups(k).required = true;
+end
 end
 
 function groups = addMissingGroups(groups, skills)

@@ -128,6 +128,10 @@ In the window that opens, select the skill groups to enable at **user scope**, w
 all projects, then click **Register these skills**. `registerMatlabSkills` sets up the chosen groups, plus the
 required groups, for every agent. To change your choices later, run `registerMatlabSkills` again.
 
+The core groups, MATLAB Core (`matlab-core`) and, when Simulink is installed, Model-Based Design Core
+(`model-based-design-core`), are always set up and cannot be cleared in the window. Since MATK-2026.12.a, the
+Agentic Toolkit Installer treats MATLAB Core as optional; these scripts keep it always on.
+
 <img src="docs/registerSkillsApp.png" alt="Skill group selection window opened by registerMatlabSkills" width="700">
 
 The window lists the skill groups of each toolkit on its own tab, with the skills in each group. It also shows
