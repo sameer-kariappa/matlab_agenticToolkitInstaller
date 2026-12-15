@@ -36,7 +36,7 @@ function info = chooseMatlabSkills(opts)
 %        If a toolkit is not installed or a newer release is out, it says so and
 %        offers to run SETUPMATLABAGENTS instead (for the agents you set up last
 %        time), which comes back here when it finishes.
-%     4  Opens a window with one checkbox per skill group (a tab per toolkit),
+%     4  Opens a window with one checkbox per skill group (a section per toolkit),
 %        listing the skills in each group. Groups already set to Yes start
 %        ticked. The main button keeps the ticked groups as Yes and the others
 %        as No; Cancel (or closing the window) keeps the choices as they were.
@@ -236,6 +236,24 @@ end
 
 %% ---------------------------------------------------------------- 5. Write file
 printStep(5, "Write " + skillsFile);
+if isProject && ~isfile(skillsFile)
+    % A new project list is written only when it adds something: no empty list
+    % (and no .agents folder) in a project that needs no extra groups.
+    nExtra = 0;
+    for key = string(keys(choices))
+        if strcmpi(choices(key), "yes") && ~isKey(base, key), nExtra = nExtra + 1; end
+    end
+    if ~saved || nExtra == 0
+        printInfo(ternary(saved, "No extra groups ticked", "Window cancelled") + ...
+            ": no project list created, the project uses the main list only.");
+        fprintf("\n");
+        printOK("Done. registerMatlabSkills(Scope=""project"") sets up the core groups for this project.");
+        fprintf("\n");
+        info.saved = saved;
+        info.releases = rmfield(kits, "skills");
+        return
+    end
+end
 if ~isfolder(fileparts(skillsFile)), mkdir(fileparts(skillsFile)); end
 [added, removed] = diffSkills(kits, oldSkills);
 if isProject                           % the change history is kept in the main list only
@@ -740,7 +758,8 @@ end
 %% ======================================================================
 
 function [choices, saved] = chooseGroups(kits, choices, old, base, win)
-% One tab per toolkit, one checkbox per skill group with its skills listed below.
+% One scrolling list with a section per toolkit, one checkbox per skill group
+% with its skills listed below.
 % Ticked = Yes. Core groups, and in a project list the main-list groups (base),
 % are shown ticked and locked. The top shows each release and what changed since
 % the list was last written. win: title, intro text and action button label.
@@ -773,19 +792,30 @@ infoBtn = uibutton(changeRow, "Text", char(9432), "FontSize", 16, "Tag", "change
     "Changes since the last update", "Icon", "info"));
 infoBtn.Layout.Column = 2;
 
-tabs = uitabgroup(main);
-
-boxes = struct("kit", {}, "group", {}, "cb", {});
+% One scrolling list: a heading per toolkit, then its groups (core groups first).
+sections = cell(1, numel(kits));
+nRows = 0;
 for k = 1:numel(kits)
     kt = kits(k);
-    tab = uitab(tabs, "Title", kt.short + ": " + kt.name);
     groups = kt.groups(arrayfun(@(g) any(kt.skills(:, 1) == g.name), kt.groups));
     [~, order] = sort(~[groups.required]);           % core groups first (sort is stable)
-    groups = groups(order);
-    n = numel(groups);
-    grid = uigridlayout(tab, [2 * n, 2], "RowHeight", repmat({"fit"}, 1, 2 * n), ...
-        "ColumnWidth", {18, "1x"}, "RowSpacing", 2, "Scrollable", "on");
-    for i = 1:n
+    sections{k} = groups(order);
+    nRows = nRows + 1 + 2 * numel(sections{k});
+end
+grid = uigridlayout(main, [nRows, 2], "RowHeight", repmat({"fit"}, 1, nRows), ...
+    "ColumnWidth", {18, "1x"}, "RowSpacing", 2, "Scrollable", "on", "Tag", "groupList");
+
+boxes = struct("kit", {}, "group", {}, "cb", {});
+row = 0;
+for k = 1:numel(kits)
+    kt = kits(k);
+    groups = sections{k};
+    row = row + 1;
+    heading = uilabel(grid, "Text", kt.short + ": " + kt.name, "FontWeight", "bold", ...
+        "FontSize", 14, "Tag", "heading." + kt.short);
+    heading.Layout.Row = row;
+    heading.Layout.Column = [1 2];
+    for i = 1:numel(groups)
         g = groups(i);
         members = kt.skills(kt.skills(:, 1) == g.name, 2);
         label = sprintf("%s   (%d skill%s)", g.name, numel(members), plural(numel(members)));
@@ -799,12 +829,13 @@ for k = 1:numel(kits)
         cb = uicheckbox(grid, "Text", label, "FontWeight", "bold", ...
             "Value", locked || getChoice(choices, kt.short, g.name) == "Yes", ...
             "Enable", ternary(locked, "off", "on"));
-        cb.Layout.Row = 2 * i - 1;
+        cb.Layout.Row = row + 1;
         cb.Layout.Column = [1 2];
         skillsLabel = uilabel(grid, "Text", strjoin(members, ", "), "WordWrap", "on", ...
             "FontColor", [0.4 0.4 0.4]);
-        skillsLabel.Layout.Row = 2 * i;
+        skillsLabel.Layout.Row = row + 2;
         skillsLabel.Layout.Column = 2;        % indented under the checkbox
+        row = row + 2;
         if ~locked
             cb.ValueChangedFcn = @(~, ~) refreshSave();
             boxes(end+1) = struct("kit", kt.short, "group", g.name, "cb", cb); %#ok<AGROW>
@@ -813,8 +844,8 @@ for k = 1:numel(kits)
 end
 
 bar = uigridlayout(main, [1 5], "ColumnWidth", {"fit", "fit", "1x", "fit", "fit"}, "Padding", [0 0 0 0]);
-uibutton(bar, "Text", "Tick all on this tab", "ButtonPushedFcn", @(~, ~) setTab(true));
-uibutton(bar, "Text", "Clear this tab", "ButtonPushedFcn", @(~, ~) setTab(false));
+uibutton(bar, "Text", "Tick all", "ButtonPushedFcn", @(~, ~) setAll(true));
+uibutton(bar, "Text", "Clear all", "ButtonPushedFcn", @(~, ~) setAll(false));
 uilabel(bar, "Text", "");
 uibutton(bar, "Text", "Cancel", "ButtonPushedFcn", @(~, ~) finish(fig, "cancel"));
 alwaysOn = win.action ~= "";          % e.g. "Register these skills": go ahead even unchanged
@@ -822,9 +853,8 @@ saveBtn = uibutton(bar, "Text", ternary(alwaysOn, win.action, "Save selections")
     "Enable", ternary(alwaysOn, "on", "off"), "Tag", "save", "ButtonPushedFcn", @(~, ~) finish(fig, "save"));
 initial = boxValues();                 % Save selections is available only when this changes
 
-    function setTab(value)
-        kit = extractBefore(string(tabs.SelectedTab.Title), ":");
-        for box = boxes([boxes.kit] == kit), box.cb.Value = value; end
+    function setAll(value)
+        for box = boxes, box.cb.Value = value; end
         refreshSave();
     end
 

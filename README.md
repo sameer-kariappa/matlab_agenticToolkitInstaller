@@ -134,8 +134,9 @@ Agentic Toolkit Installer treats MATLAB Core as optional; these scripts keep it 
 
 <img src="docs/registerSkillsApp.png" alt="Skill group selection window opened by registerMatlabSkills" width="700">
 
-The window lists the skill groups of each toolkit on its own tab, with the skills in each group. It also shows
-the latest release of each toolkit and whether your installed version is up to date.
+The window lists the skill groups of both toolkits in one scrolling list, with a heading for each toolkit and the
+skills in each group. It also shows the latest release of each toolkit and whether your installed version is up to
+date.
 
 Enable only the skill groups relevant to your work. Agents trigger the right skills more reliably when fewer
 skills are loaded. For details about each skill group, see the skills catalogs for the
