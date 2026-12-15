@@ -64,12 +64,12 @@ to set up these toolkits for your agent, from MATLAB:
 
 ### Download This Repository
 
-You do not need to clone this repository. Download its contents as a ZIP file instead:
+You do not need to clone this repository. Download the latest release as a ZIP file instead:
 
-1. [Download the ZIP file](https://github.com/sameer-kariappa/matlab_agenticToolkitInstaller/archive/refs/heads/main.zip),
-   or on the repository page, click **Code > Download ZIP**.
-2. Extract the ZIP file to a folder of your choice. This creates a folder named
-   `matlab_agenticToolkitInstaller-main`.
+1. Open the [latest release](https://github.com/sameer-kariappa/matlab_agenticToolkitInstaller/releases/latest).
+   Under **Assets**, click **Source code (zip)**.
+2. Extract the ZIP file to a folder of your choice. This creates a folder named after the release, such as
+   `matlab_agenticToolkitInstaller-1.0.0`.
 
 In MATLAB, add the extracted folder to the path and save the path, so that it is available every time
 MATLAB starts:
@@ -315,6 +315,18 @@ Toolkit releases can rename skills. For example, SATK-2026.12.a renamed 32 Simul
 automatically. If your own prompts, agent instruction files (such as `AGENTS.md` or `CLAUDE.md`), or scripts
 use the old names, update them. For the full list, see the
 [SATK-2026.12.a release notes](https://github.com/matlab/simulink-agentic-toolkit/releases/tag/SATK-2026.12.a).
+
+### Update These Scripts
+
+To update these scripts, download and extract the
+[latest release](https://github.com/sameer-kariappa/matlab_agenticToolkitInstaller/releases/latest), which
+lists what changed. Its folder name includes the new version, so swap the folders on the MATLAB path:
+
+```matlab
+rmpath("<old extracted folder>")
+addpath("<new extracted folder>")
+savepath
+```
 
 ## Upgrade from a Previous Installation
 
