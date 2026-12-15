@@ -242,6 +242,7 @@ Inside it:
 | Path | Contents |
 |---|---|
 | `bin/matlab-mcp-server` (`bin\matlab-mcp-server.exe` on Windows) | The MATLAB MCP Server |
+| `toolkits/matlab-agentic-toolkit/tools-catalog/matlab-core/tools.json` | The MATLAB desktop tools that the MCP server loads |
 | `toolkits/simulink-agentic-toolkit/tools/tools.json` | The Simulink tools that the MCP server loads |
 | `toolkits/<toolkit>/skills-catalog/<group>/<skill>/` | The skills. Each skill folder contains a `SKILL.md` file |
 | `toolkits/<toolkit>/manifest.yaml` | The toolkit's skill groups. Groups marked `required: true` are always set up |
@@ -269,8 +270,14 @@ recently ran this command. You can also add this command to your
 Before you verify, [restart MATLAB and run `satk_doctor`](#restart-matlab-and-check-the-setup).
 Then restart your agent and ask it to list the MATLAB MCP tools. Expected result:
 
-- The agent lists the `matlab` MCP server with 14 tools: 5 base MATLAB tools and 9 Simulink tools, such as
-  `model_read`. MATLAB-only setups list the 5 base tools. Tool counts may change in future releases.
+- The agent lists the `matlab` MCP server with its tools:
+  - The MATLAB tools, such as `evaluate_matlab_code` and `run_matlab_test_file`.
+  - When Simulink is installed, the Simulink tools, such as `model_overview` and `model_read`.
+  - On MATLAB R2025a or later, the MATLAB desktop tools `read_matlab_desktop` and `control_matlab_desktop`.
+    These tools need R2025a; on earlier releases they are not available.
+
+  Which tools appear depends on your MATLAB release and on the toolkit versions, so this guide does not give a
+  number. The tests below check that the tools work.
 - The agent's skills list includes the MATLAB and Simulink skills of the groups you chose.
 
 Then run the two tests below in order. The MATLAB test checks the base connection first, so if the Simulink
@@ -301,6 +308,12 @@ capabilities and fixes.
 To get the latest versions of the toolkits, including the MATLAB MCP Server, run `setupMatlabAgents()` again.
 It downloads the latest installer, updates the toolkits, copies the updated skills for every agent, and offers
 to run `registerMatlabSkills` so that you can enable skill groups added in the new release.
+
+Toolkit releases can rename skills. For example, SATK-2026.12.a renamed 32 Simulink skills, such as
+`building-simulink-models` to `simulink-build-model`. The copied skills are replaced with the new names
+automatically. If your own prompts, agent instruction files (such as `AGENTS.md` or `CLAUDE.md`), or scripts
+use the old names, update them. For the full list, see the
+[SATK-2026.12.a release notes](https://github.com/matlab/simulink-agentic-toolkit/releases/tag/SATK-2026.12.a).
 
 ## Upgrade from a Previous Installation
 
@@ -455,6 +468,9 @@ registerMatlabSkills(Name=Value)
   Cursor can also load `~/.claude/skills` and `~/.codex/skills`. To avoid this, turn off **Cursor Settings >
   Chat > Third-Party Imports > Include Third-Party Plugins, Skills, and Other Configs**. For details, see
   [Cursor skill directories](https://cursor.com/docs/skills#skill-directories).
+- The `matlab` MCP server entry that setup adds for Cursor loads the Simulink tools but not yet the MATLAB
+  desktop tools (`read_matlab_desktop`, `control_matlab_desktop`) that MATK-2026.12.a added. The installer's
+  entries for Claude Code, Codex, and GitHub Copilot load both.
 - The installer's `configure` sets up every supported agent it finds (Claude Code, Codex, GitHub Copilot). It
   cannot be limited to one of them.
 - Checking for the latest releases uses the GitHub API, which allows 60 unauthenticated requests per hour.
