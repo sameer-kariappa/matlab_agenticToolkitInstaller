@@ -792,29 +792,35 @@ infoBtn = uibutton(changeRow, "Text", char(9432), "FontSize", 16, "Tag", "change
     "Changes since the last update", "Icon", "info"));
 infoBtn.Layout.Column = 2;
 
-% One scrolling list: a heading per toolkit, then its groups (core groups first).
+% One scrolling list: a large heading and a rule per toolkit, then its groups
+% (core groups first), indented under the heading.
 sections = cell(1, numel(kits));
-nRows = 0;
+heights = {};
 for k = 1:numel(kits)
     kt = kits(k);
     groups = kt.groups(arrayfun(@(g) any(kt.skills(:, 1) == g.name), kt.groups));
     [~, order] = sort(~[groups.required]);           % core groups first (sort is stable)
     sections{k} = groups(order);
-    nRows = nRows + 1 + 2 * numel(sections{k});
+    if k > 1, heights{end+1} = 18; end %#ok<AGROW>  % space before the next toolkit
+    heights = [heights, {"fit", 1}, repmat({"fit"}, 1, 2 * numel(sections{k}))]; %#ok<AGROW>
 end
-grid = uigridlayout(main, [nRows, 2], "RowHeight", repmat({"fit"}, 1, nRows), ...
-    "ColumnWidth", {18, "1x"}, "RowSpacing", 2, "Scrollable", "on", "Tag", "groupList");
+grid = uigridlayout(main, [numel(heights), 3], "RowHeight", heights, ...
+    "ColumnWidth", {22, 18, "1x"}, "RowSpacing", 3, "Scrollable", "on", "Tag", "groupList");
 
 boxes = struct("kit", {}, "group", {}, "cb", {});
 row = 0;
 for k = 1:numel(kits)
     kt = kits(k);
     groups = sections{k};
-    row = row + 1;
+    if k > 1, row = row + 1; end
     heading = uilabel(grid, "Text", kt.short + ": " + kt.name, "FontWeight", "bold", ...
-        "FontSize", 14, "Tag", "heading." + kt.short);
-    heading.Layout.Row = row;
-    heading.Layout.Column = [1 2];
+        "FontSize", 20, "Tag", "heading." + kt.short);
+    heading.Layout.Row = row + 1;
+    heading.Layout.Column = [1 3];
+    rule = uipanel(grid, "BorderType", "none", "BackgroundColor", [0.55 0.55 0.55]);
+    rule.Layout.Row = row + 2;
+    rule.Layout.Column = [1 3];
+    row = row + 2;
     for i = 1:numel(groups)
         g = groups(i);
         members = kt.skills(kt.skills(:, 1) == g.name, 2);
@@ -830,11 +836,11 @@ for k = 1:numel(kits)
             "Value", locked || getChoice(choices, kt.short, g.name) == "Yes", ...
             "Enable", ternary(locked, "off", "on"));
         cb.Layout.Row = row + 1;
-        cb.Layout.Column = [1 2];
+        cb.Layout.Column = [2 3];             % indented under the toolkit heading
         skillsLabel = uilabel(grid, "Text", strjoin(members, ", "), "WordWrap", "on", ...
             "FontColor", [0.4 0.4 0.4]);
         skillsLabel.Layout.Row = row + 2;
-        skillsLabel.Layout.Column = 2;        % indented under the checkbox
+        skillsLabel.Layout.Column = 3;        % indented under the checkbox
         row = row + 2;
         if ~locked
             cb.ValueChangedFcn = @(~, ~) refreshSave();
