@@ -105,6 +105,8 @@ For details, see
 3. Cursor: delete the `matlab` entry from `~/.cursor/mcp.json`.
 4. Cursor: delete the skill folders that contain a `.mathworks-managed` file from `~/.cursor/skills`, and from
    the `.cursor/skills` folder of any project.
-5. In MATLAB, run `rmpref("MatlabAgenticToolkits")`.
-6. Delete `~/.matlab-agentic-setup/`, `~/.agents/chosenMatlabSkills.md`, and your folder for these scripts. If
+5. Grok Build: delete the `[mcp_servers.matlab]` table from `~/.grok/config.toml`, and the skill folders that
+   contain a `.mathworks-managed` file from `~/.grok/skills` and the `.grok/skills` folder of any project.
+6. In MATLAB, run `rmpref("MatlabAgenticToolkits")`.
+7. Delete `~/.matlab-agentic-setup/`, `~/.agents/chosenMatlabSkills.md`, and your folder for these scripts. If
    you added that folder to the MATLAB path, remove it with `rmpath("<your folder>")`.

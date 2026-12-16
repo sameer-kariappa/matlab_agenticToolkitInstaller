@@ -16,19 +16,20 @@
    see [Upgrade from a Previous Installation](Update-and-Uninstall.md#upgrade-from-a-previous-installation).
 2. Downloads the Agentic Toolkit Installer and installs the MATLAB Agentic Toolkit, the Simulink Agentic
    Toolkit, and the MATLAB MCP Server.
-3. Adds the MATLAB MCP Server for Cursor in `~/.cursor/mcp.json`, when Cursor is installed. The entry is built
-   from the installer's `state.yaml` the same way the installer builds the entries for the other agents. See
+3. Adds the MATLAB MCP Server for Cursor in `~/.cursor/mcp.json`, when Cursor is installed, and for the Grok
+   Build CLI in `~/.grok/config.toml`, when it is installed. The entries are built from the installer's
+   `state.yaml` the same way the installer builds the entries for the other agents. See
    [How the MCP Server Entries Are Set Up](Agents-and-MCP.md#how-the-mcp-server-entries-are-set-up).
 4. Sets up the skills: the required skill group (Model-Based Design Core, when Simulink is installed) plus any
    groups you chose earlier. It runs the installer's `configure`, which sets up the skills
    and the MATLAB MCP Server for every Claude Code, Codex, and GitHub Copilot installation it finds, and copies
-   the same skills for Cursor when Cursor is installed. For details, see
+   the same skills for Cursor and Grok Build when they are installed. For details, see
    [Register MATLAB and Simulink Skills](Register-MATLAB-and-Simulink-Skills.md#where-skills-go).
 5. Runs checks, prints a summary, and asks whether to register your user-level skills now. If you agree, it runs
    `registerMatlabSkills(Scope="user")`.
 
 Every agent is set up only if it is installed on this computer. The installer skips the agents it does not
-find, and `setupMatlabAgents` does the same for Cursor. If you install an agent later, run `setupMatlabAgents()`
+find, and `setupMatlabAgents` does the same for Cursor and Grok Build. If you install an agent later, run `setupMatlabAgents()`
 or `registerMatlabSkills` again.
 
 The MATLAB that runs `setupMatlabAgents`, or the one you give with the `MatlabRoot` option, is the MATLAB
@@ -67,9 +68,13 @@ Inside it:
 ### `setupMatlabAgents`
 
 ```matlab
-setupMatlabAgents(Name=Value)             % all agents
-setupMatlabAgents("Cursor", Name=Value)   % Cursor only
+setupMatlabAgents(Name=Value)                % all agents
+setupMatlabAgents("Cursor", Name=Value)      % Cursor and Grok Build only
+setupMatlabAgents("GrokBuild", Name=Value)   % the same: Cursor and Grok Build only
 ```
+
+`"Cursor"` and `"GrokBuild"` do the same thing: they skip the installer's agents (Claude Code, Codex, GitHub
+Copilot) and set up Cursor and Grok Build, each one that is installed on this computer.
 
 Older calls, such as `setupMatlabAgents("Claude")` or `setupMatlabAgents(["Cursor", "Claude"])`, still work and
 set up all agents.
