@@ -7,8 +7,7 @@ function [result, msg] = setServer(file, name, server, serverArgs)
 import agentSetup.internal.toml.*
 import agentSetup.internal.util.*
 msg = "";
-block = ["[mcp_servers." + name + "]"; "command = " + quote(server); ...
-    "args = [" + strjoin(arrayfun(@quote, serverArgs), ", ") + "]"];
+block = serverTableText(name, server, serverArgs);
 old = "";
 if isfile(file), old = string(fileread(file)); end
 [rest, current] = serverTable(old, name);

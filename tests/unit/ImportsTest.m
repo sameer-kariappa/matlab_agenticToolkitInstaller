@@ -80,18 +80,24 @@ classdef ImportsTest < matlab.unittest.TestCase
             [subs, top] = ImportsTest.namespace();
             subNames = string(fieldnames(subs)).';
             lines = splitlines(string(fileread(File)));
-            starts = find(startsWith(lines, "function "));
+            % Each function, and in a classdef file each method. (A nested function
+            % shares the imports of the function it is in, so it is part of that one.)
+            if startsWith(strtrim(lines(1)), "classdef")
+                starts = find(startsWith(strtrim(lines), "function "));
+            else
+                starts = find(startsWith(lines, "function "));
+            end
             names = arrayfun(@(i) string(regexp(lines(i), ...
-                '^function\s+(?:\[[^\]]*\]\s*=\s*|\w+\s*=\s*)?(\w+)', "tokens", "once")), starts);
+                '^\s*function\s+(?:\[[^\]]*\]\s*=\s*|\w+\s*=\s*)?(\w+)', "tokens", "once")), starts);
             for k = 1:numel(starts)
                 last = numel(lines);
                 if k < numel(starts), last = starts(k + 1) - 1; end
                 seg = lines(starts(k):last);
                 header = seg(1);
                 code = arrayfun(@ImportsTest.codeOnly, seg);   % no comments or string contents
-                code(1) = regexprep(code(1), '^function[^)]*\)?', "");
+                code(1) = regexprep(code(1), '^\s*function[^)]*\)?', "");
                 code = strjoin(code, newline);
-                imports = strtrim(seg(startsWith(seg, "import ")));
+                imports = strtrim(seg(startsWith(strtrim(seg), "import ")));
                 where = sprintf("%s: function %s", File, names(k));
                 callsInternal = false;
                 for s = subNames

@@ -239,10 +239,11 @@ else
     printKV("Simulink", "version " + simVer(1).Version + ternary(hasSimulink, ", licensed", ", no licence available"));
 end
 printKV("Home folder", plat.home);
-cursorApp = findCursor();
-printKV("Cursor", ternary(cursorApp == "", "not found: skipped (install it, then run setup again)", cursorApp));
-grokExe = findGrok();   % Grok Build CLI: set up like Cursor, by these scripts
-printKV("Grok Build CLI", ternary(grokExe == "", "not found: skipped (install it, then run setup again)", grokExe));
+agents = agent.list();               % Cursor, Grok Build: set up by these scripts, not the installer
+where = arrayfun(@(a) a.locate(), agents);
+for k = 1:numel(agents)
+    printKV(agents(k).Product, ternary(where(k) == "", "not found: skipped (install it, then run setup again)", where(k)));
+end
 claudeExe = findClaudeCli(plat);
 if useInstaller
     printKV("Claude Code", ternary(claudeExe == "", "not found", claudeExe));
@@ -390,49 +391,28 @@ end
 if (opts.DisableTelemetry || installerTelemetryOff(paths.storage)) && ~any(serverArgs == "--disable-telemetry")
     serverArgs(end+1) = "--disable-telemetry";
 end
-mcpFile = fullfile(plat.home, ".cursor", "mcp.json");
-fprintf("\n  Cursor\n");
-if cursorApp == ""
-    mcpResult = "skipped";
-    printInfo("Cursor not found: skipped, the same way the installer skips agents it does not find.");
-    summary(end+1, :) = ["5 Cursor MCP", "skipped (Cursor not found)"];
-else
-    printKV("MCP config", mcpFile);
-    [mcpResult, mcpMsg] = json.setServer(mcpFile, "matlab", paths.mcpServer, serverArgs);
-end
-switch mcpResult
-    case "skipped"
-        % nothing to do
-    case "already"
-        printOK("MCP server 'matlab' is already in mcp.json with these paths: nothing to change.");
-        summary(end+1, :) = ["5 Cursor MCP", "already configured"];
-    case {"added", "updated"}
-        printOK("MCP server 'matlab' " + mcpResult + " in mcp.json (all projects)." + mcpMsg);
-        summary(end+1, :) = ["5 Cursor MCP", mcpResult];
-    otherwise
-        printWarn(mcpMsg);
-        printInfo("Add this entry under ""mcpServers"" in " + mcpFile + " yourself:");
-        fprintf("\n%s\n\n", indent(json.serverEntryText(paths.mcpServer, serverArgs)));
-        summary(end+1, :) = ["5 Cursor MCP", "WARN: not configured"];
-end
-grokFile = fullfile(plat.home, ".grok", "config.toml");
-fprintf("\n  Grok Build CLI\n");
-if grokExe == ""
-    printInfo("Grok Build CLI not found: skipped, the same way the installer skips agents it does not find.");
-    summary(end+1, :) = ["5 Grok Build MCP", "skipped (Grok Build CLI not found)"];
-else
-    printKV("MCP config", grokFile);
-    [grokResult, grokMsg] = toml.setServer(grokFile, "matlab", paths.mcpServer, serverArgs);
-    switch grokResult
+for k = 1:numel(agents)
+    a = agents(k);
+    fprintf("\n  %s\n", a.Product);
+    if where(k) == ""
+        printInfo(a.Product + " not found: skipped, the same way the installer skips agents it does not find.");
+        summary(end+1, :) = ["5 " + a.Name + " MCP", "skipped (" + a.Product + " not found)"]; %#ok<AGROW>
+        continue
+    end
+    file = a.mcpFile(plat.home);
+    printKV("MCP config", file);
+    [mcpResult, mcpMsg] = a.setServer(file, "matlab", paths.mcpServer, serverArgs);
+    switch mcpResult
         case "already"
-            printOK("MCP server 'matlab' is already in config.toml with these paths: nothing to change.");
-            summary(end+1, :) = ["5 Grok Build MCP", "already configured"];
+            printOK("MCP server 'matlab' is already in " + a.McpFileName + " with these paths: nothing to change.");
+            summary(end+1, :) = ["5 " + a.Name + " MCP", "already configured"]; %#ok<AGROW>
         case {"added", "updated"}
-            printOK("MCP server 'matlab' " + grokResult + " in config.toml (all projects)." + grokMsg);
-            summary(end+1, :) = ["5 Grok Build MCP", grokResult];
+            printOK("MCP server 'matlab' " + mcpResult + " in " + a.McpFileName + " (all projects)." + mcpMsg);
+            summary(end+1, :) = ["5 " + a.Name + " MCP", mcpResult]; %#ok<AGROW>
         otherwise
-            printWarn(grokMsg);
-            summary(end+1, :) = ["5 Grok Build MCP", "WARN: not configured"];
+            printWarn(mcpMsg);
+            a.printManualEntry(file, "matlab", paths.mcpServer, serverArgs);
+            summary(end+1, :) = ["5 " + a.Name + " MCP", "WARN: not configured"]; %#ok<AGROW>
     end
 end
 if useInstaller
@@ -448,18 +428,19 @@ try
         ReplaceSkillCopies=opts.ReplaceSkillCopies);
 catch err
     printWarn("Registering the skills failed: " + err.message);
-    reg = struct("skills", strings(0, 3), "installer", "WARN: failed", "cursor", struct("copied", 0), ...
-        "grok", struct("copied", 0));
+    reg = struct("skills", strings(0, 3), "installer", "WARN: failed");
 end
-if ~isfield(reg.cursor, "copied"), reg.cursor.copied = 0; end
-if ~isfield(reg, "grok") || ~isfield(reg.grok, "copied"), reg.grok = struct("copied", 0); end
+for a = agents                       % registerMatlabSkills returns early when cancelled
+    if ~isfield(reg, a.Key) || ~isfield(reg.(a.Key), "copied"), reg.(a.Key) = struct("copied", 0); end
+end
 if useInstaller
     summary(end+1, :) = ["6 Installer agents", ternary(reg.installer == "", "not run", reg.installer)];
 end
-summary(end+1, :) = ["6 Cursor skills", ternary(cursorApp == "", "skipped (Cursor not found)", ...
-    sprintf("%d copied to ~/.cursor/skills", reg.cursor.copied))];
-summary(end+1, :) = ["6 Grok Build skills", ternary(grokExe == "", "skipped (Grok Build CLI not found)", ...
-    sprintf("%d copied to ~/.grok/skills", reg.grok.copied))];
+for k = 1:numel(agents)
+    a = agents(k);
+    summary(end+1, :) = ["6 " + a.Name + " skills", ternary(where(k) == "", "skipped (" + a.Product + " not found)", ...
+        sprintf("%d copied to ~/%s/skills", reg.(a.Key).copied, a.Folder))]; %#ok<AGROW>
+end
 
 %% ---------------------------------------------------------------- Step 7
 printStep(7, "Run tests");
@@ -471,25 +452,18 @@ if useSimulink
     tests(end+1, :) = testRow(isfolder(paths.simulinkTK), "Simulink Agentic Toolkit", paths.simulinkTK);
     tests(end+1, :) = testRow(isfile(paths.toolsJson), "Simulink tools.json", paths.toolsJson);
 end
-cursorSkills = fullfile(plat.home, ".cursor", "skills");
-nMarked = numel(markedFolders(cursorSkills, ".mathworks-managed"));
 nWanted = size(reg.skills, 1);
-if cursorApp == ""
-    tests(end+1, :) = ["SKIP", "Cursor", "not found on this computer: not set up"];
-else
-    tests(end+1, :) = testRow(nWanted > 0 && nMarked == nWanted, "Cursor skills", ...
-        sprintf("%d of %d in ~/.cursor/skills", nMarked, nWanted));
-    [ok, detail] = json.checkServer(mcpFile, "matlab", paths.mcpServer);
-    tests(end+1, :) = testRow(ok, "Cursor MCP in mcp.json", detail);
-end
-if grokExe == ""
-    tests(end+1, :) = ["SKIP", "Grok Build CLI", "not found on this computer: not set up"];
-else
-    nGrok = numel(markedFolders(fullfile(plat.home, ".grok", "skills"), ".mathworks-managed"));
-    tests(end+1, :) = testRow(nWanted > 0 && nGrok == nWanted, "Grok Build skills", ...
-        sprintf("%d of %d in ~/.grok/skills", nGrok, nWanted));
-    [ok, detail] = toml.checkServer(grokFile, "matlab", paths.mcpServer);
-    tests(end+1, :) = testRow(ok, "Grok Build MCP in config", detail);
+for k = 1:numel(agents)
+    a = agents(k);
+    if where(k) == ""
+        tests(end+1, :) = ["SKIP", a.Product, "not found on this computer: not set up"]; %#ok<AGROW>
+        continue
+    end
+    nMarked = numel(skills.markedFolders(a.skillsFolder(plat.home), skills.marker()));
+    tests(end+1, :) = testRow(nWanted > 0 && nMarked == nWanted, a.Name + " skills", ...
+        sprintf("%d of %d in ~/%s/skills", nMarked, nWanted, a.Folder)); %#ok<AGROW>
+    [ok, detail] = a.checkServer(a.mcpFile(plat.home), "matlab", paths.mcpServer);
+    tests(end+1, :) = testRow(ok, a.Name + " MCP in " + a.McpFileName, detail); %#ok<AGROW>
 end
 if useInstaller
     configured = installerAgentStatus(installer);
@@ -514,7 +488,7 @@ tests(end+1, :) = [ternary(hasShare, "PASS", "WARN"), "shareMATLABSession", ...
     ternary(hasShare, "available", "not found yet: restart MATLAB")];
 
 for k = 1:size(tests, 1)
-    fprintf("  [%-4s] %-26s %s\n", tests(k, 1), tests(k, 2), tests(k, 3));
+    fprintf("  [%-4s] %-28s %s\n", tests(k, 1), tests(k, 2), tests(k, 3));
 end
 nFail = sum(tests(:, 1) == "FAIL");
 nWarn = sum(tests(:, 1) == "WARN");
@@ -538,8 +512,7 @@ agentNames = strings(1, 0);
 if useInstaller
     agentNames = configured(contains(configured(:, 2), "MCP configured"), 1).';
 end
-if cursorApp ~= "", agentNames(end+1) = "Cursor"; end
-if grokExe ~= "", agentNames(end+1) = "Grok Build"; end
+agentNames = [agentNames, [agents(where ~= "").Name]];
 fprintf("\n%s\n", repmat('=', 1, 78));
 fprintf("  Toolkits installed.\n");
 if isempty(agentNames)
@@ -560,9 +533,9 @@ if nargout > 0
     setupInfo.mode = mode;
     setupInfo.versions = after.versions;
     setupInfo.claudeCli = claudeExe;
-    setupInfo.cursor = cursorApp;
-    setupInfo.grok = grokExe;
-    setupInfo.mcpFile = mcpFile;
+    for k = 1:numel(agents)          % where each agent is installed ("" if not found): cursor, grok
+        setupInfo.(agents(k).Key) = where(k);
+    end
     setupInfo.skills = reg;
     setupInfo.tests = tests;
 end
@@ -839,55 +812,6 @@ catch
 end
 end
 
-%% ======================================================================
-%% Cursor
-%% ======================================================================
-
-function app = findCursor()
-% Where Cursor is installed ("" if not found): the app, or else its "cursor" command.
-import agentSetup.internal.util.*
-app = "";
-if ismac
-    for c = ["/Applications/Cursor.app", string(fullfile(homeFolder(), "Applications", "Cursor.app"))]
-        if isfolder(c), app = c; return; end
-    end
-    [st, out] = system("command -v cursor 2>/dev/null");
-elseif ispc
-    c = string(fullfile(getenv("LOCALAPPDATA"), "Programs", "cursor", "Cursor.exe"));
-    if isfile(c), app = c; return; end
-    [st, out] = system("where cursor 2>nul");
-else
-    [st, out] = system("command -v cursor 2>/dev/null");
-end
-if st == 0 && strtrim(string(out)) ~= ""
-    lines = splitlines(strtrim(string(out)));
-    app = lines(1);
-end
-end
-
-%% ======================================================================
-%% Grok Build CLI
-%% ======================================================================
-
-function exe = findGrok()
-% Where xAI's Grok Build CLI is installed ("" if not found): its installer puts it
-% in ~/.grok/bin; otherwise a "grok" command on the PATH, unless that is the
-% unrelated npm package of the same name (a link into node_modules).
-import agentSetup.internal.util.*
-home = homeFolder();
-exe = string(fullfile(home, ".grok", "bin", ternary(ispc, "grok.exe", "grok")));
-if isfile(exe), return; end
-exe = findOnPath("grok");
-if exe == "", return; end
-try
-    real = string(java.nio.file.Paths.get(char(exe), javaArray("java.lang.String", 0)).toRealPath( ...
-        javaArray("java.nio.file.LinkOption", 0)).toString());
-catch
-    real = exe;
-end
-if contains(real, "node_modules"), exe = ""; end
-end
-
 function exe = findClaudeCli(plat)
 % Locate the Claude Code CLI (used only to tell whether Claude Code is installed).
 import agentSetup.internal.util.*
@@ -919,21 +843,6 @@ try
 catch err
     printWarn("registerMatlabSkills failed: " + err.message);
     printInfo("Setup itself finished. Run registerMatlabSkills again later.");
-end
-end
-
-%% ======================================================================
-%% Paths, and links made by older versions of these scripts
-%% ======================================================================
-
-function names = markedFolders(folder, markers)
-% Names of the sub-folders of folder that contain any of these marker files.
-names = strings(1, 0);
-if ~isfolder(folder), return; end
-for d = dir(folder).'
-    if d.isdir && ~startsWith(d.name, ".") && any(isfile(fullfile(folder, d.name, markers)))
-        names(end+1) = string(d.name); %#ok<AGROW>
-    end
 end
 end
 
