@@ -30,9 +30,9 @@ It first asks where to register the skills:
 
 To skip this question, run `registerMatlabSkills(Scope="user")` or `registerMatlabSkills(Scope="project")`.
 
-`registerMatlabSkills` works with the toolkits installed on this computer and does not check for updates. It
-shows a warning as a reminder: to update the toolkits, run `setupMatlabAgents`. It sets up the skills for every
-agent that is installed on this computer. If you install an agent later, run it again.
+`registerMatlabSkills` works with the toolkits installed on this computer and does not check for updates. To
+update the toolkits, run `setupMatlabAgents`. It sets up the skills for every agent that is installed on this
+computer. If you install an agent later, run it again.
 
 ## Choose Skill Groups for All Projects
 

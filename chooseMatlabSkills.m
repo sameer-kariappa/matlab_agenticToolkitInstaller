@@ -1,4 +1,4 @@
-function info = chooseMatlabSkills(opts)
+function varargout = chooseMatlabSkills(opts)
 %CHOOSEMATLABSKILLS  Choose the MATK/SATK skill groups for your coding agents (saved in chosenMatlabSkills.md).
 %
 %   chooseMatlabSkills()                        % your main list: ~/.agents/chosenMatlabSkills.md
@@ -33,7 +33,7 @@ function info = chooseMatlabSkills(opts)
 %          - its manifest.yaml (skill group names, required groups),
 %          - every skills-catalog/<group>/<skill>/SKILL.md.
 %        GitHub is asked only when a toolkit's local files are missing. It does not
-%        check for updates: SETUPMATLABAGENTS does that, and a warning says so.
+%        check for updates: SETUPMATLABAGENTS does that.
 %        Source="github" instead reads the latest release on GitHub.
 %     3  With Source="github" only: compares the latest release with the installed
 %        version. If a toolkit is not installed or a newer release is out, it says
@@ -78,6 +78,14 @@ arguments
     opts.Choose (1,1) logical = usejava("desktop")
     opts.ActionLabel (1,1) string = ""
 end
+
+% Returns nothing unless an output is asked for (info = chooseMatlabSkills(...)).
+info = chooseSkills(opts);
+if nargout > 0, varargout{1} = info; end
+end
+
+function info = chooseSkills(opts)
+% The work of chooseMatlabSkills; see its help.
 
 % These scripts need R2023a or later (Simulink Agentic Toolkit; readlines/writelines).
 if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R2023a")
@@ -191,9 +199,6 @@ for k = 1:numel(kits)
     kits(k).status = releaseStatus(kits(k));
     printKV(kits(k).short, kits(k).status);
 end
-if useLocal
-    printWarn("To update the toolkits, run " + setupName + ".");
-end
 needSetup = startsWith([kits.status], ["Not installed", "Update available"]);
 if any(needSetup) && ~useLocal
     problems = strings(1, 0);
@@ -233,8 +238,7 @@ if opts.Choose
         "intro", ternary(isProject, "Groups from your main list are always included (ticked and locked). " + ...
         "Tick any extra groups this project needs.", ...
         "Select the MATLAB and Simulink skills you expect to use as part of your work."), ...
-        "action", opts.ActionLabel, ...
-        "warning", ternary(useLocal, "To update the toolkits, run " + setupName + ".", ""));
+        "action", opts.ActionLabel);
     [choices, saved] = chooseGroups(kits, choices, old, base, win);
     if saved
         printOK("Choices saved from the window.");
@@ -789,18 +793,15 @@ fig = uifigure("Name", win.title, ...
 movegui(fig, "center");
 fig.CloseRequestFcn = @(f, ~) finish(f, "cancel");
 
-main = uigridlayout(fig, [6 1], "RowHeight", {"fit", "fit", "fit", "fit", "1x", "fit"});
+main = uigridlayout(fig, [5 1], "RowHeight", {"fit", "fit", "fit", "1x", "fit"});
 
-% Releases: one line per toolkit, then the update warning (local reads).
+% Releases: one line per toolkit.
 rel = strings(numel(kits), 1);
 for k = 1:numel(kits)
     kt = kits(k);
     rel(k) = sprintf("%s  %s%s   (%s)", kt.short, kt.tag, releasedText(kt), kt.status);
 end
 uilabel(main, "Text", rel, "FontWeight", "bold", "WordWrap", "on", "Tag", "releases");
-uilabel(main, "Text", "WARNING: " + win.warning, "FontWeight", "bold", "FontColor", [0.75 0.35 0], ...
-    "WordWrap", "on", "Tag", "updateWarning", "Visible", ternary(win.warning == "", "off", "on"));
-if win.warning == "", main.RowHeight{2} = 0; end
 
 uilabel(main, "WordWrap", "on", "Text", win.intro);
 

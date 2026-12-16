@@ -330,6 +330,7 @@ paths.toolkits   = fullfile(after.storage, "toolkits");
 paths.matlabTK   = fullfile(paths.toolkits, "matlab-agentic-toolkit");
 paths.simulinkTK = fullfile(paths.toolkits, "simulink-agentic-toolkit");
 paths.toolsJson  = fullfile(paths.simulinkTK, "tools", "tools.json");
+paths.matlabToolsJson = fullfile(paths.matlabTK, "tools-catalog", "matlab-core", "tools.json");
 printKV("Storage folder", paths.storage);
 if ~isfile(paths.mcpServer) || ~isfolder(paths.matlabTK)
     error("setupMatlabAgents:missingParts", ...
@@ -414,6 +415,7 @@ printStep(7, "Run tests");
 tests = strings(0, 3);                 % [result, check, detail]
 tests(end+1, :) = testRow(isfile(paths.mcpServer), "MCP server program", paths.mcpServer);
 tests(end+1, :) = testRow(isfolder(paths.matlabTK), "MATLAB Agentic Toolkit", paths.matlabTK);
+tests(end+1, :) = testRow(isfile(paths.matlabToolsJson), "MATLAB tools.json", paths.matlabToolsJson);
 if useSimulink
     tests(end+1, :) = testRow(isfolder(paths.simulinkTK), "Simulink Agentic Toolkit", paths.simulinkTK);
     tests(end+1, :) = testRow(isfile(paths.toolsJson), "Simulink tools.json", paths.toolsJson);
@@ -467,34 +469,29 @@ end
 if nFail > 0
     printWarn("Some tests failed: see Step 7 above.");
 end
-fprintf("\n  Next:\n");
-fprintf("   - Restart MATLAB now, before anything else: the toolboxes the installer added are on the\n");
-fprintf("     path only after a restart (until then shareMATLABSession and satk_doctor may not be found).\n");
-if useSimulink
-    fprintf("   - After the restart, run satk_doctor in MATLAB and fix anything it reports.\n");
-end
-if cursorApp ~= ""
-    fprintf("   - Quit and reopen Cursor; in Cursor Settings check that the ""matlab"" MCP server is enabled.\n");
-end
-if useInstaller && cursorApp ~= ""
-    fprintf("   - In Cursor, turn off Settings > Chat > Third-Party Imports >\n");
-    fprintf("     ""Include Third-Party Plugins, Skills, and Other Configs"" so skills don't appear twice.\n");
-    fprintf("   - Quit and reopen Claude Code, Codex or GitHub Copilot (whichever you use) so it loads\n");
-    fprintf("     the MCP server and skills.\n");
-end
-fprintf(['   - Then run the verification tests (ask your agent):\n' ...
-    '   - Test MATLAB:   "Create a variable named k with a value of 5 in the MATLAB workspace,\n' ...
-    '                     then plot a sine wave whose amplitude is the value of k."\n' ...
-    '   - Test Simulink: "Open the Simulink example sldemo_househeat in MATLAB using\n' ...
-    '                     openExample("simulink_general/sldemo_househeatExample"),\n' ...
-    '                     then describe the structure of the model."\n' ...
-    '   - Register your user-level skills: tick the skill groups you want in the window, and they\n' ...
-    '     are set up for all your agents (choices saved in ~/.agents/chosenMatlabSkills.md).\n' ...
-    '     Setup offers to do this now. For one project, run registerMatlabSkills in its folder.\n\n']);
-
 if opts.AskRegisterSkills
     askToRegisterSkills();
 end
+
+% Last, and short, so it is not lost after the skill registration output.
+agentNames = strings(1, 0);
+if useInstaller
+    agentNames = configured(contains(configured(:, 2), "MCP configured"), 1).';
+end
+if cursorApp ~= "", agentNames(end+1) = "Cursor"; end
+fprintf("\n%s\n", repmat('=', 1, 78));
+fprintf("  Toolkits installed.\n");
+if isempty(agentNames)
+    fprintf("  No coding agent was found to set up.\n");
+else
+    fprintf("  Agents set up: %s%s.\n", strjoin(agentNames, ", "), ...
+        ternary(useSimulink, ", with the required skills registered", ""));
+end
+fprintf("\n  Next steps:\n");
+fprintf("    1. Restart MATLAB%s.\n", ternary(useSimulink, ", then run satk_doctor", ""));
+fprintf("    2. Restart your coding agent.\n");
+fprintf("    3. Try working with MATLAB from your agent.\n");
+fprintf("%s\n\n", repmat('=', 1, 78));
 
 if nargout > 0
     setupInfo = paths;

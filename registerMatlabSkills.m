@@ -1,4 +1,4 @@
-function result = registerMatlabSkills(opts)
+function varargout = registerMatlabSkills(opts)
 %REGISTERMATLABSKILLS  Choose your MATLAB / Simulink skill groups and set them up for your coding agents.
 %
 %   registerMatlabSkills()                                   % asks: all projects, or this project
@@ -7,6 +7,7 @@ function result = registerMatlabSkills(opts)
 %   registerMatlabSkills(Scope="project", ProjectFolder=f)   % that project only
 %   registerMatlabSkills(Choose=false)                       % no window: use the saved choices
 %   r = registerMatlabSkills(...)                            % also returns what was set up
+%                                                            % (nothing is returned otherwise)
 %
 %   SETUPMATLABAGENTS runs this for you with your saved choices. Run it yourself
 %   whenever you want to change your skills. It reads the installed toolkits only:
@@ -81,6 +82,14 @@ arguments
     opts.ReplaceSkillCopies (1,1) logical = true
     opts.ShowBanner (1,1) logical = true
 end
+
+% Returns nothing unless an output is asked for (r = registerMatlabSkills(...)).
+result = registerSkills(opts);
+if nargout > 0, varargout{1} = result; end
+end
+
+function result = registerSkills(opts)
+% The work of registerMatlabSkills; see its help.
 
 % These scripts need R2023a or later (Simulink Agentic Toolkit; readlines/writelines).
 if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R2023a")
