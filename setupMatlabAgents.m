@@ -2,7 +2,8 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %SETUPMATLABAGENTS  Install or update the MATLAB & Simulink Agentic Toolkits for all your coding agents.
 %
 %   setupMatlabAgents()                         % all agents (the default)
-%   setupMatlabAgents("Cursor")                 % Cursor only
+%   setupMatlabAgents("Cursor")                 % Cursor and Grok Build only
+%   setupMatlabAgents("GrokBuild")              % the same: Cursor and Grok Build only
 %   setupMatlabAgents(Name=Value, ...)
 %   info = setupMatlabAgents(...)
 %
@@ -18,6 +19,13 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %                 own copies) and the MCP server is added to ~/.cursor/mcp.json with
 %                 the same arguments the installer uses. When the installer supports
 %                 Cursor, its configure takes these over and setup stops copying.
+%     Grok Build  xAI's "grok" CLI, not supported by the installer either: set up
+%                 here like Cursor, when it is found (~/.grok/bin or the path). The
+%                 skills are copied into ~/.grok/skills and the MCP server is added
+%                 to ~/.grok/config.toml as [mcp_servers.matlab].
+%   setupMatlabAgents("Cursor") and setupMatlabAgents("GrokBuild") do the same: they
+%   skip the installer's agents and set up Cursor and Grok Build, each one that is
+%   found on this computer.
 %   Agents that are not found are skipped, by the installer and here alike. Install
 %   them, then run this again.
 %   Older calls such as setupMatlabAgents("Claude") or setupMatlabAgents(["Cursor",
@@ -60,14 +68,16 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %             when telemetry is off. Like those entries it has no --matlab-root: the
 %             agent connects to the MATLAB session shared with shareMATLABSession().
 %             MatlabRoot only decides which MATLAB gets the toolboxes.
+%             Grok Build CLI (xAI's "grok"), when found: the same entry as a
+%             [mcp_servers.matlab] table in ~/.grok/config.toml (backup first).
 %             The other agents' MCP server is set up by the installer in step 6.
 %     Step 6  Register the skills: runs REGISTERMATLABSKILLS with your saved choices
 %             (the required group model-based-design-core when Simulink is installed,
 %             plus the groups you chose). It runs the installer's
 %             "configure" for Claude Code, Codex and GitHub Copilot and copies the
-%             same skills for Cursor. Every run deletes the marked copies and copies
+%             same skills for Cursor and Grok Build. Every run deletes the marked copies and copies
 %             them again, so do not edit them. Folders without a marker are left alone.
-%     Step 7  Run tests: the toolkits, Cursor's skills and MCP entry (when Cursor is
+%     Step 7  Run tests: the toolkits, Cursor's and Grok Build's skills and MCP entries (when
 %             found), and each agent the installer set up.
 %     Then    A summary, and an offer to register user-level skills now
 %             (REGISTERMATLABSKILLS with Scope="user": choose the skill groups).
@@ -118,8 +128,8 @@ targetRel = matlabRootRelease(opts.MatlabRoot);
 
 plat = detectPlatform();
 [mode, explicitInstallerAgent] = checkAgents(agents);
-useInstaller = mode == "all";     % "all": the installer's agents + Cursor. "Cursor": Cursor only.
-agentText = ternary(useInstaller, "all coding agents", "Cursor");
+useInstaller = mode == "all";     % "all": every agent. "Cursor": Cursor and Grok Build only.
+agentText = ternary(useInstaller, "all coding agents", "Cursor and Grok Build");
 
 t0 = tic;
 printBanner("MATLAB & Simulink Agentic Toolkits -> " + agentText + " (install or update)");
@@ -139,10 +149,10 @@ if useInstaller
     printKV("Installer agents found", ternary(isempty(found), "none (Claude Code, Codex, GitHub Copilot)", strjoin(found, ", ")));
     if explicitInstallerAgent
         printInfo("The MathWorks installer sets up every supported agent it finds (Claude Code, Codex,");
-        printInfo("GitHub Copilot), not only the one you named. Cursor is set up too when it is installed.");
+        printInfo("GitHub Copilot), not only the one you named. Cursor and Grok Build are set up too when installed.");
     end
 else
-    printKV("Agents to set up", "Cursor only");
+    printKV("Agents to set up", "Cursor and Grok Build only (each one found on this computer)");
 end
 before = readInstalled(plat, setupDir, opts.InstallerPath);
 printKV("Installed in", ternary(before.storage == "", "(nothing installed yet)", before.storage));
@@ -229,6 +239,8 @@ end
 printKV("Home folder", plat.home);
 cursorApp = findCursor();
 printKV("Cursor", ternary(cursorApp == "", "not found: skipped (install it, then run setup again)", cursorApp));
+grokExe = findGrok();   % Grok Build CLI: set up like Cursor, by these scripts
+printKV("Grok Build CLI", ternary(grokExe == "", "not found: skipped (install it, then run setup again)", grokExe));
 claudeExe = findClaudeCli(plat);
 if useInstaller
     printKV("Claude Code", ternary(claudeExe == "", "not found", claudeExe));
@@ -401,6 +413,26 @@ switch mcpResult
         fprintf("\n%s\n\n", indent(mcpEntryText(paths.mcpServer, serverArgs)));
         summary(end+1, :) = ["5 Cursor MCP", "WARN: not configured"];
 end
+grokFile = fullfile(plat.home, ".grok", "config.toml");
+fprintf("\n  Grok Build CLI\n");
+if grokExe == ""
+    printInfo("Grok Build CLI not found: skipped, the same way the installer skips agents it does not find.");
+    summary(end+1, :) = ["5 Grok Build MCP", "skipped (Grok Build CLI not found)"];
+else
+    printKV("MCP config", grokFile);
+    [grokResult, grokMsg] = configureGrokMcp(grokFile, paths.mcpServer, serverArgs);
+    switch grokResult
+        case "already"
+            printOK("MCP server 'matlab' is already in config.toml with these paths: nothing to change.");
+            summary(end+1, :) = ["5 Grok Build MCP", "already configured"];
+        case {"added", "updated"}
+            printOK("MCP server 'matlab' " + grokResult + " in config.toml (all projects)." + grokMsg);
+            summary(end+1, :) = ["5 Grok Build MCP", grokResult];
+        otherwise
+            printWarn(grokMsg);
+            summary(end+1, :) = ["5 Grok Build MCP", "WARN: not configured"];
+    end
+end
 if useInstaller
     fprintf("\n  Claude Code, Codex, GitHub Copilot\n");
     printInfo("Set up by the MathWorks installer's configure in step 6, together with the skills.");
@@ -414,14 +446,18 @@ try
         ReplaceSkillCopies=opts.ReplaceSkillCopies);
 catch err
     printWarn("Registering the skills failed: " + err.message);
-    reg = struct("skills", strings(0, 3), "installer", "WARN: failed", "cursor", struct("copied", 0));
+    reg = struct("skills", strings(0, 3), "installer", "WARN: failed", "cursor", struct("copied", 0), ...
+        "grok", struct("copied", 0));
 end
 if ~isfield(reg.cursor, "copied"), reg.cursor.copied = 0; end
+if ~isfield(reg, "grok") || ~isfield(reg.grok, "copied"), reg.grok = struct("copied", 0); end
 if useInstaller
     summary(end+1, :) = ["6 Installer agents", ternary(reg.installer == "", "not run", reg.installer)];
 end
 summary(end+1, :) = ["6 Cursor skills", ternary(cursorApp == "", "skipped (Cursor not found)", ...
     sprintf("%d copied to ~/.cursor/skills", reg.cursor.copied))];
+summary(end+1, :) = ["6 Grok Build skills", ternary(grokExe == "", "skipped (Grok Build CLI not found)", ...
+    sprintf("%d copied to ~/.grok/skills", reg.grok.copied))];
 
 %% ---------------------------------------------------------------- Step 7
 printStep(7, "Run tests");
@@ -443,6 +479,15 @@ else
         sprintf("%d of %d in ~/.cursor/skills", nMarked, nWanted));
     [ok, detail] = checkCursorMcp(mcpFile, paths.mcpServer);
     tests(end+1, :) = testRow(ok, "Cursor MCP in mcp.json", detail);
+end
+if grokExe == ""
+    tests(end+1, :) = ["SKIP", "Grok Build CLI", "not found on this computer: not set up"];
+else
+    nGrok = numel(markedFolders(fullfile(plat.home, ".grok", "skills"), ".mathworks-managed"));
+    tests(end+1, :) = testRow(nWanted > 0 && nGrok == nWanted, "Grok Build skills", ...
+        sprintf("%d of %d in ~/.grok/skills", nGrok, nWanted));
+    [ok, detail] = checkGrokMcp(grokFile, paths.mcpServer);
+    tests(end+1, :) = testRow(ok, "Grok Build MCP in config", detail);
 end
 if useInstaller
     configured = installerAgentStatus(installer);
@@ -492,6 +537,7 @@ if useInstaller
     agentNames = configured(contains(configured(:, 2), "MCP configured"), 1).';
 end
 if cursorApp ~= "", agentNames(end+1) = "Cursor"; end
+if grokExe ~= "", agentNames(end+1) = "Grok Build"; end
 fprintf("\n%s\n", repmat('=', 1, 78));
 fprintf("  Toolkits installed.\n");
 if isempty(agentNames)
@@ -513,6 +559,7 @@ if nargout > 0
     setupInfo.versions = after.versions;
     setupInfo.claudeCli = claudeExe;
     setupInfo.cursor = cursorApp;
+    setupInfo.grok = grokExe;
     setupInfo.mcpFile = mcpFile;
     setupInfo.skills = reg;
     setupInfo.tests = tests;
@@ -526,21 +573,24 @@ end
 function [mode, explicitInstallerAgent] = checkAgents(agents)
 % What to set up. No agents given (the default), "all", or any of Claude, Codex or
 % Copilot: mode "all", that is every agent the MathWorks installer finds, plus
-% Cursor. Only "Cursor": mode "Cursor", Cursor only.
-known = ["Cursor", "Claude", "Codex", "Copilot", "all"];
+% Cursor and Grok Build. Only "Cursor" and/or "GrokBuild": mode "Cursor", that is
+% Cursor and Grok Build (the agents these scripts set up themselves), each one found.
+% The mode is saved as "Cursor" (the name older versions used for this mode).
+known = ["Cursor", "GrokBuild", "Claude", "Codex", "Copilot", "all"];
 out = strings(1, 0);
 for a = agents
     hit = known(strcmpi(known, a));
-    if isempty(hit) && any(strcmpi(a, ["Claude Code", "GitHub Copilot"]))
-        hit = ternary(strcmpi(a, "Claude Code"), "Claude", "Copilot");
+    if isempty(hit) && any(strcmpi(a, ["Claude Code", "GitHub Copilot", "Grok Build", "Grok"]))
+        hit = ternary(strcmpi(a, "Claude Code"), "Claude", ternary(strcmpi(a, "GitHub Copilot"), "Copilot", "GrokBuild"));
     end
     if isempty(hit)
         error("setupMatlabAgents:unknownAgent", ['Unknown agent "%s". Call setupMatlabAgents() to set up ' ...
-            'all agents, or setupMatlabAgents("Cursor") for Cursor only.'], a);
+            'all agents, or setupMatlabAgents("Cursor") or setupMatlabAgents("GrokBuild") for Cursor ' ...
+            'and Grok Build only.'], a);
     end
     out(end+1) = hit; %#ok<AGROW>
 end
-mode = ternary(~isempty(out) && all(out == "Cursor"), "Cursor", "all");
+mode = ternary(~isempty(out) && all(ismember(out, ["Cursor", "GrokBuild"])), "Cursor", "all");
 explicitInstallerAgent = any(ismember(out, ["Claude", "Codex", "Copilot"]));
 end
 
@@ -617,7 +667,7 @@ printKV("  Skill groups", strjoin(m.groups, ", "));
 if useInstaller
     printInfo("Setup runs its configure again in step 6, with your chosen skill groups.");
 else
-    printInfo("Cursor only: setup leaves these to the installer.");
+    printInfo("Cursor and Grok Build only: setup leaves these to the installer.");
 end
 end
 
@@ -1451,6 +1501,102 @@ function txt = mcpEntryText(server, serverArgs)
 % The "matlab" server entry as pretty-printed JSON.
 entry = struct("type", "stdio", "command", char(server), "args", {cellstr(serverArgs)});
 txt = string(jsonencode(entry, PrettyPrint=true));
+end
+
+%% ======================================================================
+%% Grok Build CLI
+%% ======================================================================
+
+function exe = findGrok()
+% Where xAI's Grok Build CLI is installed ("" if not found): its installer puts it
+% in ~/.grok/bin; otherwise a "grok" command on the PATH, unless that is the
+% unrelated npm package of the same name (a link into node_modules).
+home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
+exe = string(fullfile(home, ".grok", "bin", ternary(ispc, "grok.exe", "grok")));
+if isfile(exe), return; end
+exe = findOnPath("grok");
+if exe == "", return; end
+try
+    real = string(java.nio.file.Paths.get(char(exe), javaArray("java.lang.String", 0)).toRealPath( ...
+        javaArray("java.nio.file.LinkOption", 0)).toString());
+catch
+    real = exe;
+end
+if contains(real, "node_modules"), exe = ""; end
+end
+
+function [result, msg] = configureGrokMcp(file, server, serverArgs)
+% The "matlab" entry in Grok Build's ~/.grok/config.toml: a [mcp_servers.matlab]
+% table with the same command and arguments as the other agents' entries. Any
+% earlier [mcp_servers.matlab] table (and its sub-tables) is replaced; everything
+% else in the file is kept, and a backup is saved first.
+msg = "";
+block = ["[mcp_servers.matlab]"; "command = " + tomlString(server); ...
+    "args = [" + strjoin(arrayfun(@tomlString, serverArgs), ", ") + "]"];
+old = "";
+if isfile(file), old = string(fileread(file)); end
+[rest, current] = splitTomlServer(old, "matlab");
+if isequal(strip(current(strip(current) ~= "")), block)
+    result = "already";
+    return
+end
+result = ternary(isempty(current), "added", "updated");
+txt = strip(rest, "right");
+if txt ~= "", txt = txt + newline + newline; end
+txt = txt + strjoin(block, newline) + newline;
+try
+    if ~isfolder(fileparts(file)), mkdir(fileparts(file)); end
+    if isfile(file)
+        bak = file + ".bak_" + string(datetime("now", "Format", "yyyyMMdd_HHmmss"));
+        copyfile(file, bak);
+        msg = " Backup: " + bak;
+    end
+    writeText(file, txt);
+catch err
+    result = "failed";
+    msg = "Could not write " + file + ": " + err.message;
+end
+end
+
+function [rest, table] = splitTomlServer(txt, name)
+% Split TOML text into the [mcp_servers.<name>] table with its sub-tables, and
+% everything else.
+lines = splitlines(string(txt));
+cells = cellstr(lines);                    % regexp returns cells even for one line
+header = regexp(cells, '^\s*\[\s*mcp_servers\.("[^"]+"|[A-Za-z0-9_-]+)', "tokens", "once");
+isTable = ~cellfun(@isempty, regexp(cells, '^\s*\[', "once"));
+mine = false(size(lines));
+cur = false;
+for k = 1:numel(lines)
+    if isTable(k)
+        cur = ~isempty(header{k}) && erase(string(header{k}{1}), """") == name;
+    end
+    mine(k) = cur;
+end
+table = lines(mine);
+rest = strjoin(lines(~mine), newline);
+end
+
+function s = tomlString(v)
+% A TOML string for v: a literal string ('...', no escapes, so Windows paths stay
+% as they are) unless v contains a quote, then a basic string with escapes.
+v = string(v);
+if ~contains(v, "'") && ~contains(v, newline)
+    s = "'" + v + "'";
+else
+    s = """" + replace(replace(v, "\", "\\"), """", "\""") + """";
+end
+end
+
+function [ok, detail] = checkGrokMcp(file, server)
+% Test: config.toml has a [mcp_servers.matlab] table whose command is the installed server.
+ok = false;
+if ~isfile(file), detail = "no " + file; return; end
+[~, table] = splitTomlServer(fileread(file), "matlab");
+cmd = regexp(strjoin(table, newline), "^\s*command\s*=\s*['""]([^'""]+)['""]", "tokens", "once", "lineanchors");
+if isempty(cmd), detail = "no ""matlab"" entry in " + file; return; end
+ok = samePath(string(cmd{1}), server);
+detail = ternary(ok, "matlab -> " + string(cmd{1}), "matlab points elsewhere: " + string(cmd{1}));
 end
 
 function [ok, detail] = checkCursorMcp(mcpFile, server)

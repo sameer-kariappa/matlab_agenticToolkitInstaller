@@ -53,8 +53,11 @@ function varargout = registerMatlabSkills(opts)
 %                    though the required groups are also set up for all projects. Cursor gets the
 %                    same set.
 %
-%   After setupMatlabAgents("Cursor"), only Cursor is set up: the installer's
-%   "configure" is not run.
+%     5  Grok Build CLI (xAI's "grok", not supported by the installer either), when
+%        it is found: the same marked copies in ~/.grok/skills (or <project>/.grok/skills).
+%
+%   After setupMatlabAgents("Cursor") or setupMatlabAgents("GrokBuild"), only Cursor
+%   and Grok Build are set up (each one found): the installer's "configure" is not run.
 %
 %   When Claude Code or Codex skills are set up as well as Cursor's, a note says the
 %   skills might appear twice in Cursor, which can also load .claude/skills and
@@ -128,19 +131,23 @@ else
     lists = [mainList, fullfile(root, ".agents", listName)];
 end
 cursorTarget = fullfile(root, ".cursor", "skills");
+grokTarget = fullfile(root, ".grok", "skills");
 
 if opts.ShowBanner
     printBanner("Register MATLAB / Simulink skills for your coding agents");
 end
 printKV("Scope", opts.Scope + " (" + where + ")");
 hasCursor = findCursor() ~= "";
+hasGrok = findGrok() ~= "";
 printKV("Agents", ternary(useInstaller, ...
-    "every agent found: Claude Code, Codex, GitHub Copilot (via the MathWorks installer) and Cursor", ...
-    "Cursor only (as set up by setupMatlabAgents(""Cursor""))"));
+    "every agent found: Claude Code, Codex, GitHub Copilot (via the MathWorks installer), Cursor and Grok Build", ...
+    "Cursor and Grok Build only (as set up by setupMatlabAgents(""Cursor"") or (""GrokBuild""))"));
 printKV("Cursor", ternary(hasCursor, "found", "not found: skipped (install it, then run this again)"));
+printKV("Grok Build CLI", ternary(hasGrok, "found", "not found: skipped (install it, then run this again)"));
 
+none = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0);
 result = struct("scope", opts.Scope, "skills", strings(0, 3), "installer", "", ...
-    "cursorFolder", cursorTarget, "cursor", struct(), "chosen", false);
+    "cursorFolder", cursorTarget, "cursor", struct(), "grokFolder", grokTarget, "grok", none, "chosen", false);
 
 % ---------------------------------------------------------------- choose
 chosen = chooseMatlabSkills(Scope=opts.Scope, ProjectFolder=opts.ProjectFolder, Choose=opts.Choose, ...
@@ -209,7 +216,7 @@ elseif useInstaller
     result.installer = configureWithInstaller(instGroups, opts.Scope, root);
 else
     fprintf("\n");
-    printInfo("Cursor only: the MathWorks installer's configure is not run.");
+    printInfo("Cursor and Grok Build only: the MathWorks installer's configure is not run.");
 end
 
 % ---------------------------------------------------------------- 3 Cursor
@@ -219,16 +226,28 @@ if hasCursor && contains(result.installer, "Cursor")
     result.cursor = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0);
 elseif hasCursor
     result.cursor = syncMarkedCopies(cursorTarget, cursorWanted, toolkitsRoot, marker, oldMarkers, ...
-        opts.ReplaceSkillCopies);
+        opts.ReplaceSkillCopies, "Cursor");
 else
     fprintf("\n  Cursor\n");
     printInfo("Cursor not found: skipped, the same way the installer skips agents it does not find.");
     result.cursor = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0);
 end
 
+% ---------------------------------------------------------------- 4 Grok Build CLI
+% Not supported by the installer: the same marked copies as Cursor, in .grok/skills.
+% (Grok Build also reads .claude/skills and .cursor/skills, but loads a skill name
+% only once, so these copies add no duplicates.)
+if hasGrok
+    result.grok = syncMarkedCopies(grokTarget, cursorWanted, toolkitsRoot, marker, strings(1, 0), ...
+        opts.ReplaceSkillCopies, "Grok Build");
+else
+    fprintf("\n  Grok Build\n");
+    printInfo("Grok Build CLI not found: skipped, the same way the installer skips agents it does not find.");
+end
+
 if opts.Scope == "project" && isfolder(fullfile(root, ".git"))
     printInfo("Git repo: these skill folders are copies that registerMatlabSkills replaces on every run.");
-    printInfo("Consider adding .cursor/skills/, .claude/skills/, .codex/skills/ and .github/skills/ to .gitignore.");
+    printInfo("Consider adding .cursor/skills/, .grok/skills/, .claude/skills/, .codex/skills/ and .github/skills/ to .gitignore.");
 end
 if useInstaller && hasCursor
     cursorReminder(home);
@@ -287,8 +306,8 @@ end
 %% ======================================================================
 
 function mode = agentMode()
-% "all" (the default): the installer's agents and Cursor. "Cursor": Cursor only,
-% after setupMatlabAgents("Cursor").
+% "all" (the default): the installer's agents, Cursor and Grok Build. "Cursor":
+% Cursor and Grok Build only, after setupMatlabAgents("Cursor") or ("GrokBuild").
 mode = "all";
 if ispref("MatlabAgenticToolkits", "Agents")
     a = string(getpref("MatlabAgenticToolkits", "Agents"));
@@ -385,6 +404,27 @@ if st == 0 && strtrim(string(out)) ~= ""
 end
 end
 
+function exe = findGrok()
+% Where xAI's Grok Build CLI is installed ("" if not found): ~/.grok/bin, where its
+% installer puts it, or a "grok" command on the PATH that is not the unrelated npm
+% package of the same name (a link into node_modules).
+home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
+exe = string(fullfile(home, ".grok", "bin", ternary(ispc, "grok.exe", "grok")));
+if isfile(exe), return; end
+exe = "";
+[st, out] = system(ternary(ispc, "where grok 2>nul", "command -v grok 2>/dev/null"));
+if st ~= 0 || strtrim(string(out)) == "", return; end
+lines = splitlines(strtrim(string(out)));
+cand = lines(1);
+try
+    real = string(java.nio.file.Paths.get(char(cand), javaArray("java.lang.String", 0)).toRealPath( ...
+        javaArray("java.nio.file.LinkOption", 0)).toString());
+catch
+    real = cand;
+end
+if ~contains(real, "node_modules"), exe = cand; end
+end
+
 function p = findInstaller()
 % The installer setupMatlabAgents downloaded (or was given).
 p = "";
@@ -421,12 +461,13 @@ end
 %% Cursor copies
 %% ======================================================================
 
-function c = syncMarkedCopies(target, wanted, toolkitsRoot, marker, oldMarkers, replaceCopies)
-% The installer's refresh, for Cursor: delete every copy in target that carries the
+function c = syncMarkedCopies(target, wanted, toolkitsRoot, marker, oldMarkers, replaceCopies, label)
+% The installer's refresh, for Cursor and Grok Build (label is the agent's name in
+% the output): delete every copy in target that carries the
 % marker (or an older marker of these scripts), then copy the wanted skills again
 % from the installed toolkits and add an empty marker file, as the installer does.
 % Folders without a marker are never deleted.
-fprintf("\n  Cursor: %s\n", target);
+fprintf("\n  %s: %s\n", label, target);
 c = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0);
 if ~isfolder(target), mkdir(target); end
 for name = markedFolders(target, [marker, oldMarkers])

@@ -4,6 +4,7 @@
 
 - [Connect to a MATLAB Session](#connect-to-a-matlab-session)
 - [Codex and GitHub Copilot](#codex-and-github-copilot)
+- [Grok Build](#grok-build)
 - [Tool Timeout](#tool-timeout)
 - [How the MCP Server Entries Are Set Up](#how-the-mcp-server-entries-are-set-up)
 
@@ -41,6 +42,25 @@ For details, see
 [Configuration and Troubleshooting](https://github.com/matlab/matlab-agentic-toolkit/blob/main/Configuration_and_Troubleshooting.md)
 in the MATLAB Agentic Toolkit.
 
+## Grok Build
+
+`setupMatlabAgents()` sets up xAI's [Grok Build](https://github.com/xai-org/grok-build) CLI (`grok`) when it finds
+it in `~/.grok/bin` or on the system path, the same way as Cursor. To set up only Cursor and Grok Build, without
+the installer's agents, run `setupMatlabAgents("GrokBuild")` or `setupMatlabAgents("Cursor")`: both set up
+each of the two that is installed.
+
+- The MATLAB MCP Server as a `[mcp_servers.matlab]` table in `~/.grok/config.toml`. The rest of the file is
+  kept, and a backup is saved first.
+- The skills as copies in `~/.grok/skills`, marked `.mathworks-managed`, and in `<project>/.grok/skills` for
+  project-level skills.
+
+Grok Build also reads MCP servers from `~/.claude.json` and `~/.cursor/mcp.json`, and skills from Claude Code's and
+Cursor's skills folders, so it also finds the toolkits when only Claude Code or Cursor is set up. Its own
+`config.toml` entry takes priority. To see what Grok Build loaded, run `grok inspect` or `grok mcp list` in a
+terminal.
+
+A `grok` command from the unrelated npm package `@vibe-kit/grok-cli` is not detected as Grok Build.
+
 ## Tool Timeout
 
 Many MATLAB operations, such as simulations and test suites, take longer than the default tool timeout of some
@@ -53,7 +73,7 @@ Every agent gets the same `matlab` MCP server entry:
 - For Claude Code, Codex, and GitHub Copilot, the Agentic Toolkit Installer's `configure` writes the entry.
   `configure` runs every time `setupMatlabAgents` or `registerMatlabSkills` sets up skills, and it replaces the
   `matlab` entry each time. Changes you make to that entry by hand are lost.
-- For Cursor, `setupMatlabAgents` builds the entry the same way, from the installer's `state.yaml`: the MATLAB MCP
+- For Cursor and Grok Build, `setupMatlabAgents` builds the entry the same way, from the installer's `state.yaml`: the MATLAB MCP
   Server, its tool files (`tools.json`), any server arguments recorded there, and `--disable-telemetry` when you
   turned telemetry off.
 

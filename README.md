@@ -1,4 +1,4 @@
-# MATLAB and Simulink Agentic Toolkits for Cursor, Claude Code, Codex, and GitHub Copilot
+# MATLAB and Simulink Agentic Toolkits for Cursor, Claude Code, Codex, GitHub Copilot, and Grok Build
 
 ![Install, choose skills, share MATLAB, then connect your agent](docs/workflow.svg)
 
@@ -8,6 +8,7 @@ Run MATLAB&reg; and Simulink&reg; with these AI coding agents:
 2. [Claude Code](https://claude.com/product/claude-code), including the Code tab in the Claude desktop app
 3. [OpenAI Codex](https://openai.com/codex/)
 4. [GitHub Copilot](https://github.com/features/copilot) (Copilot CLI and Copilot in Visual Studio Code)
+5. [Grok Build](https://github.com/xai-org/grok-build) (xAI's `grok` CLI)
 
 This repository uses the MathWorks [Agentic Toolkit Installer](https://github.com/matlab/agentic-toolkit-installer)
 to set up these toolkits for your agent, from MATLAB:
@@ -20,8 +21,8 @@ to set up these toolkits for your agent, from MATLAB:
 > The preferred way to install and configure the toolkits is MathWorks' own installer and configurator,
 > [github.com/matlab/agentic-toolkit-installer](https://github.com/matlab/agentic-toolkit-installer).
 > This repository runs that installer from MATLAB for Claude Code, Codex, and GitHub Copilot, and sets up
-> Cursor, which the installer does not support yet, the same way the installer sets up the others. When the
-> installer supports Cursor, the setup stays the same.
+> Cursor and Grok Build, which the installer does not support yet, the same way the installer sets up the
+> others. When the installer supports them, the setup stays the same.
 >
 > For other agents, such as Devin, see the
 > [manual installation guide](https://github.com/sameer-kariappa/matlab_agenticToolkits_manualInstall).
@@ -46,6 +47,7 @@ to set up these toolkits for your agent, from MATLAB:
   - [Claude Code](https://claude.com/product/claude-code), or the Code tab in the Claude desktop app
   - [OpenAI Codex](https://openai.com/codex/)
   - [GitHub Copilot](https://github.com/features/copilot) CLI, or Copilot in Visual Studio Code
+  - [Grok Build](https://github.com/xai-org/grok-build) CLI (`grok`)
 - Supported platforms:
   - Windows (x64)
   - Linux (x64)
@@ -79,8 +81,8 @@ setupMatlabAgents()
 2. Checks your MATLAB release and Simulink.
 3. Downloads the MathWorks Agentic Toolkit Installer, and installs the MATLAB Agentic Toolkit, the Simulink
    Agentic Toolkit, and the MATLAB MCP Server.
-4. Adds the MATLAB MCP Server to Claude Code, Codex, GitHub Copilot, and Cursor, set up the same way for
-   every agent.
+4. Adds the MATLAB MCP Server to Claude Code, Codex, GitHub Copilot, Cursor, and Grok Build, set up the same
+   way for every agent.
 5. Registers the MATLAB and Simulink skills for every agent, then asks whether to register your user-level
    skills now: these apply to all projects you work on on this computer. See [Register MATLAB and Simulink Skills](docs/Register-MATLAB-and-Simulink-Skills.md).
 6. Runs tests and prints a summary.

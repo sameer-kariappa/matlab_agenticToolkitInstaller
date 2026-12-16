@@ -304,7 +304,7 @@ info.releases = rmfield(kits, "skills");
 end
 
 function [agents, call] = agentsForSetup(~)
-% What to pass to setupMatlabAgents: "Cursor" when it was set up for Cursor only
+% What to pass to setupMatlabAgents: "Cursor" when it was set up for Cursor and Grok Build only
 % last time, otherwise nothing (all agents, the default). call is how to type it.
 agents = strings(1, 0);
 if ispref("MatlabAgenticToolkits", "Agents")
