@@ -96,6 +96,7 @@ end
 
 function result = registerSkills(opts)
 % The work of registerMatlabSkills; see its help.
+import agentSetup.internal.util.*
 
 % These scripts need R2023a or later (Simulink Agentic Toolkit; readlines/writelines).
 if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R2023a")
@@ -105,7 +106,7 @@ end
 marker = ".mathworks-managed";                    % the installer's own marker: it takes these copies over
 oldMarkers = ".matlab-customInstaller-managed";   % marker of older versions of these scripts
 listName = "chosenMatlabSkills.md";
-home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
+home = homeFolder();
 mainList = fullfile(home, ".agents", listName);
 useInstaller = agentMode() == "all";
 setupName = "setupMatlabAgents";
@@ -261,6 +262,7 @@ function scope = askScope(projectFolder, canAsk)
 % Ask whether to register the skills for all projects (user level) or for one
 % project (project level, the given folder). "" when cancelled. Without the
 % MATLAB desktop (or with Choose=false), user level.
+import agentSetup.internal.util.*
 if ~canAsk || ~usejava("desktop")
     scope = "user";
     printInfo("Scope not given: registering user-level skills (all projects).");
@@ -319,6 +321,7 @@ function out = configureWithInstaller(groups, scope, root)
 % Run the MathWorks installer's configure with these skill groups. It sets up every
 % supported agent it finds (Claude Code, Codex, GitHub Copilot) and replaces the
 % skills it manages with exactly this set (it always adds the required groups).
+import agentSetup.internal.util.*
 fprintf("\n  MathWorks Agentic Toolkit Installer: configure\n");
 installer = findInstaller();
 if installer == ""
@@ -364,7 +367,8 @@ end
 function folders = agentCommandFolders(pathNow)
 % Folders where Claude Code, Codex and GitHub Copilot usually put their commands
 % that exist on this computer and are not on the PATH yet.
-home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
+import agentSetup.internal.util.*
+home = homeFolder();
 if ispc
     cands = [fullfile(home, ".local", "bin"), fullfile(string(getenv("APPDATA")), "npm"), ...
         fullfile(string(getenv("LOCALAPPDATA")), "Programs", "claude"), ...
@@ -385,9 +389,10 @@ end
 
 function app = findCursor()
 % Where Cursor is installed ("" if not found): the app, or else its "cursor" command.
+import agentSetup.internal.util.*
 app = "";
 if ismac
-    for c = ["/Applications/Cursor.app", string(fullfile(getenv("HOME"), "Applications", "Cursor.app"))]
+    for c = ["/Applications/Cursor.app", string(fullfile(homeFolder(), "Applications", "Cursor.app"))]
         if isfolder(c), app = c; return; end
     end
     [st, out] = system("command -v cursor 2>/dev/null");
@@ -408,7 +413,8 @@ function exe = findGrok()
 % Where xAI's Grok Build CLI is installed ("" if not found): ~/.grok/bin, where its
 % installer puts it, or a "grok" command on the PATH that is not the unrelated npm
 % package of the same name (a link into node_modules).
-home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
+import agentSetup.internal.util.*
+home = homeFolder();
 exe = string(fullfile(home, ".grok", "bin", ternary(ispc, "grok.exe", "grok")));
 if isfile(exe), return; end
 exe = "";
@@ -427,9 +433,10 @@ end
 
 function p = findInstaller()
 % The installer setupMatlabAgents downloaded (or was given).
+import agentSetup.internal.util.*
 p = "";
 exe = ternary(ispc, "agentic-toolkit-installer.exe", "agentic-toolkit-installer");
-home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
+home = homeFolder();
 cands = strings(1, 0);
 if ispref("MatlabAgenticToolkits", "InstallerPath")
     cands(end+1) = string(getpref("MatlabAgenticToolkits", "InstallerPath"));
@@ -443,6 +450,7 @@ end
 function cursorReminder(home)
 % Cursor can also load Claude Code's and Codex's skill folders, which shows the
 % skills twice unless that is turned off.
+import agentSetup.internal.util.*
 others = strings(1, 0);
 folders = strings(1, 0);
 if isfolder(fullfile(home, ".claude", "skills")), others(end+1) = "Claude Code"; folders(end+1) = "~/.claude/skills"; end
@@ -467,6 +475,7 @@ function c = syncMarkedCopies(target, wanted, toolkitsRoot, marker, oldMarkers, 
 % marker (or an older marker of these scripts), then copy the wanted skills again
 % from the installed toolkits and add an empty marker file, as the installer does.
 % Folders without a marker are never deleted.
+import agentSetup.internal.util.*
 fprintf("\n  %s: %s\n", label, target);
 c = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0);
 if ~isfolder(target), mkdir(target); end
@@ -527,6 +536,7 @@ function n = cleanUpOldSetup(folders, toolkitsRoot)
 % Remove what older versions of these scripts made: links that point into a
 % toolkit's skills-catalog, and copies marked .copied-by-setup. Never deletes
 % through a link and never touches anything else.
+import agentSetup.internal.util.*
 n = 0;
 for f = folders
     if ~isfolder(f), continue; end
@@ -561,6 +571,7 @@ end
 
 function tf = isOurLink(p, target, toolkitsRoot)
 % A link made by these scripts: it points into a toolkit's skills-catalog.
+import agentSetup.internal.util.*
 t = tidyPath(target);
 tf = contains(t, "skills-catalog") && ...
     (startsWith(t, tidyPath(toolkitsRoot), "IgnoreCase", ispc) || ~isfolder(p));
@@ -622,6 +633,7 @@ function rows = coreRows(toolkitsRoot)
 % The required groups, always set up as the installer does: model-based-design-core
 % when Simulink is set up. matlab-core is an ordinary choice (MATK-2026.12.a made it
 % optional). Rows are [kit, group, skill].
+import agentSetup.internal.util.*
 rows = strings(0, 3);
 groups = strings(0, 2);
 if useSimulink(), groups(end+1, :) = ["SATK", "model-based-design-core"]; end
@@ -654,6 +666,7 @@ function wanted = readYesRows(file, toolkitsRoot, setupName, ownOnly, quiet)
 % added to a group by a toolkit update are included. The "Global skills" table
 % (required groups) is not part of the choices. ownOnly: only groups set to exactly
 % "Yes" (a project's own extra groups, not "Yes (main list)"). quiet: no printing.
+import agentSetup.internal.util.*
 wanted = strings(0, 3);
 kit = "";
 for ln = splitlines(string(fileread(file))).'
@@ -696,17 +709,19 @@ rows = rows(sort(firstIdx), :);
 end
 
 function repo = kitRepo(kit)
+import agentSetup.internal.util.*
 repo = ternary(kit == "MATK", "matlab-agentic-toolkit", "simulink-agentic-toolkit");
 end
 
 function root = findToolkitsRoot()
 % Where the Agentic Toolkit Installer keeps the toolkits on this computer.
+import agentSetup.internal.util.*
 root = "";
 cands = strings(0);
 for group = ["MatlabAgenticToolkits", "ClaudeAgenticToolkits"]   % new name, then the older one
     if ispref(group, "ToolkitsFolder"), cands(end+1) = string(getpref(group, "ToolkitsFolder")); end %#ok<AGROW>
 end
-home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
+home = homeFolder();
 cands = [cands, ...
     fullfile(home, "Library", "Application Support", "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...
     fullfile(string(getenv("APPDATA")), "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...       % Windows (Roaming)
@@ -717,56 +732,3 @@ for c = cands
     if isfolder(c), root = c; return; end
 end
 end
-
-%% ======================================================================
-%% Small helpers
-%% ======================================================================
-
-function p = javaCanonical(p)
-% Real path (symlinks in the folder path resolved), or the path itself.
-try
-    p = char(java.io.File(char(p)).getCanonicalPath());
-catch
-    p = char(p);
-end
-end
-
-function p = tidyPath(p)
-p = strtrim(string(p));
-if ispc, p = replace(p, "/", "\"); end
-p = regexprep(p, "(?<=.)[\\/]+$", "");    % no trailing separator (keeps a bare root)
-end
-
-function out = stripTerminalCodes(out)
-% The installer may format its output for a terminal: drop colour and cursor codes.
-out = regexprep(string(out), "\x1B\[\d*G", " ");
-out = regexprep(out, "\x1B(\[[0-9;?]*[A-Za-z]|[78()][A-Za-z0-9]?)", "");
-out = replace(out, char(13), "");
-end
-
-function s = q(p)
-% Double-quote a path for the shell.
-s = """" + string(p) + """";
-end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end
-
-function s = plural(n)
-s = ternary(n == 1, "", "s");
-end
-
-function printBanner(title)
-line = repmat('=', 1, 78);
-fprintf("\n%s\n  %s\n  %s\n%s\n", line, title, char(datetime("now")), line);
-end
-
-function printKV(k, v)
-fprintf("  %-22s %s\n", k + ":", v);
-end
-
-function printOK(msg),   fprintf("  [ OK ] %s\n", msg); end
-function printInfo(msg), fprintf("  [ .. ] %s\n", msg); end
-function printWarn(msg), fprintf(2, "  [WARN] %s\n", msg); end
-function printNote(msg), fprintf("  [NOTE] %s\n", msg); end

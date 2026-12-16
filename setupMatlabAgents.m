@@ -118,6 +118,8 @@ arguments
     opts.DisableTelemetry (1,1) logical = false
     opts.AskRegisterSkills (1,1) logical = true
 end
+import agentSetup.internal.*
+import agentSetup.internal.util.*
 
 % These scripts need R2023a or later (Simulink Agentic Toolkit; readlines/writelines).
 if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R2023a")
@@ -127,7 +129,7 @@ end
 targetRel = matlabRootRelease(opts.MatlabRoot);
 
 plat = detectPlatform();
-[mode, explicitInstallerAgent] = checkAgents(agents);
+[mode, explicitInstallerAgent] = parseAgents(agents);
 useInstaller = mode == "all";     % "all": every agent. "Cursor": Cursor and Grok Build only.
 agentText = ternary(useInstaller, "all coding agents", "Cursor and Grok Build");
 
@@ -396,7 +398,7 @@ if cursorApp == ""
     summary(end+1, :) = ["5 Cursor MCP", "skipped (Cursor not found)"];
 else
     printKV("MCP config", mcpFile);
-    [mcpResult, mcpMsg] = configureCursorMcp(mcpFile, paths.mcpServer, serverArgs);
+    [mcpResult, mcpMsg] = json.setServer(mcpFile, "matlab", paths.mcpServer, serverArgs);
 end
 switch mcpResult
     case "skipped"
@@ -410,7 +412,7 @@ switch mcpResult
     otherwise
         printWarn(mcpMsg);
         printInfo("Add this entry under ""mcpServers"" in " + mcpFile + " yourself:");
-        fprintf("\n%s\n\n", indent(mcpEntryText(paths.mcpServer, serverArgs)));
+        fprintf("\n%s\n\n", indent(json.serverEntryText(paths.mcpServer, serverArgs)));
         summary(end+1, :) = ["5 Cursor MCP", "WARN: not configured"];
 end
 grokFile = fullfile(plat.home, ".grok", "config.toml");
@@ -420,7 +422,7 @@ if grokExe == ""
     summary(end+1, :) = ["5 Grok Build MCP", "skipped (Grok Build CLI not found)"];
 else
     printKV("MCP config", grokFile);
-    [grokResult, grokMsg] = configureGrokMcp(grokFile, paths.mcpServer, serverArgs);
+    [grokResult, grokMsg] = toml.setServer(grokFile, "matlab", paths.mcpServer, serverArgs);
     switch grokResult
         case "already"
             printOK("MCP server 'matlab' is already in config.toml with these paths: nothing to change.");
@@ -477,7 +479,7 @@ if cursorApp == ""
 else
     tests(end+1, :) = testRow(nWanted > 0 && nMarked == nWanted, "Cursor skills", ...
         sprintf("%d of %d in ~/.cursor/skills", nMarked, nWanted));
-    [ok, detail] = checkCursorMcp(mcpFile, paths.mcpServer);
+    [ok, detail] = json.checkServer(mcpFile, "matlab", paths.mcpServer);
     tests(end+1, :) = testRow(ok, "Cursor MCP in mcp.json", detail);
 end
 if grokExe == ""
@@ -486,7 +488,7 @@ else
     nGrok = numel(markedFolders(fullfile(plat.home, ".grok", "skills"), ".mathworks-managed"));
     tests(end+1, :) = testRow(nWanted > 0 && nGrok == nWanted, "Grok Build skills", ...
         sprintf("%d of %d in ~/.grok/skills", nGrok, nWanted));
-    [ok, detail] = checkGrokMcp(grokFile, paths.mcpServer);
+    [ok, detail] = toml.checkServer(grokFile, "matlab", paths.mcpServer);
     tests(end+1, :) = testRow(ok, "Grok Build MCP in config", detail);
 end
 if useInstaller
@@ -570,32 +572,9 @@ end
 %% Agents
 %% ======================================================================
 
-function [mode, explicitInstallerAgent] = checkAgents(agents)
-% What to set up. No agents given (the default), "all", or any of Claude, Codex or
-% Copilot: mode "all", that is every agent the MathWorks installer finds, plus
-% Cursor and Grok Build. Only "Cursor" and/or "GrokBuild": mode "Cursor", that is
-% Cursor and Grok Build (the agents these scripts set up themselves), each one found.
-% The mode is saved as "Cursor" (the name older versions used for this mode).
-known = ["Cursor", "GrokBuild", "Claude", "Codex", "Copilot", "all"];
-out = strings(1, 0);
-for a = agents
-    hit = known(strcmpi(known, a));
-    if isempty(hit) && any(strcmpi(a, ["Claude Code", "GitHub Copilot", "Grok Build", "Grok"]))
-        hit = ternary(strcmpi(a, "Claude Code"), "Claude", ternary(strcmpi(a, "GitHub Copilot"), "Copilot", "GrokBuild"));
-    end
-    if isempty(hit)
-        error("setupMatlabAgents:unknownAgent", ['Unknown agent "%s". Call setupMatlabAgents() to set up ' ...
-            'all agents, or setupMatlabAgents("Cursor") or setupMatlabAgents("GrokBuild") for Cursor ' ...
-            'and Grok Build only.'], a);
-    end
-    out(end+1) = hit; %#ok<AGROW>
-end
-mode = ternary(~isempty(out) && all(ismember(out, ["Cursor", "GrokBuild"])), "Cursor", "all");
-explicitInstallerAgent = any(ismember(out, ["Claude", "Codex", "Copilot"]));
-end
-
 function found = installerAgentsFound(plat)
 % The agents the MathWorks installer can set up that are on this computer.
+import agentSetup.internal.util.*
 found = strings(1, 0);
 if findClaudeCli(plat) ~= "" || isfolder(fullfile(plat.home, ".claude")), found(end+1) = "Claude Code"; end
 if findOnPath("codex") ~= "" || isfolder(fullfile(plat.home, ".codex")), found(end+1) = "Codex"; end
@@ -605,6 +584,7 @@ end
 function rows = installerAgentStatus(installer)
 % [agent, user settings] for each agent in the installer's "status" output, e.g.
 % ["Claude Code", "MCP configured, 2 active skill groups"].
+import agentSetup.internal.util.*
 rows = strings(0, 2);
 [st, out] = system(sprintf('%s status', q(installer)));
 if st ~= 0, return; end
@@ -623,10 +603,11 @@ function m = installerManaged(storage)
 % its own "configure" step has run):
 %   m.dirs    the agent folders it copies skills into (".claude", ".codex", ...)
 %   m.groups  the skill groups it set up there
+import agentSetup.internal.*
 m = struct("dirs", strings(1, 0), "groups", strings(1, 0));
 stateFile = fullfile(storage, "state.yaml");
 if storage == "" || ~isfile(stateFile), return; end
-items = yamlListItems(fileread(stateFile));
+items = yaml.listItems(fileread(stateFile));
 base = "agentic-registrations/";
 m.dirs = unique(items(items(:, 1) == base + "agent-skills/user/directories", 2), "stable").';
 m.groups = unique(items(startsWith(items(:, 1), base + "agent-skills/user/skill-groups/"), 2), "stable").';
@@ -636,10 +617,11 @@ function args = installerServerArgs(storage)
 % The "matlab" MCP server arguments recorded in the installer's state.yaml, in the
 % form configure writes them: any saved args, then "--extension-file <file>" for each
 % extension (paths are relative to the storage folder).
+import agentSetup.internal.*
 args = strings(1, 0);
 stateFile = fullfile(storage, "state.yaml");
 if storage == "" || ~isfile(stateFile), return; end
-items = yamlListItems(fileread(stateFile));
+items = yaml.listItems(fileread(stateFile));
 unq = @(v) strip(strip(strtrim(v), """"), "'");
 saved = items(items(:, 1) == "mcp-servers/matlab/args", 2);
 for a = saved.'
@@ -660,6 +642,7 @@ tf = storage ~= "" && isfile(stateFile) && ...
 end
 
 function reportManaged(m, useInstaller)
+import agentSetup.internal.util.*
 if isempty(m.dirs), return; end
 printInfo("The MathWorks installer already set up skills on this computer:");
 printKV("  Skill folders", strjoin("~/" + m.dirs + "/skills", ", "));
@@ -729,6 +712,7 @@ end
 
 function latest = latestReleases(repos)
 % Latest release tag of each github.com/matlab/<repo> ("" if GitHub cannot be reached).
+import agentSetup.internal.util.*
 latest = containers.Map();
 o = weboptions("ContentType", "json", "Timeout", 15, ...
     "HeaderFields", {'User-Agent', 'MATLAB-setupMatlabAgents'; 'Accept', 'application/vnd.github+json'});
@@ -738,28 +722,6 @@ for r = repos
         latest(char(r)) = string(rel.tag_name);
     catch err
         printWarn("Could not get the latest " + r + " release: " + err.message);
-    end
-end
-end
-
-function items = yamlListItems(txt)
-% Minimal reader for the installer's state.yaml: every "- value" list item with the
-% path of keys above it, as [path, value] (e.g. "a/b/c", "matlab-core").
-items = strings(0, 2);
-path = strings(1, 0);
-depth = zeros(1, 0);
-for ln = splitlines(string(txt)).'
-    t = strtrim(ln);
-    if t == "" || startsWith(t, "#"), continue; end
-    ind = strlength(ln) - strlength(strip(ln, "left"));
-    keep = depth < ind;
-    path = path(keep);
-    depth = depth(keep);
-    if startsWith(t, "- ")
-        items(end+1, :) = [strjoin(path, "/"), strtrim(extractAfter(t, 2))]; %#ok<AGROW>
-    elseif contains(t, ":")
-        path(end+1) = extractBefore(t, ":"); %#ok<AGROW>
-        depth(end+1) = ind; %#ok<AGROW>
     end
 end
 end
@@ -797,14 +759,11 @@ end
 
 function plat = detectPlatform()
 % Work out OS/arch, the installer asset name for it and the user's home folder.
+import agentSetup.internal.util.*
 arch = computer("arch");
 plat.isWindows = ispc;
 plat.isMac = ismac;
-if ispc
-    plat.home = string(getenv("USERPROFILE"));
-else
-    plat.home = string(getenv("HOME"));
-end
+plat.home = homeFolder();
 switch arch
     case "maca64"
         plat.label = "macOS (Apple Silicon)";  plat.asset = "agentic-toolkit-installer-macos-arm64";
@@ -830,6 +789,7 @@ function rel = matlabRootRelease(root)
 % Release ("R2026b") of the MATLAB installation at root. Errors when root is not a
 % MATLAB installation, or is older than R2023a: these scripts and the toolkits they
 % set up support R2023a and later only.
+import agentSetup.internal.util.*
 root = tidyPath(root);
 if samePath(root, matlabroot)
     rel = "R" + string(version("-release"));
@@ -996,6 +956,7 @@ function remaining = removePreviousInstall(plat, mwSkills)
 % folders, and unmarked copies of MathWorks skills (moved to skills-backup, not
 % deleted). Each part is tried on its own; a failure is reported and the rest goes
 % on. Returns what findPreviousInstall still finds afterwards.
+import agentSetup.internal.util.*
 printInfo("Removing the previous installation ...");
 home = plat.home;
 
@@ -1114,6 +1075,8 @@ function [removed, msg] = removeOldMcpEntries(file)
 % per-project entries in ~/.claude.json). TOML (Codex): [mcp_servers.<name>]
 % tables, with their sub-tables. Returns the names removed, and a message when the
 % file could not be changed safely.
+import agentSetup.internal.*
+import agentSetup.internal.util.*
 removed = strings(1, 0);
 msg = "";
 raw = string(fileread(file));
@@ -1133,7 +1096,7 @@ else
     [spans, removed] = oldServerSpans(c, top, spans, removed, 0);
     [~, order] = sort(spans(:, 1), "descend");
     for k = reshape(order, 1, [])
-        c = deleteMember(c, spans(k, 1), spans(k, 2));
+        c = json.deleteMember(c, spans(k, 1), spans(k, 2));
     end
     newText = string(c);
     try
@@ -1152,11 +1115,12 @@ end
 function [spans, names] = oldServerSpans(c, objStart, spans, names, level)
 % Walk the JSON object at objStart (a few levels deep) and collect the members of
 % "mcpServers" / "servers" objects whose entry names an old-install path.
+import agentSetup.internal.*
 if level > 4, return; end
-[keys, members] = objectMembers(c, objStart);
+[keys, members] = json.objectMembers(c, objStart);
 for k = 1:numel(keys)
     if any(keys(k) == ["mcpServers", "servers"])
-        [sKeys, sMembers] = objectMembers(c, members(k, 2));
+        [sKeys, sMembers] = json.objectMembers(c, members(k, 2));
         for j = 1:numel(sKeys)
             body = string(c(sMembers(j, 2):sMembers(j, 3)));
             if isOldInstallPath(replace(body, "\\", "\"))
@@ -1170,80 +1134,13 @@ for k = 1:numel(keys)
 end
 end
 
-function [keys, members] = objectMembers(c, objStart)
-% Members of the JSON object that starts at objStart whose values are objects:
-% their names, and [key start, value {, value }] positions.
-keys = strings(1, 0);
-members = zeros(0, 3);
-n = numel(c);
-j = objStart + 1;
-depth = 0;
-while j <= n
-    ch = c(j);
-    if ch == '"'
-        k = j + 1;
-        while k <= n && c(k) ~= '"'
-            if c(k) == '\', k = k + 1; end
-            k = k + 1;
-        end
-        if depth == 0
-            m = k + 1;
-            while m <= n && isspace(c(m)), m = m + 1; end
-            if m <= n && c(m) == ':'
-                m = m + 1;
-                while m <= n && isspace(c(m)), m = m + 1; end
-                if m <= n && c(m) == '{'
-                    e = matchingBrace(c, m);
-                    keys(end+1) = string(c(j+1:k-1)); %#ok<AGROW>
-                    members(end+1, :) = [j, m, e]; %#ok<AGROW>
-                    j = e + 1;
-                    continue
-                end
-            end
-        end
-        j = k + 1;
-        continue
-    elseif ch == '{' || ch == '['
-        depth = depth + 1;
-    elseif ch == '}' || ch == ']'
-        if depth == 0, return; end
-        depth = depth - 1;
-    end
-    j = j + 1;
-end
-end
-
-function c = deleteMember(c, s, e)
-% Delete the object member c(s:e) ("name": {...}) and the comma that separates it
-% from its neighbour, keeping the layout of the rest.
-p = s - 1;
-while p >= 1 && isspace(c(p)), p = p - 1; end      % c(p) is "{" or ","
-a = e + 1;
-while a <= numel(c) && isspace(c(a)), a = a + 1; end
-if a <= numel(c) && c(a) == ','                      % not the last member
-    c(p+1:a) = [];
-elseif c(p) == ','                                    % last member: drop the comma before it
-    c(p:e) = [];
-else                                                  % the only member
-    c(p+1:e) = [];
-end
-end
-
 function [txt, removed] = removeTomlServers(txt)
 % Remove [mcp_servers.<name>] tables (and [mcp_servers.<name>.*] sub-tables) whose
 % lines name an old-install path.
+import agentSetup.internal.*
 removed = strings(1, 0);
 lines = splitlines(txt);
-header = regexp(lines, '^\s*\[\s*mcp_servers\.("[^"]+"|[A-Za-z0-9_-]+)', "tokens", "once");
-isTable = ~cellfun(@isempty, regexp(lines, '^\s*\[', "once"));
-owner = strings(size(lines));                    % server each line belongs to
-cur = "";
-for k = 1:numel(lines)
-    if isTable(k)
-        if isempty(header{k}), cur = ""; else, cur = erase(string(header{k}{1}), """"); end
-    end
-    owner(k) = cur;
-end
+owner = toml.tableOwners(lines);                 % server each line belongs to
 for name = unique(owner(owner ~= "")).'
     rows = owner == name;
     if any(isOldInstallPath(replace(lines(rows), "\\", "\")))
@@ -1301,6 +1198,7 @@ end
 
 function reportPreviousInstall(found)
 % Step 1: say what was found and what it means for the install in step 4.
+import agentSetup.internal.util.*
 if isempty(found)
     printOK("No previous installation (setupAgenticToolkit or agent-driven setup) found.");
     return
@@ -1317,6 +1215,7 @@ end
 
 function printPreviousInstallHelp(installer, mlRoot, plat, mode, opts)
 % Step 4 stopped: the installer will not remove a previous installation unattended.
+import agentSetup.internal.util.*
 cmd = q(installer) + " install --skip-configure --matlab-root=" + q(mlRoot);
 if opts.DisableTelemetry, cmd = cmd + " --disable-telemetry"; end
 if plat.isWindows
@@ -1355,6 +1254,7 @@ end
 
 function checkStartupFile(fix)
 % Find startup.m files outside matlabroot and offer to disable old SATK lines in them.
+import agentSetup.internal.util.*
 files = which("startup.m", "-all");
 if ischar(files), files = {files}; end
 files = files(~startsWith(files, matlabroot));
@@ -1395,9 +1295,10 @@ end
 
 function app = findCursor()
 % Where Cursor is installed ("" if not found): the app, or else its "cursor" command.
+import agentSetup.internal.util.*
 app = "";
 if ismac
-    for c = ["/Applications/Cursor.app", string(fullfile(getenv("HOME"), "Applications", "Cursor.app"))]
+    for c = ["/Applications/Cursor.app", string(fullfile(homeFolder(), "Applications", "Cursor.app"))]
         if isfolder(c), app = c; return; end
     end
     [st, out] = system("command -v cursor 2>/dev/null");
@@ -1414,95 +1315,6 @@ if st == 0 && strtrim(string(out)) ~= ""
 end
 end
 
-function exe = findOnPath(name)
-% First match for a command on the system PATH ("" if none).
-if ispc
-    [st, out] = system("where " + name + " 2>nul");
-else
-    [st, out] = system("command -v " + name + " 2>/dev/null");
-end
-exe = "";
-if st == 0 && strtrim(string(out)) ~= ""
-    lines = splitlines(strtrim(string(out)));
-    exe = lines(1);
-end
-end
-
-function [result, msg] = configureCursorMcp(mcpFile, server, serverArgs)
-% Add or update the "matlab" entry under "mcpServers" in Cursor's mcp.json.
-% Only that entry is changed: the rest of the file is kept as it is, and a backup
-% is saved first. Returns "already", "added", "updated" or "failed".
-msg = "";
-entry = mcpEntryText(server, serverArgs);
-if ~isfile(mcpFile)
-    folder = fileparts(mcpFile);
-    if ~isfolder(folder), mkdir(folder); end
-    writeText(mcpFile, "{" + newline + "  ""mcpServers"": {" + newline + "    ""matlab"": " + ...
-        indentText(entry, "    ") + newline + "  }" + newline + "}" + newline);
-    result = "added";
-    return
-end
-raw = string(fileread(mcpFile));
-try
-    cfg = jsondecode(raw);
-catch
-    result = "failed";
-    msg = mcpFile + " is not valid JSON, so setup did not change it.";
-    return
-end
-if isstruct(cfg) && isfield(cfg, "mcpServers") && isstruct(cfg.mcpServers) && isfield(cfg.mcpServers, "matlab")
-    e = cfg.mcpServers.matlab;
-    if isfield(e, "command") && samePath(e.command, server) && isfield(e, "args") ...
-            && isequal(string(e.args(:)).', serverArgs)
-        result = "already";
-        return
-    end
-end
-c = char(raw);
-top = find(c == '{', 1);
-if isempty(top) || ~isstruct(cfg)
-    result = "failed";
-    msg = mcpFile + " does not hold a JSON object, so setup did not change it.";
-    return
-end
-[s, e] = keyObject(c, top, "mcpServers");
-if s == 0                                      % no "mcpServers" yet: add it first
-    body = strtrim(c(top+1:matchingBrace(c, top)-1));
-    insert = newline + "  ""mcpServers"": {" + newline + "    ""matlab"": " + indentText(entry, "    ") + ...
-        newline + "  }" + ternary(isempty(body), newline, ",");
-    newText = string(c(1:top)) + insert + string(c(top+1:end));
-    result = "added";
-else
-    [ms, me] = keyObject(c, s, "matlab");
-    if ms > 0                                  % replace the old "matlab" entry
-        newText = string(c(1:ms-1)) + indentText(entry, "    ") + string(c(me+1:end));
-        result = "updated";
-    else                                       % add "matlab" next to the other servers
-        body = strtrim(c(s+1:e-1));
-        insert = newline + "    ""matlab"": " + indentText(entry, "    ") + ternary(isempty(body), newline + "  ", ",");
-        newText = string(c(1:s)) + insert + string(c(s+1:end));
-        result = "added";
-    end
-end
-try
-    jsondecode(newText);
-catch
-    result = "failed";
-    msg = "Could not update " + mcpFile + " safely, so it was left as it is.";
-    return
-end
-backup = mcpFile + ".bak_" + string(datetime("now", "Format", "yyyyMMdd_HHmmss"));
-copyfile(mcpFile, backup);
-writeText(mcpFile, newText);
-msg = " Backup: " + backup;
-end
-
-function txt = mcpEntryText(server, serverArgs)
-% The "matlab" server entry as pretty-printed JSON.
-entry = struct("type", "stdio", "command", char(server), "args", {cellstr(serverArgs)});
-txt = string(jsonencode(entry, PrettyPrint=true));
-end
-
 %% ======================================================================
 %% Grok Build CLI
 %% ======================================================================
@@ -1511,7 +1323,8 @@ function exe = findGrok()
 % Where xAI's Grok Build CLI is installed ("" if not found): its installer puts it
 % in ~/.grok/bin; otherwise a "grok" command on the PATH, unless that is the
 % unrelated npm package of the same name (a link into node_modules).
-home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
+import agentSetup.internal.util.*
+home = homeFolder();
 exe = string(fullfile(home, ".grok", "bin", ternary(ispc, "grok.exe", "grok")));
 if isfile(exe), return; end
 exe = findOnPath("grok");
@@ -1525,174 +1338,9 @@ end
 if contains(real, "node_modules"), exe = ""; end
 end
 
-function [result, msg] = configureGrokMcp(file, server, serverArgs)
-% The "matlab" entry in Grok Build's ~/.grok/config.toml: a [mcp_servers.matlab]
-% table with the same command and arguments as the other agents' entries. Any
-% earlier [mcp_servers.matlab] table (and its sub-tables) is replaced; everything
-% else in the file is kept, and a backup is saved first.
-msg = "";
-block = ["[mcp_servers.matlab]"; "command = " + tomlString(server); ...
-    "args = [" + strjoin(arrayfun(@tomlString, serverArgs), ", ") + "]"];
-old = "";
-if isfile(file), old = string(fileread(file)); end
-[rest, current] = splitTomlServer(old, "matlab");
-if isequal(strip(current(strip(current) ~= "")), block)
-    result = "already";
-    return
-end
-result = ternary(isempty(current), "added", "updated");
-txt = strip(rest, "right");
-if txt ~= "", txt = txt + newline + newline; end
-txt = txt + strjoin(block, newline) + newline;
-try
-    if ~isfolder(fileparts(file)), mkdir(fileparts(file)); end
-    if isfile(file)
-        bak = file + ".bak_" + string(datetime("now", "Format", "yyyyMMdd_HHmmss"));
-        copyfile(file, bak);
-        msg = " Backup: " + bak;
-    end
-    writeText(file, txt);
-catch err
-    result = "failed";
-    msg = "Could not write " + file + ": " + err.message;
-end
-end
-
-function [rest, table] = splitTomlServer(txt, name)
-% Split TOML text into the [mcp_servers.<name>] table with its sub-tables, and
-% everything else.
-lines = splitlines(string(txt));
-cells = cellstr(lines);                    % regexp returns cells even for one line
-header = regexp(cells, '^\s*\[\s*mcp_servers\.("[^"]+"|[A-Za-z0-9_-]+)', "tokens", "once");
-isTable = ~cellfun(@isempty, regexp(cells, '^\s*\[', "once"));
-mine = false(size(lines));
-cur = false;
-for k = 1:numel(lines)
-    if isTable(k)
-        cur = ~isempty(header{k}) && erase(string(header{k}{1}), """") == name;
-    end
-    mine(k) = cur;
-end
-table = lines(mine);
-rest = strjoin(lines(~mine), newline);
-end
-
-function s = tomlString(v)
-% A TOML string for v: a literal string ('...', no escapes, so Windows paths stay
-% as they are) unless v contains a quote, then a basic string with escapes.
-v = string(v);
-if ~contains(v, "'") && ~contains(v, newline)
-    s = "'" + v + "'";
-else
-    s = """" + replace(replace(v, "\", "\\"), """", "\""") + """";
-end
-end
-
-function [ok, detail] = checkGrokMcp(file, server)
-% Test: config.toml has a [mcp_servers.matlab] table whose command is the installed server.
-ok = false;
-if ~isfile(file), detail = "no " + file; return; end
-[~, table] = splitTomlServer(fileread(file), "matlab");
-cmd = regexp(strjoin(table, newline), "^\s*command\s*=\s*['""]([^'""]+)['""]", "tokens", "once", "lineanchors");
-if isempty(cmd), detail = "no ""matlab"" entry in " + file; return; end
-ok = samePath(string(cmd{1}), server);
-detail = ternary(ok, "matlab -> " + string(cmd{1}), "matlab points elsewhere: " + string(cmd{1}));
-end
-
-function [ok, detail] = checkCursorMcp(mcpFile, server)
-% Test: mcp.json is valid and its "matlab" entry starts the installed server.
-ok = false;
-if ~isfile(mcpFile), detail = "no " + mcpFile; return; end
-try
-    cfg = jsondecode(fileread(mcpFile));
-    e = cfg.mcpServers.matlab;
-catch
-    detail = "no valid ""matlab"" entry in " + mcpFile;
-    return
-end
-ok = isfield(e, "command") && samePath(e.command, server);
-detail = ternary(ok, "matlab -> " + string(e.command), "matlab points elsewhere: " + string(e.command));
-end
-
-function [s, e] = keyObject(c, objStart, key)
-% Positions of the { and } of the object value of "key", directly inside the
-% object that starts at objStart (0, 0 if there is none).
-s = 0; e = 0;
-n = numel(c);
-j = objStart + 1;
-depth = 0;
-while j <= n
-    ch = c(j);
-    if ch == '"'
-        k = j + 1;
-        while k <= n && c(k) ~= '"'
-            if c(k) == '\', k = k + 1; end
-            k = k + 1;
-        end
-        name = c(j+1:k-1);
-        j = k + 1;
-        if depth == 0 && strcmp(name, key)
-            m = j;
-            while m <= n && isspace(c(m)), m = m + 1; end
-            if m <= n && c(m) == ':'
-                m = m + 1;
-                while m <= n && isspace(c(m)), m = m + 1; end
-                if m <= n && c(m) == '{'
-                    s = m;
-                    e = matchingBrace(c, m);
-                    return
-                end
-            end
-        end
-        continue
-    elseif ch == '{' || ch == '['
-        depth = depth + 1;
-    elseif ch == '}' || ch == ']'
-        if depth == 0, return; end
-        depth = depth - 1;
-    end
-    j = j + 1;
-end
-end
-
-function k = matchingBrace(c, i)
-% Index of the bracket that closes the one at i, skipping text inside strings.
-depth = 0; inString = false; escaped = false;
-for j = i:numel(c)
-    ch = c(j);
-    if inString
-        if escaped
-            escaped = false;
-        elseif ch == '\'
-            escaped = true;
-        elseif ch == '"'
-            inString = false;
-        end
-    elseif ch == '"'
-        inString = true;
-    elseif ch == '{' || ch == '['
-        depth = depth + 1;
-    elseif ch == '}' || ch == ']'
-        depth = depth - 1;
-        if depth == 0, k = j; return; end
-    end
-end
-k = 0;
-end
-
-function s = indentText(txt, pad)
-s = replace(string(txt), newline, newline + pad);
-end
-
-function writeText(file, txt)
-fid = fopen(file, "w", "n", "UTF-8");
-if fid < 0, error("setupMatlabAgents:write", "Cannot write %s", file); end
-cleanup = onCleanup(@() fclose(fid));
-fprintf(fid, "%s", txt);
-end
-
 function exe = findClaudeCli(plat)
 % Locate the Claude Code CLI (used only to tell whether Claude Code is installed).
+import agentSetup.internal.util.*
 if plat.isWindows
     cands = {fullfile(plat.home, ".local", "bin", "claude.exe"), ...
              fullfile(getenv("APPDATA"), "npm", "claude.cmd")};
@@ -1709,6 +1357,7 @@ end
 function askToRegisterSkills()
 % Offer to register user-level skills now: choose the skill groups, then set them up
 % for all projects.
+import agentSetup.internal.util.*
 question = "Register user-level skills now?" + newline + newline + ...
     "User-level skills apply to all projects you work on on this computer.";
 if askChoice("Register user-level skills", question, ["Register now", "Later"], "Register now") ~= "Register now"
@@ -1723,24 +1372,6 @@ catch err
 end
 end
 
-function answer = askChoice(title, question, choices, default)
-% One question with 2 or 3 buttons: a dialog in the desktop, otherwise a prompt in
-% the Command Window. Closing the dialog returns "".
-if usejava("desktop")
-    buttons = cellstr(choices);
-    answer = string(questdlg(char(question), char(title), buttons{:}, char(default)));
-else
-    typed = strtrim(string(input(sprintf("  %s [%s, default %s]: ", replace(question, newline, " "), ...
-        strjoin(choices, "/"), default), "s")));
-    answer = default;
-    if typed ~= ""
-        hit = choices(startsWith(lower(choices), lower(typed)));
-        answer = ternary(isempty(hit), "", hit(1));
-    end
-end
-fprintf("  [ ?? ] %s -> %s\n", replace(question, newline, " "), ternary(answer == "", "(closed)", answer));
-end
-
 %% ======================================================================
 %% Paths, and links made by older versions of these scripts
 %% ======================================================================
@@ -1750,6 +1381,7 @@ function n = cleanUpOldSetup(folders, toolkitsRoot)
 % toolkit's skills-catalog, and copies marked .copied-by-setup. Never deletes
 % through a link and never touches anything else. (registerMatlabSkills does the
 % same; setup runs it before the installer so nothing is in the installer's way.)
+import agentSetup.internal.util.*
 n = 0;
 for f = folders
     if ~isfolder(f), continue; end
@@ -1784,6 +1416,7 @@ end
 
 function tf = isOurLink(p, target, toolkitsRoot)
 % A link made by these scripts: it points into a toolkit's skills-catalog.
+import agentSetup.internal.util.*
 t = tidyPath(target);
 tf = contains(t, "skills-catalog") && ...
     (startsWith(t, tidyPath(toolkitsRoot), "IgnoreCase", ispc) || ~isfolder(p));
@@ -1800,28 +1433,6 @@ for d = dir(folder).'
 end
 end
 
-function tf = samePath(a, b)
-% Compare two paths: same text after tidying, or the same real location.
-a = tidyPath(a); b = tidyPath(b);
-if a == "" || b == "", tf = false; return; end
-if ispc, tf = strcmpi(a, b); else, tf = a == b; end
-if ~tf
-    try
-        ca = string(java.io.File(a).getCanonicalPath());
-        cb = string(java.io.File(b).getCanonicalPath());
-        if ispc, tf = strcmpi(ca, cb); else, tf = ca == cb; end
-    catch
-        % no Java: keep the text comparison
-    end
-end
-end
-
-function p = tidyPath(p)
-p = strtrim(string(p));
-if ispc, p = replace(p, "/", "\"); end
-p = regexprep(p, "(?<=.)[\\/]+$", "");    % no trailing separator (keeps a bare root)
-end
-
 function removeLink(p)
 % Removes only the link itself, never the files it points to.
 if ispc
@@ -1836,38 +1447,13 @@ end
 %% ======================================================================
 
 function row = testRow(ok, name, detail)
+import agentSetup.internal.util.*
 row = [ternary(ok, "PASS", "FAIL"), string(name), string(detail)];
-end
-
-function s = q(p)
-% Double-quote a path for the shell.
-s = """" + string(p) + """";
 end
 
 function s = indent(txt)
 s = strjoin("    " + splitlines(strtrim(string(txt))), newline);
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end
-
-function printBanner(title)
-line = repmat('=', 1, 78);
-fprintf("\n%s\n  %s\n  %s\n%s\n", line, title, char(datetime("now")), line);
-end
-
-function printStep(n, title)
-fprintf("\n---- Step %d: %s %s\n", n, title, repmat('-', 1, max(3, 62 - strlength(title))));
-end
-
-function printKV(k, v)
-fprintf("  %-22s %s\n", k + ":", v);
-end
-
-function printOK(msg),   fprintf("  [ OK ] %s\n", msg); end
-function printInfo(msg), fprintf("  [ .. ] %s\n", msg); end
-function printWarn(msg), fprintf(2, "  [WARN] %s\n", msg); end
 
 %% ======================================================================
 %% Claude Code MCP helpers
@@ -1875,6 +1461,7 @@ function printWarn(msg), fprintf(2, "  [WARN] %s\n", msg); end
 
 function reg = mcpRegistration(claudeExe)
 % Parse "claude mcp get matlab": scope, status, command and arguments.
+import agentSetup.internal.util.*
 reg = struct("found", false, "scope", "", "status", "", "command", "", "args", "");
 [st, out] = system(sprintf('%s mcp get matlab', q(claudeExe)));
 if st ~= 0, return; end
@@ -1895,15 +1482,6 @@ try
 catch
     reg.args = outputField(out, "Args");   % fall back to the printed line
 end
-end
-
-function out = stripTerminalCodes(out)
-% Run from MATLAB, the Claude CLI may format its output for a terminal: cursor
-% moves ("ESC[<n>G") instead of spaces, plus colour and cursor codes. Turn the
-% moves back into spaces and drop the rest.
-out = regexprep(string(out), "\x1B\[\d*G", " ");
-out = regexprep(out, "\x1B(\[[0-9;?]*[A-Za-z]|[78()][A-Za-z0-9]?)", "");
-out = replace(out, char(13), "");
 end
 
 function v = outputField(out, name)

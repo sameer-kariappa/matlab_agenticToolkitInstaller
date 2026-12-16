@@ -86,6 +86,7 @@ end
 
 function info = chooseSkills(opts)
 % The work of chooseMatlabSkills; see its help.
+import agentSetup.internal.util.*
 
 % These scripts need R2023a or later (Simulink Agentic Toolkit; readlines/writelines).
 if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R2023a")
@@ -94,7 +95,7 @@ end
 
 agentDir = ".agents";                  % lists live in <home or project>/.agents
 listName = "chosenMatlabSkills.md";
-home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
+home = homeFolder();
 mainFile = fullfile(home, agentDir, listName);
 here = string(fileparts(mfilename("fullpath")));
 mergeOldLists(mainFile, [fullfile(home, ".claude", "claudeMatlabSkills.md"), ...
@@ -216,7 +217,7 @@ if any(needSetup) && ~useLocal
             "Run " + setupName + " now? It installs the toolkits, then offers to " + ...
             "bring you back here to choose your skill groups.";
         installLabel = "Install updated toolkits";
-        if askChoice("Toolkits need setup", question, [installLabel, "Keep existing toolkit versions"], installLabel) ...
+        if askChoice("Toolkits need setup", question, [installLabel, "Keep existing toolkit versions"], installLabel, false) ...
                 == installLabel
             printInfo("Stopping here and running " + setupName + ".");
             info.ranSetup = true;
@@ -306,6 +307,7 @@ end
 function [agents, call] = agentsForSetup(~)
 % What to pass to setupMatlabAgents: "Cursor" when it was set up for Cursor and Grok Build only
 % last time, otherwise nothing (all agents, the default). call is how to type it.
+import agentSetup.internal.util.*
 agents = strings(1, 0);
 if ispref("MatlabAgenticToolkits", "Agents")
     saved = string(getpref("MatlabAgenticToolkits", "Agents"));
@@ -319,6 +321,7 @@ function mergeOldLists(target, oldFiles)
 % target (chosenMatlabSkills.md) the first time. The list with a change history is
 % the starting point, and a group is Yes if it was Yes in any of the old lists.
 % The old lists are then removed.
+import agentSetup.internal.util.*
 found = oldFiles(arrayfun(@isfile, oldFiles));
 if isfile(target) || isempty(found), return; end
 hasHistory = arrayfun(@(f) ~isempty(regexp(fileread(f), "\n### ", "once")), found);
@@ -360,6 +363,7 @@ end
 
 function kit = fetchFromGitHub(kit)
 % Latest release -> its manifest.yaml -> its file tree (all SKILL.md paths).
+import agentSetup.internal.util.*
 api = "https://api.github.com/repos/matlab/" + kit.repo;
 jsonOpts = weboptions("ContentType", "json", "Timeout", 30, ...
     "HeaderFields", {'User-Agent', 'MATLAB-chooseMatlabSkills'; 'Accept', 'application/vnd.github+json'});
@@ -398,6 +402,7 @@ end
 
 function kit = readLocal(kit, toolkitsRoot)
 % Same information from the toolkit the installer put on this computer.
+import agentSetup.internal.util.*
 root = fullfile(toolkitsRoot, kit.repo);
 if toolkitsRoot == "" || ~isfolder(root)
     error("chooseMatlabSkills:noLocal", ...
@@ -459,12 +464,13 @@ end
 
 function root = findToolkitsRoot()
 % Where the Agentic Toolkit Installer keeps the toolkits on this computer.
+import agentSetup.internal.util.*
 root = "";
 cands = strings(0);
 for group = ["MatlabAgenticToolkits", "ClaudeAgenticToolkits"]   % new name, then the older one
     if ispref(group, "ToolkitsFolder"), cands(end+1) = string(getpref(group, "ToolkitsFolder")); end %#ok<AGROW>
 end
-home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
+home = homeFolder();
 cands = [cands, ...
     fullfile(home, "Library", "Application Support", "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...
     fullfile(string(getenv("APPDATA")), "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...       % Windows (Roaming)
@@ -515,6 +521,7 @@ function [choices, oldSkills, old] = readChoices(file)
 %              old.items  "MATK/group/skill" for every skill (global groups included)
 %              old.tags   map "MATK" -> release tag in the old release table
 % Also reads the older one-row-per-skill format: only its group rows are kept.
+import agentSetup.internal.util.*
 choices = containers.Map();
 oldSkills = strings(1, 0);
 old = struct("items", strings(1, 0), "tags", containers.Map());
@@ -593,6 +600,7 @@ end
 
 function E = changeEntry(kits, old, hasHistory)
 % New change-history entry (lines), or empty when no release, group or skill changed.
+import agentSetup.internal.util.*
 E = strings(0, 1);
 if any(startsWith([kits.tag], "("))
     printInfo("A toolkit version is not known: the change history is not updated.");
@@ -657,6 +665,7 @@ end
 
 function s = releasedText(kit)
 % " (released <date>)" when the release date is known (GitHub reads only).
+import agentSetup.internal.util.*
 s = ternary(kit.date == "", "", " (released " + kit.date + ")");
 end
 
@@ -680,6 +689,7 @@ end
 end
 
 function writeList(file, kits, choices, added, removed, history, base, projectName)
+import agentSetup.internal.util.*
 isProject = projectName ~= "";
 L = strings(0, 1);
 if isProject
@@ -788,6 +798,7 @@ function [choices, saved] = chooseGroups(kits, choices, old, base, win)
 % Ticked = Yes. Required groups, and in a project list the main-list groups (base),
 % are shown ticked and locked. The top shows each release and what changed since
 % the list was last written. win: title, intro text and action button label.
+import agentSetup.internal.util.*
 fig = uifigure("Name", win.title, ...
     "Tag", "chooseMatlabSkills.chooser", "Position", [100 100 860 720]);
 movegui(fig, "center");
@@ -913,6 +924,7 @@ end
 function [summary, details] = describeChanges(kits, old)
 % Summary line and detail lines: releases, groups and skills that changed
 % since chosenMatlabSkills.md was last written.
+import agentSetup.internal.util.*
 details = strings(0, 1);
 if isempty(old.items)
     summary = "No earlier list to compare with, so no changes are shown.";
@@ -970,48 +982,3 @@ function c = getChoice(choices, kit, group)
 key = choiceKey(kit, group);
 if isKey(choices, key), c = string(choices(key)); else, c = "No"; end
 end
-
-%% ======================================================================
-%% Printing helpers
-%% ======================================================================
-
-function answer = askChoice(title, question, choices, default)
-% One question with 2 buttons: a dialog in the desktop, otherwise a prompt in the
-% Command Window. Closing the dialog returns "".
-if usejava("desktop")
-    answer = string(questdlg(char(question), char(title), char(choices(1)), char(choices(2)), char(default)));
-else
-    typed = strtrim(string(input(sprintf("  %s [%s, default %s]: ", replace(question, newline, " "), ...
-        strjoin(choices, "/"), default), "s")));
-    answer = default;
-    if typed ~= ""
-        hit = choices(startsWith(lower(choices), lower(typed)));
-        answer = ternary(isempty(hit), "", hit(1));
-    end
-end
-end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end
-
-function s = plural(n)
-s = ternary(n == 1, "", "s");
-end
-
-function printBanner(title)
-line = repmat('=', 1, 78);
-fprintf("\n%s\n  %s\n  %s\n%s\n", line, title, char(datetime("now")), line);
-end
-
-function printStep(n, title)
-fprintf("\n---- Step %d: %s %s\n", n, title, repmat('-', 1, max(3, 62 - strlength(title))));
-end
-
-function printKV(k, v)
-fprintf("  %-22s %s\n", k + ":", v);
-end
-
-function printOK(msg),   fprintf("  [ OK ] %s\n", msg); end
-function printInfo(msg), fprintf("  [ .. ] %s\n", msg); end
-function printWarn(msg), fprintf(2, "  [WARN] %s\n", msg); end
