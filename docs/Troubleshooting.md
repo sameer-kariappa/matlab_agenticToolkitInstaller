@@ -23,7 +23,8 @@
 | The agent lists the skills twice | The agent also reads another agent's skills folder. See [Known Issues and Limitations](#known-issues-and-limitations). |
 | Skills are set up but do not trigger reliably | Too many or overlapping skill groups are set up. Run `registerMatlabSkills` and choose fewer groups, or invoke the skill by name. |
 | `satk_initialize` prints a deprecation warning, or `satk_doctor` warns about legacy `setupAgenticToolkit` files | Leftovers from an earlier setup. Remove `satk_initialize` from `startup.m` and your scripts. For the files, see [Migrate from a Previous Installation](https://github.com/matlab/simulink-agentic-toolkit/blob/main/Migrate-from-Previous-Installation.md). |
-| The installer says a skill folder "already exists and is not managed by MathWorks" | A folder with the same name as a MATLAB skill is in that agent's skills folder. Move or rename that folder, then run `setupMatlabAgents()` again. |
+| The installer says a skill folder "already exists and is not managed by MathWorks" | A folder with the same name as a MATLAB skill, but without the `.mathworks-managed` marker, is in that agent's skills folder. Run `setupMatlabAgents()` again: it moves such folders to `skills-backup`. Or move or rename the folder yourself. |
+| Setup cannot download the installer | Check your internet connection and proxy, then run setup again. Or download the installer for your system from the [Agentic Toolkit Installer releases](https://github.com/matlab/agentic-toolkit-installer/releases) and run `setupMatlabAgents(InstallerPath="<downloaded file>")`. |
 
 ## Known Issues and Limitations
 

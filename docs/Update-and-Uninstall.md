@@ -48,9 +48,15 @@ install, it removes it from MATLAB, the same way as the
 - Removes the MCP server entries that start the old server from your agents' configuration files: Claude Code,
   Cursor, Codex, GitHub Copilot, Visual Studio Code, and Gemini. Other entries are kept, and a backup of each
   changed file is saved next to it.
+- Removes skill links into the old installation from `~/.agents/skills`, `~/.claude/skills`, `~/.codex/skills`,
+  and `~/.copilot/skills`.
+- Deletes the earlier agent-driven setup's folder, `~/.simulink-agentic-toolkit`.
+- Moves skill folders that have the name of a MathWorks skill but no `.mathworks-managed` marker, such as
+  skills you copied by hand, from those skills folders to `<agent folder>/skills-backup/<date and time>/`. The
+  installer does not replace such folders. Nothing is deleted: check the backup folder and delete it when you
+  no longer need it.
 
-It also offers to comment out the old `addpath(...)` and `satk_initialize` lines in `startup.m`. If you copied
-MATLAB or Simulink skills into an agent's skills folder by hand, delete them yourself.
+It also offers to comment out the old `addpath(...)` and `satk_initialize` lines in `startup.m`.
 
 ### If the Installer Still Finds a Previous Installation
 
