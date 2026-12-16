@@ -1,0 +1,43 @@
+# Runs tests/runAgentSetupTests on every push to main and every pull request:
+# the unit tests, Code Analyzer, and the integration test (setupMatlabAgents with a
+# fake installer; it skips itself on Windows). MATLAB is free for public projects
+# on GitHub-hosted runners: no licence or secret is needed.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, ${{ matrix.release }}${{ matrix.products && format(' + {0}', matrix.products) || '' }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The newest MATLAB with Simulink: covers the required Simulink skill group.
+          - os: ubuntu-latest
+            release: latest
+            products: Simulink
+          # The oldest release these scripts support.
+          - os: ubuntu-latest
+            release: R2023a
+          - os: windows-latest
+            release: latest
+          # From R2026b the action installs no Java on macOS; these scripts use it.
+          - os: macos-latest
+            release: latest
+            products: MATLAB_Support_for_OpenJDK
+    steps:
+      - uses: actions/checkout@v7
+      - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: ${{ matrix.release }}
+          products: ${{ matrix.products }}
+          cache: true
+      - uses: matlab-actions/run-command@v3
+        with:
+          command: addpath("tests"); results = runAgentSetupTests(); assertSuccess(results);

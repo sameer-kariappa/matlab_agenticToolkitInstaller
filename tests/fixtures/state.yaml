@@ -1,0 +1,51 @@
+# A trimmed state.yaml in the shape the MathWorks Agentic Toolkit Installer
+# (v0.4.1) writes. Paths and identifiers are made up.
+schema_version: 1
+toolkits:
+    matlab-agentic-toolkit:
+        version: MATK-2026.12.a
+    matlab-mcp-server:
+        version: v0.17.0
+    simulink-agentic-toolkit:
+        version: SATK-2026.12.b
+mcp-servers:
+    matlab:
+        toolkit: matlab-mcp-server
+        version: v0.17.0
+        binary-path: bin/matlab-mcp-server
+        extensions:
+            - path: toolkits/matlab-agentic-toolkit/tools-catalog/matlab-core/tools.json
+              toolkit: matlab-agentic-toolkit
+            - path: toolkits/simulink-agentic-toolkit/tools/tools.json
+              toolkit: simulink-agentic-toolkit
+matlab-configurations:
+    /Applications/MATLAB_R2026b.app:
+        installed-toolboxes:
+            - name: 'MATLAB MCP Server Toolbox'
+              identifier: 00000000-0000-0000-0000-000000000001
+              version: 0.5.0
+
+agentic-registrations:
+    agent-skills:
+        user:
+            skill-groups:
+                matlab-agentic-toolkit:
+                    - matlab-core
+                    - matlab-programming
+                simulink-agentic-toolkit:
+                    - model-based-design-core
+            directories:
+                - .claude
+        project:
+            - path: /projects/demo
+              skill-groups:
+                simulink-agentic-toolkit:
+                    - model-based-design-core
+    claude-code:
+        user:
+            mcp-servers:
+                matlab:
+                    args:
+                        - --extension-file
+                        - /example/tools.json
+disable-telemetry: false

@@ -15,8 +15,9 @@ function varargout = registerMatlabSkills(opts)
 %     0  Without a Scope, asks whether to register the skills for all projects (user
 %        level) or for the project in the current folder (project level). Without the
 %        MATLAB desktop, it uses user level.
-%     1  Opens the skills window (CHOOSEMATLABSKILLS) so you can choose the groups.
-%        Cancel stops here: nothing is changed.
+%     1  Opens the skills window so you can choose the groups, and saves them in
+%        chosenMatlabSkills.md (see "Skills lists" below). Cancel stops here:
+%        nothing is changed.
 %     2  Removes the skill links (and copies) that older versions of these scripts
 %        made in .agents/skills, .claude/skills and .cursor/skills. Only links that
 %        point into the toolkits, and copies marked .copied-by-setup, are removed.
@@ -59,6 +60,15 @@ function varargout = registerMatlabSkills(opts)
 %   After setupMatlabAgents("Cursor") or setupMatlabAgents("GrokBuild"), only Cursor
 %   and Grok Build are set up (each one found): the installer's "configure" is not run.
 %
+%   Skills lists: chosenMatlabSkills.md keeps your choices, one table per toolkit
+%   with a Use column (Yes / No) per skill group, the releases, and in the main list
+%   a change history (new releases, groups and skills). A project list builds on the
+%   main list: its groups are shown ticked and locked, and you tick extra groups for
+%   the project. To edit the list by hand instead of in the window, set Use, then run
+%   registerMatlabSkills(Choose=false). With Source="github", if a newer toolkit
+%   release is out, it offers to run SETUPMATLABAGENTS instead. GitHub allows 60
+%   unauthenticated API requests per hour; one GitHub read uses 4.
+%
 %   When Claude Code or Codex skills are set up as well as Cursor's, a note says the
 %   skills might appear twice in Cursor, which can also load .claude/skills and
 %   .codex/skills.
@@ -78,7 +88,7 @@ function varargout = registerMatlabSkills(opts)
 %                         Default: true.
 %     ShowBanner          Print the title banner. Default: true.
 %
-%   See also CHOOSEMATLABSKILLS, SETUPMATLABAGENTS.
+%   See also SETUPMATLABAGENTS.
 
 arguments
     opts.Scope (1,1) string {mustBeMember(opts.Scope, ["", "user", "project"])} = ""
@@ -96,25 +106,25 @@ end
 
 function result = registerSkills(opts)
 % The work of registerMatlabSkills; see its help.
+import agentSetup.internal.*
+import agentSetup.internal.util.*
 
 % These scripts need R2023a or later (Simulink Agentic Toolkit; readlines/writelines).
 if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R2023a")
     error("registerMatlabSkills:oldRelease", "registerMatlabSkills needs MATLAB R2023a or later. This is R%s.", version("-release"));
 end
 
-marker = ".mathworks-managed";                    % the installer's own marker: it takes these copies over
-oldMarkers = ".matlab-customInstaller-managed";   % marker of older versions of these scripts
+oldMarkers = legacy.oldSkillMarker();             % marker of older versions of these scripts
 listName = "chosenMatlabSkills.md";
-home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
+home = homeFolder();
 mainList = fullfile(home, ".agents", listName);
-useInstaller = agentMode() == "all";
+useInstaller = savedMode() == "all";
 setupName = "setupMatlabAgents";
 if opts.Scope == ""
     opts.Scope = askScope(opts.ProjectFolder, opts.Choose);
     if opts.Scope == ""
         printWarn("Cancelled: nothing was registered or removed.");
-        result = struct("scope", "", "skills", strings(0, 3), "installer", "", ...
-            "cursorFolder", "", "cursor", struct(), "chosen", false);
+        result = emptyResult("", agent.list(), "");
         return
     end
 end
@@ -130,28 +140,25 @@ else
     where = "project " + root;
     lists = [mainList, fullfile(root, ".agents", listName)];
 end
-cursorTarget = fullfile(root, ".cursor", "skills");
-grokTarget = fullfile(root, ".grok", "skills");
 
 if opts.ShowBanner
     printBanner("Register MATLAB / Simulink skills for your coding agents");
 end
 printKV("Scope", opts.Scope + " (" + where + ")");
-hasCursor = findCursor() ~= "";
-hasGrok = findGrok() ~= "";
+agents = agent.list();                           % the agents set up here, not by the installer
+names = strjoin([agents.Name], " and ");
+found = arrayfun(@(a) a.locate() ~= "", agents);
 printKV("Agents", ternary(useInstaller, ...
-    "every agent found: Claude Code, Codex, GitHub Copilot (via the MathWorks installer), Cursor and Grok Build", ...
-    "Cursor and Grok Build only (as set up by setupMatlabAgents(""Cursor"") or (""GrokBuild""))"));
-printKV("Cursor", ternary(hasCursor, "found", "not found: skipped (install it, then run this again)"));
-printKV("Grok Build CLI", ternary(hasGrok, "found", "not found: skipped (install it, then run this again)"));
-
-none = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0);
-result = struct("scope", opts.Scope, "skills", strings(0, 3), "installer", "", ...
-    "cursorFolder", cursorTarget, "cursor", struct(), "grokFolder", grokTarget, "grok", none, "chosen", false);
+    "every agent found: Claude Code, Codex, GitHub Copilot (via the MathWorks installer), " + names, ...
+    names + " only (as set up by setupMatlabAgents(""" + strjoin([agents.Arg], """) or (""") + """))"));
+for k = 1:numel(agents)
+    printKV(agents(k).Product, ternary(found(k), "found", "not found: skipped (install it, then run this again)"));
+end
+result = emptyResult(opts.Scope, agents, root);
 
 % ---------------------------------------------------------------- choose
-chosen = chooseMatlabSkills(Scope=opts.Scope, ProjectFolder=opts.ProjectFolder, Choose=opts.Choose, ...
-    Source=opts.Source, ActionLabel="Register these skills");
+chosen = skills.choose(Scope=opts.Scope, ProjectFolder=opts.ProjectFolder, Choose=opts.Choose, ...
+    Source=opts.Source);
 if chosen.ranSetup
     printInfo("Setup ran instead (a toolkit needed installing or updating). It sets up the");
     printInfo("skills when it finishes; otherwise run this again.");
@@ -163,7 +170,7 @@ end
 result.chosen = true;
 
 fprintf("\n%s\n  Register the skills: %s\n%s\n", repmat('-', 1, 78), where, repmat('-', 1, 78));
-toolkitsRoot = findToolkitsRoot();
+toolkitsRoot = catalog.toolkitsRoot();
 if toolkitsRoot == ""
     printWarn("The MATLAB / Simulink Agentic Toolkits are not installed. Run setupMatlabAgents first.");
     return
@@ -172,20 +179,20 @@ printKV("Installed toolkits", toolkitsRoot);
 
 % ---------------------------------------------------------------- what to set up
 fprintf("\n");
-core = coreRows(toolkitsRoot);
+core = skills.coreRows(toolkitsRoot);
 wanted = core;
 for k = 1:numel(lists)              % main list; at project scope also the project's own extras
     if isfile(lists(k))
-        wanted = [wanted; readYesRows(lists(k), toolkitsRoot, setupName, k > 1, false)]; %#ok<AGROW>
+        wanted = [wanted; skills.readYesRows(lists(k), toolkitsRoot, setupName, k > 1, false)]; %#ok<AGROW>
     end
 end
-wanted = uniqueSkills(wanted);
+wanted = skills.uniqueRows(wanted);
 groups = unique(wanted(:, 2), "stable").';
 printOK(sprintf("%d group%s (required groups included): %d skill%s.", numel(groups), plural(numel(groups)), ...
     size(wanted, 1), plural(size(wanted, 1))));
 
 % ---------------------------------------------------------------- 1 older setups
-cleanUpOldSetup(fullfile(root, [".agents", ".claude", ".cursor"], "skills"), toolkitsRoot);
+legacy.cleanUpOldSetup(fullfile(root, [".agents", ".claude", ".cursor"], "skills"), toolkitsRoot);
 
 % What goes into the target folders. User scope: everything wanted. Project scope:
 % the required groups plus the project's own extra groups, the same set the installer's
@@ -194,12 +201,12 @@ cleanUpOldSetup(fullfile(root, [".agents", ".claude", ".cursor"], "skills"), too
 % match the installer: when the installer stops adding the required groups to projects,
 % make Cursor skip the skills already in ~/.cursor/skills again.
 instGroups = groups;
-cursorWanted = wanted;
+agentWanted = wanted;
 if opts.Scope == "project"
     extras = strings(0, 3);
-    if isfile(lists(end)), extras = readYesRows(lists(end), toolkitsRoot, setupName, true, true); end
+    if isfile(lists(end)), extras = skills.readYesRows(lists(end), toolkitsRoot, setupName, true, true); end
     instGroups = unique([unique(core(:, 2), "stable").', extras(:, 2).'], "stable");
-    cursorWanted = uniqueSkills([core; extras]);
+    agentWanted = skills.uniqueRows([core; extras]);
 end
 
 % ---------------------------------------------------------------- 2 installer agents
@@ -213,54 +220,60 @@ if useInstaller && isempty(instGroups)
     printWarn("least one skill group with registerMatlabSkills to set them up.");
     result.installer = "not run: no skill groups chosen";
 elseif useInstaller
-    result.installer = configureWithInstaller(instGroups, opts.Scope, root);
+    result.installer = installer.configure(instGroups, opts.Scope, root);
 else
     fprintf("\n");
-    printInfo("Cursor and Grok Build only: the MathWorks installer's configure is not run.");
+    printInfo(names + " only: the MathWorks installer's configure is not run.");
 end
 
-% ---------------------------------------------------------------- 3 Cursor
-if hasCursor && contains(result.installer, "Cursor")
-    fprintf("\n  Cursor\n");
-    printOK("Set up by the MathWorks installer's configure above: nothing to copy here.");
-    result.cursor = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0);
-elseif hasCursor
-    result.cursor = syncMarkedCopies(cursorTarget, cursorWanted, toolkitsRoot, marker, oldMarkers, ...
-        opts.ReplaceSkillCopies, "Cursor");
-else
-    fprintf("\n  Cursor\n");
-    printInfo("Cursor not found: skipped, the same way the installer skips agents it does not find.");
-    result.cursor = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0);
-end
-
-% ---------------------------------------------------------------- 4 Grok Build CLI
-% Not supported by the installer: the same marked copies as Cursor, in .grok/skills.
-% (Grok Build also reads .claude/skills and .cursor/skills, but loads a skill name
-% only once, so these copies add no duplicates.)
-if hasGrok
-    result.grok = syncMarkedCopies(grokTarget, cursorWanted, toolkitsRoot, marker, strings(1, 0), ...
-        opts.ReplaceSkillCopies, "Grok Build");
-else
-    fprintf("\n  Grok Build\n");
-    printInfo("Grok Build CLI not found: skipped, the same way the installer skips agents it does not find.");
+% ---------------------------------------------------------------- 3 the other agents
+% Not set up by the installer: the same marked copies the installer makes, in each
+% agent's own skills folder.
+for k = 1:numel(agents)
+    a = agents(k);
+    if found(k) && contains(result.installer, a.Name)
+        fprintf("\n  %s\n", a.Name);
+        printOK("Set up by the MathWorks installer's configure above: nothing to copy here.");
+    elseif found(k)
+        result.(a.Key) = skills.syncMarkedCopies(a.skillsFolder(root), agentWanted, toolkitsRoot, oldMarkers, ...
+            opts.ReplaceSkillCopies, a.Name);
+    else
+        fprintf("\n  %s\n", a.Name);
+        printInfo(a.Product + " not found: skipped, the same way the installer skips agents it does not find.");
+    end
 end
 
 if opts.Scope == "project" && isfolder(fullfile(root, ".git"))
     printInfo("Git repo: these skill folders are copies that registerMatlabSkills replaces on every run.");
-    printInfo("Consider adding .cursor/skills/, .grok/skills/, .claude/skills/, .codex/skills/ and .github/skills/ to .gitignore.");
+    printInfo("Consider adding " + strjoin([agents.Folder, ".claude", ".codex"] + "/skills/", ", ") + ...
+        " and .github/skills/ to .gitignore.");
 end
-if useInstaller && hasCursor
-    cursorReminder(home);
+if useInstaller
+    for k = find(found)
+        agents(k).remind(home);
+    end
 end
 fprintf("\n");
 printInfo("Skills load when your coding agent starts a new session.");
-result.skills = cursorWanted;
+result.skills = agentWanted;
+end
+
+function result = emptyResult(scope, agents, root)
+% What registerMatlabSkills returns before anything is set up: for each agent its
+% skills folder (<key>Folder) and the counts of skills set up (<key>).
+import agentSetup.internal.util.*
+result = struct("scope", scope, "skills", strings(0, 3), "installer", "", "chosen", false);
+for a = agents
+    result.(a.Key + "Folder") = ternary(root == "", "", a.skillsFolder(root));
+    result.(a.Key) = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0);
+end
 end
 
 function scope = askScope(projectFolder, canAsk)
 % Ask whether to register the skills for all projects (user level) or for one
 % project (project level, the given folder). "" when cancelled. Without the
 % MATLAB desktop (or with Choose=false), user level.
+import agentSetup.internal.util.*
 if ~canAsk || ~usejava("desktop")
     scope = "user";
     printInfo("Scope not given: registering user-level skills (all projects).");
@@ -305,468 +318,6 @@ end
 %% Agents
 %% ======================================================================
 
-function mode = agentMode()
-% "all" (the default): the installer's agents, Cursor and Grok Build. "Cursor":
-% Cursor and Grok Build only, after setupMatlabAgents("Cursor") or ("GrokBuild").
-mode = "all";
-if ispref("MatlabAgenticToolkits", "Agents")
-    a = string(getpref("MatlabAgenticToolkits", "Agents"));
-    if ~isempty(a) && all(a == "Cursor"), mode = "Cursor"; end
-end
-end
-
-function out = configureWithInstaller(groups, scope, root)
-% Run the MathWorks installer's configure with these skill groups. It sets up every
-% supported agent it finds (Claude Code, Codex, GitHub Copilot) and replaces the
-% skills it manages with exactly this set (it always adds the required groups).
-fprintf("\n  MathWorks Agentic Toolkit Installer: configure\n");
-installer = findInstaller();
-if installer == ""
-    printWarn("The Agentic Toolkit Installer was not found. Run setupMatlabAgents first.");
-    out = "WARN: installer not found";
-    return
-end
-args = " configure --non-interactive" + strjoin(" --skill-group " + groups, "");
-if scope == "project", args = args + " --scope project --scope-path " + q(root); end
-printInfo("Running: agentic-toolkit-installer" + args);
-% The installer finds agents by their commands (claude, codex, copilot) on the PATH.
-% A MATLAB started from the Dock, Finder or Start menu often has only a basic PATH,
-% so add the folders these agents usually install their commands into.
-oldPath = getenv("PATH");
-added = agentCommandFolders(oldPath);
-if ~isempty(added)
-    setenv("PATH", strjoin([added, string(oldPath)], pathsep));
-end
-restorePath = onCleanup(@() setenv("PATH", oldPath));
-[st, txt] = system(char(q(installer) + args));
-clear restorePath
-txt = stripTerminalCodes(txt);
-for ln = splitlines(strtrim(txt)).'
-    if strtrim(ln) ~= "", fprintf("      %s\n", strtrim(ln)); end
-end
-names = regexp(txt, "Configuring ([^\r\n]+?)\s*\.\.\.\s*done", "tokens");
-names = string(cellfun(@(c) regexprep(c{1}, "\s*\([^)]*\)$", ""), names, "UniformOutput", false));
-if isempty(names) && (st == 0 || contains(txt, "No supported agents", "IgnoreCase", true))
-    % Not an error: for example a computer with only Cursor.
-    printInfo("The installer found no Claude Code, Codex or GitHub Copilot command on this computer,");
-    printInfo("so it set up none of them (Cursor is set up below). If one is installed, check that its");
-    printInfo("command (claude, codex, copilot) runs in a terminal, then run this again.");
-    out = "no supported agents found";
-elseif st ~= 0
-    printWarn(sprintf("The installer's configure exited with code %d. See its output above.", st));
-    out = "WARN: configure failed";
-else
-    printOK("Set up by the installer: " + strjoin(names, ", ") + ".");
-    out = strjoin(names, ", ");
-end
-end
-
-function folders = agentCommandFolders(pathNow)
-% Folders where Claude Code, Codex and GitHub Copilot usually put their commands
-% that exist on this computer and are not on the PATH yet.
-home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
-if ispc
-    cands = [fullfile(home, ".local", "bin"), fullfile(string(getenv("APPDATA")), "npm"), ...
-        fullfile(string(getenv("LOCALAPPDATA")), "Programs", "claude"), ...
-        fullfile(string(getenv("LOCALAPPDATA")), "Microsoft", "WinGet", "Links")];
-else
-    cands = [fullfile(home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", ...
-        fullfile(home, ".claude", "local"), fullfile(home, ".npm-global", "bin"), ...
-        fullfile(home, ".bun", "bin"), fullfile(home, ".volta", "bin")];
-end
-onPath = split(string(pathNow), pathsep).';
-folders = strings(1, 0);
-for c = cands
-    if c ~= "" && isfolder(c) && ~any(strcmpi(onPath, c))
-        folders(end+1) = c; %#ok<AGROW>
-    end
-end
-end
-
-function app = findCursor()
-% Where Cursor is installed ("" if not found): the app, or else its "cursor" command.
-app = "";
-if ismac
-    for c = ["/Applications/Cursor.app", string(fullfile(getenv("HOME"), "Applications", "Cursor.app"))]
-        if isfolder(c), app = c; return; end
-    end
-    [st, out] = system("command -v cursor 2>/dev/null");
-elseif ispc
-    c = string(fullfile(getenv("LOCALAPPDATA"), "Programs", "cursor", "Cursor.exe"));
-    if isfile(c), app = c; return; end
-    [st, out] = system("where cursor 2>nul");
-else
-    [st, out] = system("command -v cursor 2>/dev/null");
-end
-if st == 0 && strtrim(string(out)) ~= ""
-    lines = splitlines(strtrim(string(out)));
-    app = lines(1);
-end
-end
-
-function exe = findGrok()
-% Where xAI's Grok Build CLI is installed ("" if not found): ~/.grok/bin, where its
-% installer puts it, or a "grok" command on the PATH that is not the unrelated npm
-% package of the same name (a link into node_modules).
-home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
-exe = string(fullfile(home, ".grok", "bin", ternary(ispc, "grok.exe", "grok")));
-if isfile(exe), return; end
-exe = "";
-[st, out] = system(ternary(ispc, "where grok 2>nul", "command -v grok 2>/dev/null"));
-if st ~= 0 || strtrim(string(out)) == "", return; end
-lines = splitlines(strtrim(string(out)));
-cand = lines(1);
-try
-    real = string(java.nio.file.Paths.get(char(cand), javaArray("java.lang.String", 0)).toRealPath( ...
-        javaArray("java.nio.file.LinkOption", 0)).toString());
-catch
-    real = cand;
-end
-if ~contains(real, "node_modules"), exe = cand; end
-end
-
-function p = findInstaller()
-% The installer setupMatlabAgents downloaded (or was given).
-p = "";
-exe = ternary(ispc, "agentic-toolkit-installer.exe", "agentic-toolkit-installer");
-home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
-cands = strings(1, 0);
-if ispref("MatlabAgenticToolkits", "InstallerPath")
-    cands(end+1) = string(getpref("MatlabAgenticToolkits", "InstallerPath"));
-end
-cands(end+1) = fullfile(home, ".matlab-agentic-setup", exe);
-for c = cands
-    if isfile(c), p = c; return; end
-end
-end
-
-function cursorReminder(home)
-% Cursor can also load Claude Code's and Codex's skill folders, which shows the
-% skills twice unless that is turned off.
-others = strings(1, 0);
-folders = strings(1, 0);
-if isfolder(fullfile(home, ".claude", "skills")), others(end+1) = "Claude Code"; folders(end+1) = "~/.claude/skills"; end
-if isfolder(fullfile(home, ".codex", "skills")), others(end+1) = "Codex"; folders(end+1) = "~/.codex/skills"; end
-if isempty(others), return; end
-docs = "https://cursor.com/docs/skills#skill-directories";
-fprintf("\n");
-printNote("The skills are set up for Cursor and for " + strjoin(others, " and ") + ". Cursor can also load " + ...
-    strjoin(folders, " and ") + ", so the skills might appear twice in Cursor.");
-fprintf("         Turn off Cursor loading other agents' skills:\n");
-fprintf("         Cursor Settings > Chat > Third-Party Imports > ""Include Third-Party Plugins, Skills, and Other Configs"".\n");
-fprintf("         For more details: <a href=""matlab:web('%s','-browser')"">%s</a>\n", docs, docs);
-end
-
-%% ======================================================================
-%% Cursor copies
-%% ======================================================================
-
-function c = syncMarkedCopies(target, wanted, toolkitsRoot, marker, oldMarkers, replaceCopies, label)
-% The installer's refresh, for Cursor and Grok Build (label is the agent's name in
-% the output): delete every copy in target that carries the
-% marker (or an older marker of these scripts), then copy the wanted skills again
-% from the installed toolkits and add an empty marker file, as the installer does.
-% Folders without a marker are never deleted.
-fprintf("\n  %s: %s\n", label, target);
-c = struct("removed", 0, "copied", 0, "skipped", 0, "replaced", 0);
-if ~isfolder(target), mkdir(target); end
-for name = markedFolders(target, [marker, oldMarkers])
-    rmdir(fullfile(target, name), "s");
-    c.removed = c.removed + 1;
-end
-backupDir = fullfile(fileparts(target), "skills-backup", char(datetime("now", "Format", "yyyyMMdd_HHmmss")));
-for k = 1:size(wanted, 1)
-    name = wanted(k, 3);
-    src = fullfile(toolkitsRoot, kitRepo(wanted(k, 1)), "skills-catalog", wanted(k, 2), name);
-    dst = fullfile(target, name);
-    if isfolder(dst) || isfile(dst)
-        if ~replaceCopies
-            fprintf("    ! %-44s a folder not made by this setup is in the way: left alone\n", name);
-            c.skipped = c.skipped + 1;
-            continue
-        end
-        if ~isfolder(backupDir), mkdir(backupDir); end
-        movefile(dst, fullfile(backupDir, name));
-        fprintf("    ~ %-44s a folder not made by this setup was moved to the backup folder\n", name);
-        c.replaced = c.replaced + 1;
-    end
-    [ok, msg] = copyfile(src, dst);
-    if ~ok
-        error("registerMatlabSkills:copyFailed", "Could not copy %s to %s:\n%s", src, dst, msg);
-    end
-    fclose(fopen(fullfile(dst, marker), "w"));   % empty, like the installer's own marker
-    c.copied = c.copied + 1;
-end
-printOK(sprintf("%d skill%s copied (%d earlier cop%s deleted first).", c.copied, plural(c.copied), ...
-    c.removed, ternary(c.removed == 1, "y", "ies")));
-if c.replaced > 0
-    printInfo("Folders moved aside: " + backupDir);
-end
-if c.skipped > 0
-    printWarn(sprintf("%d skill%s not copied because a folder of the same name is in the way (ReplaceSkillCopies=false).", ...
-        c.skipped, plural(c.skipped)));
-end
-end
-
-function names = markedFolders(folder, markers)
-% Names of the sub-folders of folder that contain any of these marker files.
-names = strings(1, 0);
-if ~isfolder(folder), return; end
-for d = dir(folder).'
-    if d.isdir && ~startsWith(d.name, ".") && any(isfile(fullfile(folder, d.name, markers)))
-        names(end+1) = string(d.name); %#ok<AGROW>
-    end
-end
-end
-
-%% ======================================================================
-%% Older setups
-%% ======================================================================
-
-function n = cleanUpOldSetup(folders, toolkitsRoot)
-% Remove what older versions of these scripts made: links that point into a
-% toolkit's skills-catalog, and copies marked .copied-by-setup. Never deletes
-% through a link and never touches anything else.
-n = 0;
-for f = folders
-    if ~isfolder(f), continue; end
-    nHere = 0;
-    [links, ok] = listLinks(f);
-    if ~ok
-        printWarn("Could not list the links in " + f + ": old links there were not checked.");
-    end
-    linkNames = strings(1, 0);
-    for k = 1:size(links, 1)
-        [~, nm, ext] = fileparts(links(k, 1));
-        linkNames(end+1) = nm + ext; %#ok<AGROW>
-        if isOurLink(links(k, 1), links(k, 2), toolkitsRoot)
-            removeLink(links(k, 1));
-            nHere = nHere + 1;
-        end
-    end
-    for d = dir(f).'
-        if d.isdir && ~startsWith(d.name, ".") && ~any(strcmpi(linkNames, d.name)) && ...
-                isfile(fullfile(f, d.name, ".copied-by-setup"))
-            rmdir(fullfile(f, d.name), "s");
-            nHere = nHere + 1;
-        end
-    end
-    if nHere > 0
-        printInfo(sprintf("Removed %d skill link%s made by an earlier version of this setup from %s.", ...
-            nHere, plural(nHere), f));
-    end
-    n = n + nHere;
-end
-end
-
-function tf = isOurLink(p, target, toolkitsRoot)
-% A link made by these scripts: it points into a toolkit's skills-catalog.
-t = tidyPath(target);
-tf = contains(t, "skills-catalog") && ...
-    (startsWith(t, tidyPath(toolkitsRoot), "IgnoreCase", ispc) || ~isfolder(p));
-end
-
-function [links, ok] = listLinks(folder)
-% [path, target] of every link (symlink or junction, even a broken one) directly
-% in folder, from ONE outside call. ok is false when the call itself failed.
-links = strings(0, 2);
-if ~isfolder(folder), ok = true; return; end
-if ispc
-    lit = replace(string(folder), "'", "''");
-    cmd = "powershell -NoProfile -NonInteractive -Command ""Get-ChildItem -LiteralPath '" + lit + ...
-        "' -Force -ErrorAction SilentlyContinue | Where-Object { $_.LinkType } | ForEach-Object { $_.FullName + [char]9 + ($_.Target -join ';') }""";
-else
-    % macOS / Linux: ask Java directly (no shell: zsh fails on globs that match nothing).
-    ok = true;
-    try
-        files = java.io.File(char(folder)).listFiles();
-        for k = 1:numel(files)
-            jp = files(k).toPath();
-            if java.nio.file.Files.isSymbolicLink(jp)
-                links(end+1, :) = [string(files(k).getPath()), ...
-                    string(java.nio.file.Files.readSymbolicLink(jp).toString())]; %#ok<AGROW>
-            end
-        end
-    catch
-        ok = false;
-    end
-    return
-end
-[st, out] = system(char(cmd));
-ok = st == 0;
-if ~ok, return; end
-for ln = splitlines(strtrim(string(out))).'
-    parts = split(ln, char(9));
-    if numel(parts) == 2
-        t = extractBefore(parts(2) + ";", ";");              % first target only
-        t = regexprep(t, "^\\\\\?\?\\", "");                % junctions: drop the \??\ prefix
-        links(end+1, :) = [parts(1), t]; %#ok<AGROW>
-    end
-end
-end
-
-function removeLink(p)
-% Removes only the link itself, never the files it points to.
-if ispc
-    [~, ~] = system(sprintf('rmdir %s', q(p)));
-else
-    [~, ~] = system(sprintf('rm %s', q(p)));
-end
-end
-
 %% ======================================================================
 %% Skills list
 %% ======================================================================
-
-function rows = coreRows(toolkitsRoot)
-% The required groups, always set up as the installer does: model-based-design-core
-% when Simulink is set up. matlab-core is an ordinary choice (MATK-2026.12.a made it
-% optional). Rows are [kit, group, skill].
-rows = strings(0, 3);
-groups = strings(0, 2);
-if useSimulink(), groups(end+1, :) = ["SATK", "model-based-design-core"]; end
-for g = 1:size(groups, 1)
-    files = dir(fullfile(toolkitsRoot, kitRepo(groups(g, 1)), "skills-catalog", groups(g, 2), "*", "SKILL.md"));
-    if isempty(files)
-        printWarn("Required group " + groups(g, 2) + " is not in the installed toolkit.");
-        continue
-    end
-    printInfo(sprintf("%s group %-36s -> %d skill%s (required)", groups(g, 1), groups(g, 2), numel(files), plural(numel(files))));
-    for f = 1:numel(files)
-        [~, s] = fileparts(files(f).folder);
-        rows(end+1, :) = [groups(g, 1), groups(g, 2), string(s)]; %#ok<AGROW>
-    end
-end
-end
-
-function tf = useSimulink()
-% Whether setup set up Simulink (saved by setupMatlabAgents), else whether it is installed.
-if ispref("MatlabAgenticToolkits", "UseSimulink")
-    tf = logical(getpref("MatlabAgenticToolkits", "UseSimulink"));
-else
-    tf = ~isempty(ver("simulink"));
-end
-end
-
-function wanted = readYesRows(file, toolkitsRoot, setupName, ownOnly, quiet)
-% Every skill of each group whose Use column is Yes, as [kit, group, skill].
-% The skills are taken from the installed toolkit (not from the list), so skills
-% added to a group by a toolkit update are included. The "Global skills" table
-% (required groups) is not part of the choices. ownOnly: only groups set to exactly
-% "Yes" (a project's own extra groups, not "Yes (main list)"). quiet: no printing.
-wanted = strings(0, 3);
-kit = "";
-for ln = splitlines(string(fileread(file))).'
-    if ln == "## Change history", break; end
-    if startsWith(ln, "## ")
-        kit = string(regexp(ln, "\((MATK|SATK)\)", "tokens", "once"));
-        if isempty(kit), kit = ""; end
-        continue
-    end
-    if kit == "" || ~startsWith(strtrim(ln), "|"), continue; end
-    cells = strtrim(split(strip(strtrim(ln), "|"), "|"));
-    if numel(cells) < 3 || startsWith(cells(1), "-") || cells(1) == "Group", continue; end
-    if ownOnly
-        if lower(cells(end)) ~= "yes", continue; end
-    elseif ~startsWith(lower(cells(end)), "y")
-        continue
-    end
-    grp = erase(cells(1), ["*", "`"]);
-    files = dir(fullfile(toolkitsRoot, kitRepo(kit), "skills-catalog", grp, "*", "SKILL.md"));
-    if ~quiet
-        if isempty(files)
-            printWarn("Group " + grp + " is not in the installed toolkit (update it with " + setupName + ").");
-        else
-            printInfo(sprintf("%s group %-36s -> %d skill%s%s", kit, grp, numel(files), plural(numel(files)), ...
-                ternary(ownOnly, " (this project)", "")));
-        end
-    end
-    for f = 1:numel(files)
-        [~, s] = fileparts(files(f).folder);
-        wanted(end+1, :) = [kit, grp, string(s)]; %#ok<AGROW>
-    end
-end
-end
-
-function rows = uniqueSkills(rows)
-% A skill listed twice (required group, main list, project list) is set up once.
-if isempty(rows), return; end
-[~, firstIdx] = unique(rows(:, 3), "stable");
-rows = rows(sort(firstIdx), :);
-end
-
-function repo = kitRepo(kit)
-repo = ternary(kit == "MATK", "matlab-agentic-toolkit", "simulink-agentic-toolkit");
-end
-
-function root = findToolkitsRoot()
-% Where the Agentic Toolkit Installer keeps the toolkits on this computer.
-root = "";
-cands = strings(0);
-for group = ["MatlabAgenticToolkits", "ClaudeAgenticToolkits"]   % new name, then the older one
-    if ispref(group, "ToolkitsFolder"), cands(end+1) = string(getpref(group, "ToolkitsFolder")); end %#ok<AGROW>
-end
-home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
-cands = [cands, ...
-    fullfile(home, "Library", "Application Support", "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...
-    fullfile(string(getenv("APPDATA")), "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...       % Windows (Roaming)
-    fullfile(string(getenv("LOCALAPPDATA")), "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...  % fallback
-    fullfile(home, ".MathWorks", "AgenticToolkits", "v1", "toolkits"), ...                           % Linux
-    fullfile(home, ".local", "share", "MathWorks", "Agentic Toolkits", "v1", "toolkits")];             % Linux, older installers
-for c = cands
-    if isfolder(c), root = c; return; end
-end
-end
-
-%% ======================================================================
-%% Small helpers
-%% ======================================================================
-
-function p = javaCanonical(p)
-% Real path (symlinks in the folder path resolved), or the path itself.
-try
-    p = char(java.io.File(char(p)).getCanonicalPath());
-catch
-    p = char(p);
-end
-end
-
-function p = tidyPath(p)
-p = strtrim(string(p));
-if ispc, p = replace(p, "/", "\"); end
-p = regexprep(p, "(?<=.)[\\/]+$", "");    % no trailing separator (keeps a bare root)
-end
-
-function out = stripTerminalCodes(out)
-% The installer may format its output for a terminal: drop colour and cursor codes.
-out = regexprep(string(out), "\x1B\[\d*G", " ");
-out = regexprep(out, "\x1B(\[[0-9;?]*[A-Za-z]|[78()][A-Za-z0-9]?)", "");
-out = replace(out, char(13), "");
-end
-
-function s = q(p)
-% Double-quote a path for the shell.
-s = """" + string(p) + """";
-end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end
-
-function s = plural(n)
-s = ternary(n == 1, "", "s");
-end
-
-function printBanner(title)
-line = repmat('=', 1, 78);
-fprintf("\n%s\n  %s\n  %s\n%s\n", line, title, char(datetime("now")), line);
-end
-
-function printKV(k, v)
-fprintf("  %-22s %s\n", k + ":", v);
-end
-
-function printOK(msg),   fprintf("  [ OK ] %s\n", msg); end
-function printInfo(msg), fprintf("  [ .. ] %s\n", msg); end
-function printWarn(msg), fprintf(2, "  [WARN] %s\n", msg); end
-function printNote(msg), fprintf("  [NOTE] %s\n", msg); end

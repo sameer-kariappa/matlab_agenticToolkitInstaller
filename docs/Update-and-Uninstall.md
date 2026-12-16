@@ -21,6 +21,8 @@ to run `registerMatlabSkills` so that you can enable skill groups added in the n
 To update these scripts, download the
 [latest release](https://github.com/sameer-kariappa/matlab_agenticToolkitInstaller/releases/latest), which
 lists what changed, and extract it into your folder for these scripts, replacing the files there.
+The scripts need the `+agentSetup` folder that comes with them: keep it in the same folder. (Only that
+folder goes on the MATLAB path; MATLAB finds `+agentSetup` through it.)
 
 Until MathWorks supports your agent directly, we recommend keeping these scripts in a permanent folder and
 adding that folder to the MATLAB path. Then `setupMatlabAgents` and `registerMatlabSkills` work from any
