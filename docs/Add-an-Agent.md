@@ -1,0 +1,86 @@
+# Add an Agent
+
+[Back to README](../README.md)
+
+These scripts set up two agents themselves, because the MathWorks Agentic Toolkit
+Installer does not support them yet: Cursor and Grok Build. Each is a class in
+[`+agentSetup/+internal/+agent`](../+agentSetup/+internal/+agent). Adding
+another agent (for example Devin) means adding one class. The steps that set up
+the MCP server, copy the skills, run the tests and print the summary loop over
+the agents, so they need no change.
+
+Add an agent here only if the installer does not support it. When the installer
+supports an agent, its `configure` sets it up: remove the agent's class from
+`list.m` instead.
+
+## Steps
+
+1. Copy [`GrokBuild.m`](../+agentSetup/+internal/+agent/GrokBuild.m) to a new file
+   in the same folder, for example `Devin.m`, and rename the class to match.
+
+2. Fill in the constant properties:
+
+   | Property | Example | Used for |
+   |---|---|---|
+   | `Name` | `"Devin"` | Output, summary rows, and the agents named in the docs |
+   | `Product` | `"Devin CLI"` | What is looked for: "Devin CLI not found" |
+   | `Arg` | `"Devin"` | `setupMatlabAgents("Devin")` |
+   | `Aliases` | `strings(1, 0)` | Other accepted spellings of `Arg` (case is ignored anyway) |
+   | `Key` | `"devin"` | Field of the results: `info.devin`, `result.devin`, `result.devinFolder` |
+   | `Folder` | `".devin"` | Its folder in the home folder and in projects |
+   | `McpFileName` | `"config.json"` | Its MCP configuration file in `Folder` |
+
+   The skills are copied into `<Folder>/skills` and the MCP configuration is
+   `~/<Folder>/<McpFileName>`. If the agent keeps them elsewhere, override the
+   `skillsFolder` or `mcpFile` method.
+
+3. Write the methods:
+
+   - `locate`: where the agent is installed, or `""`. Look in the folder its
+     installer uses, then on the PATH (`agentSetup.internal.util.findOnPath`).
+   - `setServer` and `checkServer`: add and test the `"matlab"` MCP server entry.
+     For a JSON file with an `mcpServers` object (like Cursor), call
+     `agentSetup.internal.json.setServer` and `checkServer`. For a TOML file with
+     `[mcp_servers.<name>]` tables (like Grok Build), call the `toml` ones. Other
+     formats need a new writer that keeps the user's other entries and saves a
+     backup first (`agentSetup.internal.util.backupFile`).
+   - `printManualEntry` (optional): what to add by hand when `setServer` fails.
+   - `remind` (optional): a note printed after the skills are set up, as Cursor's
+     note about skills appearing twice.
+
+   Each method needs its own `import` line for the functions it calls (an
+   `import` does not carry over to the next method). `tests/unit/ImportsTest`
+   checks this.
+
+4. Add the class to [`list.m`](../+agentSetup/+internal/+agent/list.m).
+
+5. Run the tests:
+
+   ```matlab
+   addpath("tests")
+   runAgentSetupTests
+   ```
+
+   `AgentTest` runs every test for every agent in `list.m`: the names do not clash,
+   the argument selects it, and its MCP entry can be added, found again and
+   updated. Add a test for how `locate` finds the agent, as
+   `grokFoundInItsBinFolder` does.
+
+6. Update the user docs: the agent lists in the [README](../README.md), a section in
+   [Agents and the MATLAB MCP Server](Agents-and-MCP.md) (where its MCP entry and
+   skills go, and anything it reads from other agents' folders), the options in
+   [Reference](Reference.md), and [Update and Uninstall](Update-and-Uninstall.md).
+   The help text of `setupMatlabAgents.m` and `registerMatlabSkills.m` names the
+   agents too.
+
+## How the Code Is Organized
+
+| Folder | Contents |
+|---|---|
+| `setupMatlabAgents.m` | The seven setup steps, each a local function |
+| `registerMatlabSkills.m`, `chooseMatlabSkills.m` | Register the skills; the skill group window |
+| `+agentSetup/+internal` | Everything else, by namespace: `help agentSetup.internal` |
+| `+agentSetup/+internal/+legacy` | Earlier installations; removable as a whole: `help agentSetup.internal.legacy` |
+| `tests/unit` | Fast tests of the namespace functions, imports and Code Analyzer |
+| `tests/integration` | `setupMatlabAgents` and `registerMatlabSkills` against a fake installer (macOS and Linux) |
+| `.github/workflows/tests.yml` | Runs all tests on Linux, Windows and macOS for every pull request |

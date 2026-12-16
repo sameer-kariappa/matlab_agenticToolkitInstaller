@@ -174,6 +174,7 @@ To update these scripts, to upgrade from an older installation, or to uninstall,
 | [Update and Uninstall](docs/Update-and-Uninstall.md) | Update the toolkits and these scripts, upgrade from a previous installation, and uninstall |
 | [Reference](docs/Reference.md) | How setup works, where the toolkits are installed, options, and files |
 | [Troubleshooting](docs/Troubleshooting.md) | Common problems, and known issues and limitations |
+| [Add an Agent](docs/Add-an-Agent.md) | For contributors: how the code is organized, add support for another agent, and run the tests |
 
 ## Data Collection
 
