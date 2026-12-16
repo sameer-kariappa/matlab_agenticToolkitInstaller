@@ -108,7 +108,7 @@ oldMarkers = legacy.oldSkillMarker();             % marker of older versions of 
 listName = "chosenMatlabSkills.md";
 home = homeFolder();
 mainList = fullfile(home, ".agents", listName);
-useInstaller = agentMode() == "all";
+useInstaller = savedMode() == "all";
 setupName = "setupMatlabAgents";
 if opts.Scope == ""
     opts.Scope = askScope(opts.ProjectFolder, opts.Choose);
@@ -160,7 +160,7 @@ end
 result.chosen = true;
 
 fprintf("\n%s\n  Register the skills: %s\n%s\n", repmat('-', 1, 78), where, repmat('-', 1, 78));
-toolkitsRoot = findToolkitsRoot();
+toolkitsRoot = catalog.toolkitsRoot();
 if toolkitsRoot == ""
     printWarn("The MATLAB / Simulink Agentic Toolkits are not installed. Run setupMatlabAgents first.");
     return
@@ -169,14 +169,14 @@ printKV("Installed toolkits", toolkitsRoot);
 
 % ---------------------------------------------------------------- what to set up
 fprintf("\n");
-core = coreRows(toolkitsRoot);
+core = skills.coreRows(toolkitsRoot);
 wanted = core;
 for k = 1:numel(lists)              % main list; at project scope also the project's own extras
     if isfile(lists(k))
-        wanted = [wanted; readYesRows(lists(k), toolkitsRoot, setupName, k > 1, false)]; %#ok<AGROW>
+        wanted = [wanted; skills.readYesRows(lists(k), toolkitsRoot, setupName, k > 1, false)]; %#ok<AGROW>
     end
 end
-wanted = uniqueSkills(wanted);
+wanted = skills.uniqueRows(wanted);
 groups = unique(wanted(:, 2), "stable").';
 printOK(sprintf("%d group%s (required groups included): %d skill%s.", numel(groups), plural(numel(groups)), ...
     size(wanted, 1), plural(size(wanted, 1))));
@@ -194,9 +194,9 @@ instGroups = groups;
 agentWanted = wanted;
 if opts.Scope == "project"
     extras = strings(0, 3);
-    if isfile(lists(end)), extras = readYesRows(lists(end), toolkitsRoot, setupName, true, true); end
+    if isfile(lists(end)), extras = skills.readYesRows(lists(end), toolkitsRoot, setupName, true, true); end
     instGroups = unique([unique(core(:, 2), "stable").', extras(:, 2).'], "stable");
-    agentWanted = uniqueSkills([core; extras]);
+    agentWanted = skills.uniqueRows([core; extras]);
 end
 
 % ---------------------------------------------------------------- 2 installer agents
@@ -210,7 +210,7 @@ if useInstaller && isempty(instGroups)
     printWarn("least one skill group with registerMatlabSkills to set them up.");
     result.installer = "not run: no skill groups chosen";
 elseif useInstaller
-    result.installer = configureWithInstaller(instGroups, opts.Scope, root);
+    result.installer = installer.configure(instGroups, opts.Scope, root);
 else
     fprintf("\n");
     printInfo(names + " only: the MathWorks installer's configure is not run.");
@@ -308,203 +308,6 @@ end
 %% Agents
 %% ======================================================================
 
-function mode = agentMode()
-% "all" (the default): the installer's agents, Cursor and Grok Build. "Cursor":
-% Cursor and Grok Build only, after setupMatlabAgents("Cursor") or ("GrokBuild").
-mode = "all";
-if ispref("MatlabAgenticToolkits", "Agents")
-    a = string(getpref("MatlabAgenticToolkits", "Agents"));
-    if ~isempty(a) && all(a == "Cursor"), mode = "Cursor"; end
-end
-end
-
-function out = configureWithInstaller(groups, scope, root)
-% Run the MathWorks installer's configure with these skill groups. It sets up every
-% supported agent it finds (Claude Code, Codex, GitHub Copilot) and replaces the
-% skills it manages with exactly this set (it always adds the required groups).
-import agentSetup.internal.util.*
-fprintf("\n  MathWorks Agentic Toolkit Installer: configure\n");
-installer = findInstaller();
-if installer == ""
-    printWarn("The Agentic Toolkit Installer was not found. Run setupMatlabAgents first.");
-    out = "WARN: installer not found";
-    return
-end
-args = " configure --non-interactive" + strjoin(" --skill-group " + groups, "");
-if scope == "project", args = args + " --scope project --scope-path " + q(root); end
-printInfo("Running: agentic-toolkit-installer" + args);
-% The installer finds agents by their commands (claude, codex, copilot) on the PATH.
-% A MATLAB started from the Dock, Finder or Start menu often has only a basic PATH,
-% so add the folders these agents usually install their commands into.
-oldPath = getenv("PATH");
-added = agentCommandFolders(oldPath);
-if ~isempty(added)
-    setenv("PATH", strjoin([added, string(oldPath)], pathsep));
-end
-restorePath = onCleanup(@() setenv("PATH", oldPath));
-[st, txt] = system(char(q(installer) + args));
-clear restorePath
-txt = stripTerminalCodes(txt);
-for ln = splitlines(strtrim(txt)).'
-    if strtrim(ln) ~= "", fprintf("      %s\n", strtrim(ln)); end
-end
-names = regexp(txt, "Configuring ([^\r\n]+?)\s*\.\.\.\s*done", "tokens");
-names = string(cellfun(@(c) regexprep(c{1}, "\s*\([^)]*\)$", ""), names, "UniformOutput", false));
-if isempty(names) && (st == 0 || contains(txt, "No supported agents", "IgnoreCase", true))
-    % Not an error: for example a computer with only Cursor.
-    printInfo("The installer found no Claude Code, Codex or GitHub Copilot command on this computer,");
-    printInfo("so it set up none of them (Cursor is set up below). If one is installed, check that its");
-    printInfo("command (claude, codex, copilot) runs in a terminal, then run this again.");
-    out = "no supported agents found";
-elseif st ~= 0
-    printWarn(sprintf("The installer's configure exited with code %d. See its output above.", st));
-    out = "WARN: configure failed";
-else
-    printOK("Set up by the installer: " + strjoin(names, ", ") + ".");
-    out = strjoin(names, ", ");
-end
-end
-
-function folders = agentCommandFolders(pathNow)
-% Folders where Claude Code, Codex and GitHub Copilot usually put their commands
-% that exist on this computer and are not on the PATH yet.
-import agentSetup.internal.util.*
-home = homeFolder();
-if ispc
-    cands = [fullfile(home, ".local", "bin"), fullfile(string(getenv("APPDATA")), "npm"), ...
-        fullfile(string(getenv("LOCALAPPDATA")), "Programs", "claude"), ...
-        fullfile(string(getenv("LOCALAPPDATA")), "Microsoft", "WinGet", "Links")];
-else
-    cands = [fullfile(home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", ...
-        fullfile(home, ".claude", "local"), fullfile(home, ".npm-global", "bin"), ...
-        fullfile(home, ".bun", "bin"), fullfile(home, ".volta", "bin")];
-end
-onPath = split(string(pathNow), pathsep).';
-folders = strings(1, 0);
-for c = cands
-    if c ~= "" && isfolder(c) && ~any(strcmpi(onPath, c))
-        folders(end+1) = c; %#ok<AGROW>
-    end
-end
-end
-
-function p = findInstaller()
-% The installer setupMatlabAgents downloaded (or was given).
-import agentSetup.internal.util.*
-p = "";
-exe = ternary(ispc, "agentic-toolkit-installer.exe", "agentic-toolkit-installer");
-home = homeFolder();
-cands = strings(1, 0);
-if ispref("MatlabAgenticToolkits", "InstallerPath")
-    cands(end+1) = string(getpref("MatlabAgenticToolkits", "InstallerPath"));
-end
-cands(end+1) = fullfile(home, ".matlab-agentic-setup", exe);
-for c = cands
-    if isfile(c), p = c; return; end
-end
-end
-
 %% ======================================================================
 %% Skills list
 %% ======================================================================
-
-function rows = coreRows(toolkitsRoot)
-% The required groups, always set up as the installer does: model-based-design-core
-% when Simulink is set up. matlab-core is an ordinary choice (MATK-2026.12.a made it
-% optional). Rows are [kit, group, skill].
-import agentSetup.internal.*
-import agentSetup.internal.util.*
-rows = strings(0, 3);
-groups = strings(0, 2);
-if useSimulink(), groups(end+1, :) = ["SATK", "model-based-design-core"]; end
-for g = 1:size(groups, 1)
-    files = dir(fullfile(toolkitsRoot, skills.kitRepo(groups(g, 1)), "skills-catalog", groups(g, 2), "*", "SKILL.md"));
-    if isempty(files)
-        printWarn("Required group " + groups(g, 2) + " is not in the installed toolkit.");
-        continue
-    end
-    printInfo(sprintf("%s group %-36s -> %d skill%s (required)", groups(g, 1), groups(g, 2), numel(files), plural(numel(files))));
-    for f = 1:numel(files)
-        [~, s] = fileparts(files(f).folder);
-        rows(end+1, :) = [groups(g, 1), groups(g, 2), string(s)]; %#ok<AGROW>
-    end
-end
-end
-
-function tf = useSimulink()
-% Whether setup set up Simulink (saved by setupMatlabAgents), else whether it is installed.
-if ispref("MatlabAgenticToolkits", "UseSimulink")
-    tf = logical(getpref("MatlabAgenticToolkits", "UseSimulink"));
-else
-    tf = ~isempty(ver("simulink"));
-end
-end
-
-function wanted = readYesRows(file, toolkitsRoot, setupName, ownOnly, quiet)
-% Every skill of each group whose Use column is Yes, as [kit, group, skill].
-% The skills are taken from the installed toolkit (not from the list), so skills
-% added to a group by a toolkit update are included. The "Global skills" table
-% (required groups) is not part of the choices. ownOnly: only groups set to exactly
-% "Yes" (a project's own extra groups, not "Yes (main list)"). quiet: no printing.
-import agentSetup.internal.*
-import agentSetup.internal.util.*
-wanted = strings(0, 3);
-kit = "";
-for ln = splitlines(string(fileread(file))).'
-    if ln == "## Change history", break; end
-    if startsWith(ln, "## ")
-        kit = string(regexp(ln, "\((MATK|SATK)\)", "tokens", "once"));
-        if isempty(kit), kit = ""; end
-        continue
-    end
-    if kit == "" || ~startsWith(strtrim(ln), "|"), continue; end
-    cells = strtrim(split(strip(strtrim(ln), "|"), "|"));
-    if numel(cells) < 3 || startsWith(cells(1), "-") || cells(1) == "Group", continue; end
-    if ownOnly
-        if lower(cells(end)) ~= "yes", continue; end
-    elseif ~startsWith(lower(cells(end)), "y")
-        continue
-    end
-    grp = erase(cells(1), ["*", "`"]);
-    files = dir(fullfile(toolkitsRoot, skills.kitRepo(kit), "skills-catalog", grp, "*", "SKILL.md"));
-    if ~quiet
-        if isempty(files)
-            printWarn("Group " + grp + " is not in the installed toolkit (update it with " + setupName + ").");
-        else
-            printInfo(sprintf("%s group %-36s -> %d skill%s%s", kit, grp, numel(files), plural(numel(files)), ...
-                ternary(ownOnly, " (this project)", "")));
-        end
-    end
-    for f = 1:numel(files)
-        [~, s] = fileparts(files(f).folder);
-        wanted(end+1, :) = [kit, grp, string(s)]; %#ok<AGROW>
-    end
-end
-end
-
-function rows = uniqueSkills(rows)
-% A skill listed twice (required group, main list, project list) is set up once.
-if isempty(rows), return; end
-[~, firstIdx] = unique(rows(:, 3), "stable");
-rows = rows(sort(firstIdx), :);
-end
-
-function root = findToolkitsRoot()
-% Where the Agentic Toolkit Installer keeps the toolkits on this computer.
-import agentSetup.internal.util.*
-root = "";
-cands = strings(0);
-for group = ["MatlabAgenticToolkits", "ClaudeAgenticToolkits"]   % new name, then the older one
-    if ispref(group, "ToolkitsFolder"), cands(end+1) = string(getpref(group, "ToolkitsFolder")); end %#ok<AGROW>
-end
-home = homeFolder();
-cands = [cands, ...
-    fullfile(home, "Library", "Application Support", "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...
-    fullfile(string(getenv("APPDATA")), "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...       % Windows (Roaming)
-    fullfile(string(getenv("LOCALAPPDATA")), "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...  % fallback
-    fullfile(home, ".MathWorks", "AgenticToolkits", "v1", "toolkits"), ...                           % Linux
-    fullfile(home, ".local", "share", "MathWorks", "Agentic Toolkits", "v1", "toolkits")];             % Linux, older installers
-for c = cands
-    if isfolder(c), root = c; return; end
-end
-end

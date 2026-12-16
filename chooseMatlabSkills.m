@@ -124,7 +124,7 @@ printBanner(ternary(isProject, "Choose extra skill groups for project " + projec
 printKV("Skills list", skillsFile + ternary(isProject, " (builds on the main list)", ""));
 if isProject, printKV("Main list", mainFile); end
 printKV("Source", opts.Source);
-if findToolkitsRoot() == ""
+if catalog.toolkitsRoot() == ""
     fprintf("\n");
     printWarn("The MATLAB / Simulink Agentic Toolkits are not installed on this computer.");
     printWarn("Run setupMatlabAgents first: registerMatlabSkills sets up skills from the installed toolkits.");
@@ -164,27 +164,27 @@ end
 %% ---------------------------------------------------------------- 2. Releases + skills
 printStep(2, ternary(opts.Source == "local", "Read the installed toolkits and their skills", ...
     "Get the latest releases and their skills"));
-toolkitsRoot = findToolkitsRoot();
+toolkitsRoot = catalog.toolkitsRoot();
 printKV("Installed toolkits", ternary(toolkitsRoot == "", "(not found)", toolkitsRoot));
-installed = readInstalledVersions(toolkitsRoot);
+installed = catalog.installedVersions(toolkitsRoot);
 useLocal = opts.Source == "local";
 for k = 1:numel(kits)
     fprintf("\n  %s (%s)\n", kits(k).name, kits(k).short);
     kit = kits(k);
     kit.installed = "";
     if isKey(installed, kit.repo), kit.installed = installed(kit.repo); end
-    if useLocal && hasLocal(kit, toolkitsRoot)
-        kit = readLocal(kit, toolkitsRoot);
+    if useLocal && catalog.hasLocal(kit, toolkitsRoot)
+        kit = catalog.readLocal(kit, toolkitsRoot);
     else
         if useLocal
             printInfo("Not installed on this computer: reading the latest release on GitHub instead.");
         end
         try
-            kit = fetchFromGitHub(kit);
+            kit = catalog.fetchLatest(kit);
         catch err
             printWarn("GitHub request failed: " + err.message);
             printInfo("Falling back to the installed copy.");
-            kit = readLocal(kit, toolkitsRoot);
+            kit = catalog.readLocal(kit, toolkitsRoot);
         end
     end
     printKV("    Release", kit.tag);
@@ -198,7 +198,7 @@ kits = kitsOut;
 %% ---------------------------------------------------------------- 3. Compare
 printStep(3, ternary(useLocal, "Installed versions", "Compare with the installed versions"));
 for k = 1:numel(kits)
-    kits(k).status = releaseStatus(kits(k));
+    kits(k).status = catalog.releaseStatus(kits(k));
     printKV(kits(k).short, kits(k).status);
 end
 needSetup = startsWith([kits.status], ["Not installed", "Update available"]);
@@ -272,20 +272,20 @@ if isProject && ~isfile(skillsFile)
     end
 end
 if ~isfolder(fileparts(skillsFile)), mkdir(fileparts(skillsFile)); end
-[added, removed] = diffSkills(kits, oldSkills);
+[added, removed] = skills.diffSkills(kits, oldSkills);
 if isProject                           % the change history is kept in the main list only
     history = strings(0, 1);
     entry = strings(0, 1);
 else
-    history = readHistory(skillsFile);
-    entry = changeEntry(kits, old, ~isempty(history));
+    history = skills.readHistory(skillsFile);
+    entry = skills.changeEntry(kits, old, ~isempty(history));
 end
-writeList(skillsFile, kits, choices, added, removed, [entry; history], base, projectName);
+skills.writeList(skillsFile, kits, choices, added, removed, [entry; history], base, projectName);
 yesGroups = strings(1, 0);             % groups set to Yes, for the summary
 for k = 1:numel(kits)
     for g = [kits(k).groups.name]
         key = skills.choiceKey(kits(k).short, g);
-        if isKey(base, key) || getChoice(choices, kits(k).short, g) == "Yes", yesGroups(end+1) = g; end %#ok<AGROW>
+        if isKey(base, key) || skills.getChoice(choices, kits(k).short, g) == "Yes", yesGroups(end+1) = g; end %#ok<AGROW>
     end
 end
 printOK("Written.");
@@ -306,395 +306,12 @@ info.releases = rmfield(kits, "skills");
 end
 
 function [agents, call] = agentsForSetup(~)
-% What to pass to setupMatlabAgents: "Cursor" when it was set up for Cursor and Grok Build only
-% last time, otherwise nothing (all agents, the default). call is how to type it.
-import agentSetup.internal.util.*
+% What to pass to setupMatlabAgents: "Cursor" when it was set up for Cursor and Grok
+% Build only last time, otherwise nothing (all agents, the default). call is how to type it.
 agents = strings(1, 0);
-if ispref("MatlabAgenticToolkits", "Agents")
-    saved = string(getpref("MatlabAgenticToolkits", "Agents"));
-    if ~isempty(saved) && all(saved == "Cursor"), agents = "Cursor"; end
+if agentSetup.internal.savedMode() == "Cursor", agents = "Cursor"; end
+call = "setupMatlabAgents(" + strjoin("""" + agents + """", ", ") + ")";
 end
-call = ternary(isempty(agents), "setupMatlabAgents()", "setupMatlabAgents(""Cursor"")");
-end
-
-%% ======================================================================
-%% GitHub and local sources
-%% ======================================================================
-
-function kit = fetchFromGitHub(kit)
-% Latest release -> its manifest.yaml -> its file tree (all SKILL.md paths).
-import agentSetup.internal.util.*
-api = "https://api.github.com/repos/matlab/" + kit.repo;
-jsonOpts = weboptions("ContentType", "json", "Timeout", 30, ...
-    "HeaderFields", {'User-Agent', 'MATLAB-chooseMatlabSkills'; 'Accept', 'application/vnd.github+json'});
-textOpts = weboptions("ContentType", "text", "Timeout", 30, ...
-    "HeaderFields", {'User-Agent', 'MATLAB-chooseMatlabSkills'});
-
-rel = webread(api + "/releases/latest", jsonOpts);
-kit.tag = string(rel.tag_name);
-kit.date = string(datetime(rel.published_at, "InputFormat", "yyyy-MM-dd'T'HH:mm:ss'Z'", ...
-    "TimeZone", "UTC", "Format", "yyyy-MM-dd"));
-kit.url = string(rel.html_url);
-printOK("Latest release " + kit.tag + " (" + kit.date + ")");
-
-manifest = webread("https://raw.githubusercontent.com/matlab/" + kit.repo + "/" + kit.tag + "/manifest.yaml", textOpts);
-kit.groups = parseManifest(manifest);
-
-tree = webread(api + "/git/trees/" + kit.tag + "?recursive=1", jsonOpts);
-items = tree.tree;
-if iscell(items)
-    paths = string(cellfun(@(s) s.path, items, "UniformOutput", false));
-else
-    paths = string({items.path});
-end
-tok = regexp(paths, "^skills-catalog/([^/]+)/([^/]+)/SKILL\.md$", "tokens", "once");
-tok = tok(~cellfun(@isempty, tok));
-kit.skills = sortrows(reshape(string([tok{:}]), 2, []).');   % [group, skill]
-kit.groups = addMissingGroups(kit.groups, kit.skills);
-kit.source = "GitHub";
-printOK(sprintf("Read manifest.yaml and %d SKILL.md files from the release.", size(kit.skills, 1)));
-end
-
-function tf = hasLocal(kit, toolkitsRoot)
-% True when the installed toolkit has what the window needs: its manifest.yaml.
-tf = toolkitsRoot ~= "" && isfile(fullfile(toolkitsRoot, kit.repo, "manifest.yaml"));
-end
-
-function kit = readLocal(kit, toolkitsRoot)
-% Same information from the toolkit the installer put on this computer.
-import agentSetup.internal.util.*
-root = fullfile(toolkitsRoot, kit.repo);
-if toolkitsRoot == "" || ~isfolder(root)
-    error("chooseMatlabSkills:noLocal", ...
-        "No internet and no installed %s found. Run setupMatlabAgents first.", kit.short);
-end
-kit.tag = ternary(kit.installed == "", "(unknown)", kit.installed);
-kit.date = "";                         % not in the installed files
-kit.url = "https://github.com/matlab/" + kit.repo + "/releases";
-kit.groups = parseManifest(fileread(fullfile(root, "manifest.yaml")));
-files = dir(fullfile(root, "skills-catalog", "*", "*", "SKILL.md"));
-skills = strings(numel(files), 2);
-for f = 1:numel(files)
-    [grpDir, skill] = fileparts(files(f).folder);
-    [~, grp] = fileparts(grpDir);
-    skills(f, :) = [string(grp), string(skill)];
-end
-kit.skills = sortrows(skills);
-kit.groups = addMissingGroups(kit.groups, kit.skills);
-kit.source = "installed copy";
-printOK(sprintf("Read %d skills from %s", size(kit.skills, 1), root));
-end
-
-function groups = parseManifest(txt)
-% Minimal reader for the skill-groups list in manifest.yaml:
-%   - name: matlab-core / display-name: "..." / required: true
-groups = struct("name", {}, "display", {}, "required", {});
-lines = splitlines(string(txt));
-inGroups = false;
-isDuplicate = false;                   % true while reading a repeated "- name:" entry
-for k = 1:numel(lines)
-    ln = lines(k);
-    if startsWith(ln, "skill-groups:"), inGroups = true; continue; end
-    if inGroups && strlength(ln) > 0 && ~startsWith(ln, [" ", "#", "-"]), break; end   % next top-level key
-    if ~inGroups, continue; end
-    t = regexp(ln, "^\s*-\s*name:\s*(\S+)", "tokens", "once");
-    if ~isempty(t)
-        name = strip(string(t{1}), """");
-        isDuplicate = ~isempty(groups) && any([groups.name] == name);
-        if ~isDuplicate
-            groups(end+1) = struct("name", name, "display", "", "required", false); %#ok<AGROW>
-        end
-        continue
-    end
-    if isempty(groups) || isDuplicate, continue; end
-    t = regexp(ln, "^\s+display-name:\s*""?([^""]*)""?", "tokens", "once");
-    if ~isempty(t), groups(end).display = string(t{1}); end
-    if ~isempty(regexp(ln, "^\s+required:\s*true", "once")), groups(end).required = true; end
-end
-end
-
-function groups = addMissingGroups(groups, skills)
-% Groups that have skills but are not in the manifest still get listed.
-for g = unique(skills(:, 1)).'
-    if ~any([groups.name] == g)
-        groups(end+1) = struct("name", g, "display", g, "required", false); %#ok<AGROW>
-    end
-end
-end
-
-function root = findToolkitsRoot()
-% Where the Agentic Toolkit Installer keeps the toolkits on this computer.
-import agentSetup.internal.util.*
-root = "";
-cands = strings(0);
-for group = ["MatlabAgenticToolkits", "ClaudeAgenticToolkits"]   % new name, then the older one
-    if ispref(group, "ToolkitsFolder"), cands(end+1) = string(getpref(group, "ToolkitsFolder")); end %#ok<AGROW>
-end
-home = homeFolder();
-cands = [cands, ...
-    fullfile(home, "Library", "Application Support", "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...
-    fullfile(string(getenv("APPDATA")), "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...       % Windows (Roaming)
-    fullfile(string(getenv("LOCALAPPDATA")), "MathWorks", "Agentic Toolkits", "v1", "toolkits"), ...  % fallback
-    fullfile(home, ".MathWorks", "AgenticToolkits", "v1", "toolkits"), ...                           % Linux
-    fullfile(home, ".local", "share", "MathWorks", "Agentic Toolkits", "v1", "toolkits")];             % Linux, older installers
-for c = cands
-    if isfolder(c), root = c; return; end
-end
-end
-
-function v = readInstalledVersions(toolkitsRoot)
-% Installed versions from the installer's state.yaml (one folder above toolkits).
-v = containers.Map();
-if toolkitsRoot == "", return; end
-stateFile = fullfile(fileparts(toolkitsRoot), "state.yaml");
-if ~isfile(stateFile), return; end
-tok = regexp(fileread(stateFile), "\n    ([a-z-]+-toolkit):\s*\n\s+version:\s*(\S+)", "tokens");
-for k = 1:numel(tok)
-    if ~isKey(v, tok{k}{1}), v(tok{k}{1}) = string(tok{k}{2}); end
-end
-end
-
-function s = releaseStatus(kit)
-if kit.installed == ""
-    s = "Not installed: run setupMatlabAgents";
-elseif kit.source ~= "GitHub"
-    s = "Installed";
-elseif kit.installed == kit.tag
-    s = "Up to date";
-else
-    s = "Update available (" + kit.installed + " -> " + kit.tag + "): run setupMatlabAgents";
-end
-end
-
-%% ======================================================================
-%% chosenMatlabSkills.md read / write
-%% ======================================================================
-
-function [added, removed] = diffSkills(kits, oldSkills)
-% Skills that are new since the last list, and skills that are no longer released.
-added = strings(1, 0);
-removed = strings(1, 0);
-if isempty(oldSkills), return; end
-current = strings(1, 0);
-for k = 1:numel(kits)
-    keys = lower(kits(k).short + "/" + kits(k).skills(:, 2).');
-    current = [current, keys]; %#ok<AGROW>
-    added = [added, kits(k).skills(~ismember(keys, oldSkills), 2).']; %#ok<AGROW>
-end
-gone = unique(oldSkills(~ismember(oldSkills, current)));
-removed = extractAfter(gone, "/");
-end
-
-function H = readHistory(file)
-% Entries already in the "Change history" section of the skills list (newest first).
-H = strings(0, 1);
-if isfile(file)
-    lines = splitlines(string(fileread(file)));
-    k = find(lines == "## Change history", 1);
-    if ~isempty(k)
-        first = find(startsWith(lines(k+1:end), "### "), 1);
-        if ~isempty(first), H = lines(k + first:end); end
-    end
-end
-while ~isempty(H) && strtrim(H(end)) == ""
-    H(end) = [];
-end
-end
-
-function E = changeEntry(kits, old, hasHistory)
-% New change-history entry (lines), or empty when no release, group or skill changed.
-import agentSetup.internal.util.*
-E = strings(0, 1);
-if any(startsWith([kits.tag], "("))
-    printInfo("A toolkit version is not known: the change history is not updated.");
-    return
-end
-isBaseline = ~hasHistory || isempty(old.items);
-stamp = string(datetime("now", "Format", "yyyy-MM-dd HH:mm"));
-headline = strings(1, 0);              % short summary for the entry title
-for k = 1:numel(kits)
-    kt = kits(k);
-    now_ = kt.short + "/" + kt.skills(:, 1).' + "/" + kt.skills(:, 2).';
-    oldKit = old.items(startsWith(old.items, kt.short + "/"));
-    prevTag = "";
-    if isKey(old.tags, char(kt.short)), prevTag = string(old.tags(char(kt.short))); end
-
-    if isBaseline
-        E(end+1, 1) = sprintf("#### %s: %s%s", kt.short, kt.tag, releasedText(kt)); %#ok<AGROW>
-        E(end+1, 1) = sprintf("- Baseline: %d skill groups, %d skills.", numel(unique(kt.skills(:, 1))), size(kt.skills, 1)); %#ok<AGROW>
-        E(end+1, 1) = ""; %#ok<AGROW>
-        headline(end+1) = kt.tag; %#ok<AGROW>
-        continue
-    end
-
-    newGroups = setdiff(unique(kt.skills(:, 1)).', groupsOf(oldKit));
-    goneGroups = setdiff(groupsOf(oldKit), unique(kt.skills(:, 1)).');
-    addedSkills = setdiff(now_, oldKit);
-    goneSkills = setdiff(oldKit, now_);
-    tagChanged = prevTag ~= "" && prevTag ~= kt.tag;
-    if ~tagChanged && isempty(addedSkills) && isempty(goneSkills)
-        continue
-    end
-
-    if tagChanged
-        E(end+1, 1) = sprintf("#### %s: %s -> %s%s", kt.short, prevTag, kt.tag, releasedText(kt)); %#ok<AGROW>
-        headline(end+1) = kt.tag; %#ok<AGROW>
-    else
-        E(end+1, 1) = sprintf("#### %s: %s (skills changed within the release)", kt.short, kt.tag); %#ok<AGROW>
-        headline(end+1) = kt.short + " skill changes"; %#ok<AGROW>
-    end
-    E(end+1, 1) = "- Installed here: " + ternary(kt.installed == "", "-", kt.installed) + " (" + kt.status + ")"; %#ok<AGROW>
-    if ~isempty(newGroups), E(end+1, 1) = "- New groups: " + strjoin("`" + newGroups + "`", ", "); end %#ok<AGROW>
-    if ~isempty(goneGroups), E(end+1, 1) = "- Removed groups: " + strjoin("`" + goneGroups + "`", ", "); end %#ok<AGROW>
-    E = [E; perGroup("New skills", addedSkills)]; %#ok<AGROW>
-    E = [E; perGroup("Removed skills", goneSkills)]; %#ok<AGROW>
-    if isempty(addedSkills) && isempty(goneSkills)
-        E(end+1, 1) = "- No skill or group changes."; %#ok<AGROW>
-    end
-    E(end+1, 1) = ""; %#ok<AGROW>
-end
-
-if isempty(E)
-    printOK("No new releases and no skill changes: nothing added to the change history.");
-    return
-end
-printOK(ternary(isBaseline, "Baseline added to the change history.", ...
-    "Added to the change history: " + strjoin(headline, ", ")));
-for k = 1:numel(E)
-    if E(k) ~= "", fprintf("      %s\n", E(k)); end
-end
-E = ["### " + stamp + ": " + ternary(isBaseline, "baseline ", "") + strjoin(headline, ", "); ""; E];
-end
-
-function s = releasedText(kit)
-% " (released <date>)" when the release date is known (GitHub reads only).
-import agentSetup.internal.util.*
-s = ternary(kit.date == "", "", " (released " + kit.date + ")");
-end
-
-function g = groupsOf(items)
-% Unique group names from "KIT/group/skill" entries.
-if isempty(items), g = strings(1, 0); return; end
-parts = split(items(:), "/");
-if isvector(parts), parts = parts(:).'; end
-g = unique(parts(:, 2)).';
-end
-
-function L = perGroup(label, items)
-% "- New skills in `group`: a, b" lines, one per group.
-L = strings(0, 1);
-if isempty(items), return; end
-parts = split(items(:), "/");
-if isvector(parts), parts = parts(:).'; end
-for g = unique(parts(:, 2)).'
-    L(end+1, 1) = sprintf("- %s in `%s`: %s", label, g, strjoin(parts(parts(:, 2) == g, 3).', ", ")); %#ok<AGROW>
-end
-end
-
-function writeList(file, kits, choices, added, removed, history, base, projectName)
-import agentSetup.internal.*
-import agentSetup.internal.util.*
-isProject = projectName ~= "";
-L = strings(0, 1);
-if isProject
-    L(end+1) = "# MATLAB / Simulink skills for the project " + projectName;
-    L(end+1) = "";
-    L(end+1) = "Extra MATK / SATK skill groups for this project, on top of your main list (`~/.agents/chosenMatlabSkills.md`).";
-    L(end+1) = "Groups marked `Yes (main list)` come from the main list and are always included; change them there.";
-    L(end+1) = "Set **Use** to `Yes` for extra groups this project needs, then run `registerMatlabSkills(Scope=""project"")`";
-    L(end+1) = "in the project folder: it sets them up for this project for every agent (`.claude/skills`, `.codex/skills`,";
-    L(end+1) = "`.github/skills` through the MathWorks installer, and `.cursor/skills` for Cursor).";
-else
-    L(end+1) = "# MATLAB / Simulink skills for your coding agents";
-    L(end+1) = "";
-    L(end+1) = "These are the agent skill groups in the MATLAB Agentic Toolkit (MATK) and the Simulink Agentic Toolkit (SATK),";
-    L(end+1) = "with the skills in each group. Set **Use** to `Yes` for the groups you want, then run `registerMatlabSkills`";
-    L(end+1) = "to set up every skill of each Yes group for all projects and all your coding agents: Claude Code, Codex and";
-    L(end+1) = "GitHub Copilot through the MathWorks installer (`~/.claude/skills`, `~/.codex/skills`, `~/.copilot/skills`),";
-    L(end+1) = "and Cursor as copies in `~/.cursor/skills`.";
-    L(end+1) = "";
-    L(end+1) = "This is your main list. A project can add groups on top of it with its own list in `<project>/.agents/`.";
-    L(end+1) = "New groups in a release are added as `No`, and new skills in a Yes group are set up the next time you run";
-    L(end+1) = "`registerMatlabSkills`.";
-end
-L(end+1) = "";
-L(end+1) = "_Last updated: " + string(datetime("now", "Format", "yyyy-MM-dd HH:mm")) + "_";
-L(end+1) = "";
-L(end+1) = "## Toolkit releases";
-L(end+1) = "";
-L(end+1) = "| Toolkit | Release | Released | Installed here | Status | Source |";
-L(end+1) = "|---|---|---|---|---|---|";
-for k = 1:numel(kits)
-    kt = kits(k);
-    L(end+1) = sprintf("| %s (%s) | [%s](%s) | %s | %s | %s | %s |", kt.name, kt.short, kt.tag, kt.url, ...
-        ternary(kt.date == "", "-", kt.date), ternary(kt.installed == "", "-", kt.installed), kt.status, kt.source); %#ok<AGROW>
-end
-if ~isempty(added) || ~isempty(removed)
-    L(end+1) = "";
-    L(end+1) = "**Changes since the last update:**";
-    if ~isempty(added), L(end+1) = "- New skills: " + strjoin("`" + added + "`", ", "); end
-    if ~isempty(removed), L(end+1) = "- No longer in the release: " + strjoin("`" + removed + "`", ", "); end
-end
-
-% Required groups: added by the setup scripts at user level for every project.
-L(end+1) = "";
-L(end+1) = "## Global skills (already included for every project)";
-L(end+1) = "";
-L(end+1) = "The toolkits mark these groups as required, so `setupMatlabAgents` and `registerMatlabSkills` always set them up for every project and every agent. Nothing to edit here.";
-L(end+1) = "";
-L(end+1) = "| Toolkit | Group | Skills | Use |";
-L(end+1) = "|---|---|---|---|";
-for k = 1:numel(kits)
-    for g = kits(k).groups
-        if ~g.required, continue; end
-        members = kits(k).skills(kits(k).skills(:, 1) == g.name, 2);
-        L(end+1) = sprintf("| %s | **%s** | %s | Yes (global) |", kits(k).short, g.name, ...
-            strjoin(members, ", ")); %#ok<AGROW>
-    end
-end
-
-% Editable tables: one row per group, one per toolkit.
-for k = 1:numel(kits)
-    kt = kits(k);
-    L(end+1) = ""; %#ok<AGROW>
-    L(end+1) = sprintf("## %s (%s): %s", kt.name, kt.short, kt.tag); %#ok<AGROW>
-    L(end+1) = ""; %#ok<AGROW>
-    L(end+1) = "| Group | Skills | Use |"; %#ok<AGROW>
-    L(end+1) = "|---|---|---|"; %#ok<AGROW>
-    for g = kt.groups
-        if g.required, continue; end
-        members = kt.skills(kt.skills(:, 1) == g.name, 2);
-        if isempty(members), continue; end
-        use = getChoice(choices, kt.short, g.name);
-        if isKey(base, skills.choiceKey(kt.short, g.name)), use = "Yes (main list)"; end
-        L(end+1) = sprintf("| **%s** | %s | %s |", g.name, strjoin(members, ", "), use); %#ok<AGROW>
-    end
-end
-
-% Change history, newest first (main list only).
-if ~isProject
-    L(end+1) = "";
-    L(end+1) = "## Change history";
-    L(end+1) = "";
-    L(end+1) = "Added by `chooseMatlabSkills` when a new MATK or SATK release appears, or skills are added or removed. Newest first.";
-    L(end+1) = "";
-    if isempty(history)
-        L(end+1) = "_No changes recorded yet._";
-    else
-        L = [L(:); history(:)];
-    end
-end
-L(end+1) = "";
-
-fid = fopen(file, "w", "n", "UTF-8");
-if fid < 0, error("chooseMatlabSkills:write", "Cannot write %s", file); end
-cleanup = onCleanup(@() fclose(fid));
-fprintf(fid, "%s\n", L);
-end
-
-%% ======================================================================
-%% Checkbox window
-%% ======================================================================
 
 function [choices, saved] = chooseGroups(kits, choices, old, base, win)
 % One scrolling list with a section per toolkit, one checkbox per skill group
@@ -715,7 +332,7 @@ main = uigridlayout(fig, [5 1], "RowHeight", {"fit", "fit", "fit", "1x", "fit"})
 rel = strings(numel(kits), 1);
 for k = 1:numel(kits)
     kt = kits(k);
-    rel(k) = sprintf("%s  %s%s   (%s)", kt.short, kt.tag, releasedText(kt), kt.status);
+    rel(k) = sprintf("%s  %s%s   (%s)", kt.short, kt.tag, skills.releasedText(kt), kt.status);
 end
 uilabel(main, "Text", rel, "FontWeight", "bold", "WordWrap", "on", "Tag", "releases");
 
@@ -774,7 +391,7 @@ for k = 1:numel(kits)
             label = label + "   from your main list (all projects)";
         end
         cb = uicheckbox(grid, "Text", label, "FontWeight", "bold", ...
-            "Value", locked || getChoice(choices, kt.short, g.name) == "Yes", ...
+            "Value", locked || skills.getChoice(choices, kt.short, g.name) == "Yes", ...
             "Enable", ternary(locked, "off", "on"));
         cb.Layout.Row = row + 1;
         cb.Layout.Column = [2 3];             % indented under the toolkit heading
@@ -829,6 +446,7 @@ end
 function [summary, details] = describeChanges(kits, old)
 % Summary line and detail lines: releases, groups and skills that changed
 % since chosenMatlabSkills.md was last written.
+import agentSetup.internal.*
 import agentSetup.internal.util.*
 details = strings(0, 1);
 if isempty(old.items)
@@ -845,8 +463,8 @@ for k = 1:numel(kits)
     tagChanged = prevTag ~= "" && prevTag ~= kt.tag;
     addedSkills = setdiff(now_, oldKit);
     goneSkills = setdiff(oldKit, now_);
-    newGroups = setdiff(groupsOf(now_), groupsOf(oldKit));
-    goneGroups = setdiff(groupsOf(oldKit), groupsOf(now_));
+    newGroups = setdiff(skills.groupsOf(now_), skills.groupsOf(oldKit));
+    goneGroups = setdiff(skills.groupsOf(oldKit), skills.groupsOf(now_));
 
     bits = strings(1, 0);
     if tagChanged, bits(end+1) = prevTag + " -> " + kt.tag; end %#ok<AGROW>
@@ -861,8 +479,8 @@ for k = 1:numel(kits)
         ": " + kt.tag + " (same release)"); %#ok<AGROW>
     if ~isempty(newGroups), details(end+1, 1) = "- New groups: " + strjoin(newGroups, ", "); end %#ok<AGROW>
     if ~isempty(goneGroups), details(end+1, 1) = "- Removed groups: " + strjoin(goneGroups, ", "); end %#ok<AGROW>
-    details = [details; erase(perGroup("New skills", addedSkills), "`")]; %#ok<AGROW>
-    details = [details; erase(perGroup("Removed skills", goneSkills), "`")]; %#ok<AGROW>
+    details = [details; erase(skills.perGroup("New skills", addedSkills), "`")]; %#ok<AGROW>
+    details = [details; erase(skills.perGroup("Removed skills", goneSkills), "`")]; %#ok<AGROW>
     details(end+1, 1) = ""; %#ok<AGROW>
 end
 if isempty(parts)
@@ -882,10 +500,4 @@ end
 function finish(fig, how)
 fig.UserData = how;
 uiresume(fig);
-end
-
-function c = getChoice(choices, kit, group)
-import agentSetup.internal.*
-key = skills.choiceKey(kit, group);
-if isKey(choices, key), c = string(choices(key)); else, c = "No"; end
 end

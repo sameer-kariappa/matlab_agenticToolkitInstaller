@@ -1,7 +1,8 @@
 function answer = askChoice(title, question, choices, default, echo)
 % One question with 2 or 3 buttons: a dialog in the desktop, otherwise a prompt in
 % the Command Window. Closing the dialog returns "". With echo (the default), the
-% question and answer are printed in the Command Window.
+% question and answer are printed in the Command Window. Tests queue the answers
+% with autoAnswers instead.
 arguments
     title (1,1) string
     question (1,1) string
@@ -10,7 +11,10 @@ arguments
     echo (1,1) logical = true
 end
 import agentSetup.internal.util.*
-if usejava("desktop")
+queued = autoAnswers("next");          % tests queue their answers
+if ~ismissing(queued)
+    answer = queued;
+elseif usejava("desktop")
     buttons = cellstr(choices);
     answer = string(questdlg(char(question), char(title), buttons{:}, char(default)));
 else
