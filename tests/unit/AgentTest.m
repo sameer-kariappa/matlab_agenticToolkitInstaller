@@ -99,7 +99,7 @@ classdef AgentTest < matlab.unittest.TestCase
 
         function grokFoundInItsBinFolder(testCase)
             g = agentSetup.internal.agent.GrokBuild;
-            testCase.assumeEqual(agentSetup.internal.util.findOnPath("grok"), "", "A real grok is on the PATH.");
+            testCase.assumeEqual(agentSetup.internal.util.findOnPath("grok"), "", "A real grok command is on the PATH, which hides the fake one.");
             testCase.verifyEqual(g.locate(), "");
             exe = fullfile(testCase.Home, ".grok", "bin", agentSetup.internal.util.ternary(ispc, "grok.exe", "grok"));
             mkdir(fileparts(exe));
@@ -108,8 +108,8 @@ classdef AgentTest < matlab.unittest.TestCase
         end
 
         function cursorFoundInUserApplications(testCase)
-            testCase.assumeTrue(ismac, "macOS only.");
-            testCase.assumeFalse(isfolder("/Applications/Cursor.app"), "Cursor is installed in /Applications.");
+            testCase.assumeTrue(ismac, "Tests where Cursor is installed on macOS (~/Applications).");
+            testCase.assumeFalse(isfolder("/Applications/Cursor.app"), "Cursor is installed in /Applications on this Mac, which is looked at first: ~/Applications cannot be tested.");
             app = fullfile(testCase.Home, "Applications", "Cursor.app");
             mkdir(app);
             testCase.verifyEqual(agentSetup.internal.agent.Cursor().locate(), string(app));

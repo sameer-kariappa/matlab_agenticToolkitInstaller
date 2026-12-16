@@ -22,7 +22,7 @@ classdef SetupFlowTest < matlab.unittest.TestCase
         end
 
         function checkComputer(testCase)
-            testCase.assumeFalse(ispc, "The fake installer is a shell script: macOS and Linux only.");
+            testCase.assumeFalse(ispc, "The fake installer these tests use is a shell script, so they run on macOS and Linux, not Windows.");
             testCase.assumeEqual(exist("setupAgenticToolkit", "file"), 0, ...
                 "setupAgenticToolkit is on the path: step 1 would run its uninstall.");
             names = strings(0, 1);

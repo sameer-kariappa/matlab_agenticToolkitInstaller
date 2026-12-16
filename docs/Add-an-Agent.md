@@ -66,6 +66,14 @@ supports an agent, its `configure` sets it up: remove the agent's class from
    updated. Add a test for how `locate` finds the agent, as
    `grokFoundInItsBinFolder` does.
 
+   Some tests show as **incomplete**: they skipped themselves because they do not
+   apply on this computer. That is expected, not a failure. After the counts, the
+   runner lists each one with its reason, and on GitHub the job's summary page
+   shows the same list. For example, on Windows 8 are incomplete: the integration
+   tests (their fake installer is a shell script), the symbolic link tests
+   (Windows needs admin rights or Developer Mode for links), and the macOS-only
+   Cursor location. They all run on the macOS and Linux runners.
+
 6. Update the user docs: the agent lists in the [README](../README.md), a section in
    [Agents and the MATLAB MCP Server](Agents-and-MCP.md) (where its MCP entry and
    skills go, and anything it reads from other agents' folders), the options in

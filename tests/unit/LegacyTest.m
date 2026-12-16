@@ -46,7 +46,7 @@ classdef LegacyTest < matlab.unittest.TestCase
         end
 
         function link(testCase, target, varargin)
-            testCase.assumeFalse(ispc, "Symbolic links are tested on macOS and Linux.");
+            testCase.assumeFalse(ispc, "Making symbolic links on Windows needs admin rights or Developer Mode, so these run on macOS and Linux.");
             p = testCase.file(varargin{:});
             st = system(sprintf("ln -s '%s' '%s'", target, p));
             testCase.assumeEqual(st, 0, "Could not make a symbolic link.");
