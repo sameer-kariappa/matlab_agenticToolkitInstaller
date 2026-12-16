@@ -1,0 +1,106 @@
+# Reference
+
+[Back to the README](../README.md)
+
+- [How Setup Works](#how-setup-works)
+- [Where the Toolkits Are Installed](#where-the-toolkits-are-installed)
+- [Options](#options)
+- [Files](#files)
+
+## How Setup Works
+
+`setupMatlabAgents`:
+
+1. Shows the installed and latest versions of the toolkits, looks for a previous installation, and asks you to
+   confirm the install or update. When you confirm, it removes the previous installation first. For details,
+   see [Upgrade from a Previous Installation](Update-and-Uninstall.md#upgrade-from-a-previous-installation).
+2. Downloads the Agentic Toolkit Installer and installs the MATLAB Agentic Toolkit, the Simulink Agentic
+   Toolkit, and the MATLAB MCP Server.
+3. Adds the MATLAB MCP Server for Cursor in `~/.cursor/mcp.json`, when Cursor is installed.
+4. Sets up the skills: the required skill groups (MATLAB Core, and Model-Based Design Core when Simulink is
+   installed) plus any groups you chose earlier. It runs the installer's `configure`, which sets up the skills
+   and the MATLAB MCP Server for every Claude Code, Codex, and GitHub Copilot installation it finds, and copies
+   the same skills for Cursor when Cursor is installed. For details, see
+   [MATLAB and Simulink Skills](MATLAB-and-Simulink-Skills.md#where-skills-go).
+5. Runs checks, prints a summary, and offers to run `registerMatlabSkills`.
+
+Every agent is set up only if it is installed on this computer. The installer skips the agents it does not
+find, and `setupMatlabAgents` does the same for Cursor. If you install an agent later, run `setupMatlabAgents()`
+or `registerMatlabSkills` again.
+
+If the installer does not find MATLAB, it installs no MATLAB toolboxes. `setupMatlabAgents` warns you when the
+installer output does not show `Installing toolkits for R20xx`.
+
+## Where the Toolkits Are Installed
+
+The Agentic Toolkit Installer keeps the toolkits, the MATLAB MCP Server, and its records in one storage folder.
+`setupMatlabAgents` prints it in step 4. You can also run the installer's `status` command and read the
+`Storage:` line. By default, the storage folder is:
+
+| Operating system | Default storage folder |
+|---|---|
+| Windows | `%APPDATA%\MathWorks\Agentic Toolkits\v1` |
+| macOS | `~/Library/Application Support/MathWorks/Agentic Toolkits/v1` |
+| Linux | `~/.MathWorks/AgenticToolkits/v1` |
+
+Inside it:
+
+| Path | Contents |
+|---|---|
+| `bin/matlab-mcp-server` (`bin\matlab-mcp-server.exe` on Windows) | The MATLAB MCP Server |
+| `toolkits/matlab-agentic-toolkit/tools-catalog/matlab-core/tools.json` | The MATLAB desktop tools that the MCP server loads |
+| `toolkits/simulink-agentic-toolkit/tools/tools.json` | The Simulink tools that the MCP server loads |
+| `toolkits/<toolkit>/skills-catalog/<group>/<skill>/` | The skills. Each skill folder contains a `SKILL.md` file |
+| `toolkits/<toolkit>/manifest.yaml` | The toolkit's skill groups. Groups marked `required: true` are always set up |
+| `state.yaml` | What the installer installed and configured. The installer writes this file; do not edit it |
+
+## Options
+
+### `setupMatlabAgents`
+
+```matlab
+setupMatlabAgents(Name=Value)             % all agents
+setupMatlabAgents("Cursor", Name=Value)   % Cursor only
+```
+
+Older calls, such as `setupMatlabAgents("Claude")` or `setupMatlabAgents(["Cursor", "Claude"])`, still work and
+set up all agents.
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `MatlabRoot` | Current MATLAB (`matlabroot`) | MATLAB installation to configure for agents. Must be R2023a or later. Passed to the installer as `--matlab-root`. |
+| `DisableTelemetry` | `false` | To disable anonymized data collection, set this option to `true`. Passed to the installer as `--disable-telemetry`. For details, see [Data Collection](../README.md#data-collection). |
+| `InstallerPath` | Latest release | Use an installer you already downloaded instead of downloading the latest release. |
+| `SkipInstall` | `false` | To skip the install and only recheck the agents, skill groups, and tests, set this option to `true`. |
+| `ReplaceSkillCopies` | `true` | When a folder in `~/.cursor/skills` has the same name as a MATLAB skill but no marker file, move it to `~/.cursor/skills-backup/` and copy the skill. When `false`, the folder is left alone and that skill is not copied. |
+| `FixStartup` | `true` | Offer to comment out old Simulink Agentic Toolkit setup lines in `startup.m`. A backup is saved first. |
+| `AskRegisterSkills` | `true` | At the end of setup, offer to run `registerMatlabSkills`. |
+
+For example:
+
+```matlab
+setupMatlabAgents(DisableTelemetry=true)
+```
+
+### `registerMatlabSkills`
+
+```matlab
+registerMatlabSkills(Name=Value)
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `Scope` | `"user"` | Scope for the skill groups: `"user"` (available in all projects) or `"project"` (specific project folder only). |
+| `ProjectFolder` | Current folder | Target folder for `"project"` scope. Ignored when `Scope` is `"user"`. |
+| `Choose` | `true` when the MATLAB desktop is running | To use your saved choices without opening the selection window, set this option to `false`. |
+| `Source` | `"github"` | Where to read the latest skill groups: `"github"` (latest releases) or `"local"` (installed toolkits only, no internet). |
+| `ReplaceSkillCopies` | `true` | As for `setupMatlabAgents`. |
+| `ShowBanner` | `true` | Show the title banner in the Command Window. |
+
+## Files
+
+| File | Description |
+|------|-------------|
+| `setupMatlabAgents.m` | Install or update the toolkits and set up all your agents. |
+| `registerMatlabSkills.m` | Set up skill groups for all agents, at user or project scope. |
+| `chooseMatlabSkills.m` | Skill group selection window and saved choices, used by `registerMatlabSkills`. |
