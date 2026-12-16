@@ -1,0 +1,87 @@
+# Register MATLAB and Simulink Skills
+
+[Back to the README](../README.md)
+
+- [Register the Skills](#register-the-skills)
+- [Choose Skill Groups for All Projects](#choose-skill-groups-for-all-projects)
+- [Choose Skill Groups for One Project](#choose-skill-groups-for-one-project)
+- [Where Skills Go](#where-skills-go)
+
+## Register the Skills
+
+`setupMatlabAgents` registers the skills for you as part of the initial setup: it sets up your skill groups
+for every agent it finds and, at the end, offers to open the skill group window.
+
+To change your skill groups at any time, run `registerMatlabSkills`. Run it from the folder where you
+extracted this repository, or add that folder to the MATLAB path first (see
+[Update These Scripts](Update-and-Uninstall.md#update-these-scripts)).
+
+```matlab
+registerMatlabSkills
+```
+
+`registerMatlabSkills` sets up the skills for every agent that is installed on this computer. If you install an
+agent later, run it again.
+
+## Choose Skill Groups for All Projects
+
+In the window that opens, select the skill groups to enable at **user scope**, which makes them available in
+all projects, then click **Register these skills**. `registerMatlabSkills` sets up the chosen groups, plus the
+required groups, for every agent. To change your choices later, run `registerMatlabSkills` again.
+
+The core groups, MATLAB Core (`matlab-core`) and, when Simulink is installed, Model-Based Design Core
+(`model-based-design-core`), are always set up and cannot be cleared in the window. Since MATK-2026.12.a, the
+Agentic Toolkit Installer treats MATLAB Core as optional; these scripts keep it always on.
+
+<img src="registerSkillsApp.png" alt="Skill group selection window opened by registerMatlabSkills" width="700">
+
+The window lists the skill groups of both toolkits in one scrolling list, with a heading for each toolkit and the
+skills in each group. It also shows the latest release of each toolkit and whether your installed version is up to
+date.
+
+Enable only the skill groups relevant to your work. Agents trigger the right skills more reliably when fewer
+skills are loaded. For details about each skill group, see the skills catalogs for the
+[MATLAB Agentic Toolkit](https://github.com/matlab/matlab-agentic-toolkit/tree/main/skills-catalog) and the
+[Simulink Agentic Toolkit](https://github.com/matlab/simulink-agentic-toolkit/tree/main/skills-catalog).
+
+## Choose Skill Groups for One Project
+
+To enable additional skill groups for one project only, navigate to the project folder and run these
+commands:
+
+```matlab
+cd <project folder>
+registerMatlabSkills(Scope="project")
+```
+
+This enables the additional skill groups at **project scope**, on top of your user-scope skill groups. The
+skills are copied into the project's skills folders (see [Where Skills Go](#where-skills-go)). If the project
+uses Git, consider adding those folders to `.gitignore`: they are replaced on every run.
+
+As the Agentic Toolkit Installer does, the project's skills folders get the core groups (`matlab-core`,
+`model-based-design-core`) plus the project's own extra groups, even though the core groups are also set up
+for all projects. Cursor's project folder gets the same set.
+
+## Where Skills Go
+
+Skills are copied into each agent's own skills folder. Links are not used, and nothing is put in the shared
+`~/.agents/skills` folder. Copies work on every computer, including offline (air-gapped) computers, need no
+symbolic-link permissions, and each agent loads each skill only once.
+
+| Agent | All projects | One project | Set up by | Marker file in each skill |
+|---|---|---|---|---|
+| Claude Code | `~/.claude/skills` | `<project>/.claude/skills` | Agentic Toolkit Installer | `.mathworks-managed` |
+| Codex | `~/.codex/skills` | `<project>/.codex/skills` | Agentic Toolkit Installer | `.mathworks-managed` |
+| GitHub Copilot | `~/.copilot/skills` | `<project>/.github/skills` | Agentic Toolkit Installer | `.mathworks-managed` |
+| Cursor | `~/.cursor/skills` | `<project>/.cursor/skills` | This repository, until the installer supports Cursor | `.mathworks-managed` |
+
+The Cursor copies are made exactly as the Agentic Toolkit Installer makes its own: the same folders and the same
+empty `.mathworks-managed` marker file. When the installer supports Cursor, its `configure` replaces these copies
+itself, and `registerMatlabSkills` stops copying skills for Cursor. You do not need to clean anything up.
+
+Every time `setupMatlabAgents` or `registerMatlabSkills` runs, the skill folders that carry the marker file are
+deleted and copied again from the installed toolkits, with your current skill groups. That is how toolkit
+updates, new skills, and groups you turn off take effect, the same way the Agentic Toolkit Installer does it. So:
+
+- Do not edit these copies: your changes are lost on the next run.
+- Skill folders without a marker file, such as your own skills, are never changed.
