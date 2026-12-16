@@ -86,7 +86,7 @@ supports an agent, its `configure` sets it up: remove the agent's class from
 | Folder | Contents |
 |---|---|
 | `setupMatlabAgents.m` | The seven setup steps, each a local function |
-| `registerMatlabSkills.m`, `chooseMatlabSkills.m` | Register the skills; the skill group window |
+| `registerMatlabSkills.m` | Register the skills (the skill group window is `skills.choose` and `skills.chooseGroups`) |
 | `+agentSetup/+internal` | Everything else, by namespace: `help agentSetup.internal` |
 | `+agentSetup/+internal/+legacy` | Earlier installations; removable as a whole: `help agentSetup.internal.legacy` |
 | `tests/unit` | Fast tests of the namespace functions, imports and Code Analyzer |

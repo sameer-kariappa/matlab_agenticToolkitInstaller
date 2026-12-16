@@ -303,7 +303,7 @@ end
 
 function s = installToolkits(s)
 % Step 4: "install --skip-configure", the Before -> After table, and the paths
-% saved for chooseMatlabSkills and registerMatlabSkills.
+% saved for registerMatlabSkills.
 import agentSetup.internal.*
 import agentSetup.internal.util.*
 printStep(4, "Install the agentic toolkits");
@@ -384,14 +384,14 @@ if s.plat.isMac   % Gatekeeper must not block the server when an agent starts it
     [~, ~] = system(sprintf('xattr -d com.apple.quarantine %s 2>/dev/null', q(p.mcpServer)));
 end
 
-% Remember everything for chooseMatlabSkills and registerMatlabSkills.
+% Remember everything for registerMatlabSkills.
 if ispref('ClaudeAgenticToolkits'), rmpref('ClaudeAgenticToolkits'); end   % older name
 setpref('MatlabAgenticToolkits', ...
     {'StorageFolder', 'ToolkitsFolder', 'MatlabToolkit', 'SimulinkToolkit', 'McpServer', ...
      'ToolsJson', 'InstallerPath', 'MatlabRoot', 'UseSimulink', 'Agents', 'SetupDate'}, ...
     {p.storage, p.toolkits, p.matlabTK, p.simulinkTK, p.mcpServer, ...
      p.toolsJson, s.installer, s.mlRoot, s.useSimulink, char(s.mode), char(datetime("now"))});
-printOK("Saved the paths for chooseMatlabSkills and registerMatlabSkills.");
+printOK("Saved the paths for registerMatlabSkills.");
 s.summary(end+1, :) = ["4 Install toolkits", ternary(opts.SkipInstall, "skipped (SkipInstall)", ...
     strjoin([versionOf(s.after.versions, "matlab-agentic-toolkit"), versionOf(s.after.versions, "simulink-agentic-toolkit")], ", "))];
 end

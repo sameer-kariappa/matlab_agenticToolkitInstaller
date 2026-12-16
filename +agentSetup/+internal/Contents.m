@@ -1,4 +1,4 @@
-% Internal code of setupMatlabAgents, registerMatlabSkills and chooseMatlabSkills
+% Internal code of setupMatlabAgents and registerMatlabSkills
 %
 % Not meant to be called directly: these can change between versions.
 %
@@ -9,8 +9,9 @@
 %   installer - The MathWorks Agentic Toolkit Installer: download, status, what it
 %               installed and set up (state.yaml), configure, and Claude Code's MCP check.
 %   catalog   - The toolkits' skill groups and skills, installed or on GitHub.
-%   skills    - The skills lists (chosenMatlabSkills.md) and the skill copies
-%               made for the agents in agent.list.
+%   skills    - The skills lists (chosenMatlabSkills.md), the skill group window
+%               (choose, chooseGroups) and the skill copies made for the agents
+%               in agent.list.
 %   platform  - Operating system and the MATLAB release of MatlabRoot.
 %   json      - The MCP server entry in JSON configuration files (Cursor).
 %   toml      - The MCP server table in TOML configuration files (Grok Build).

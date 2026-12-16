@@ -83,7 +83,7 @@ if ~isProject
     L(end+1) = "";
     L(end+1) = "## Change history";
     L(end+1) = "";
-    L(end+1) = "Added by `chooseMatlabSkills` when a new MATK or SATK release appears, or skills are added or removed. Newest first.";
+    L(end+1) = "Added by `registerMatlabSkills` when a new MATK or SATK release appears, or skills are added or removed. Newest first.";
     L(end+1) = "";
     if isempty(history)
         L(end+1) = "_No changes recorded yet._";
@@ -94,7 +94,7 @@ end
 L(end+1) = "";
 
 fid = fopen(file, "w", "n", "UTF-8");
-if fid < 0, error("chooseMatlabSkills:write", "Cannot write %s", file); end
+if fid < 0, error("registerMatlabSkills:write", "Cannot write %s", file); end
 cleanup = onCleanup(@() fclose(fid));
 fprintf(fid, "%s\n", L);
 end

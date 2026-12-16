@@ -15,8 +15,9 @@ function varargout = registerMatlabSkills(opts)
 %     0  Without a Scope, asks whether to register the skills for all projects (user
 %        level) or for the project in the current folder (project level). Without the
 %        MATLAB desktop, it uses user level.
-%     1  Opens the skills window (CHOOSEMATLABSKILLS) so you can choose the groups.
-%        Cancel stops here: nothing is changed.
+%     1  Opens the skills window so you can choose the groups, and saves them in
+%        chosenMatlabSkills.md (see "Skills lists" below). Cancel stops here:
+%        nothing is changed.
 %     2  Removes the skill links (and copies) that older versions of these scripts
 %        made in .agents/skills, .claude/skills and .cursor/skills. Only links that
 %        point into the toolkits, and copies marked .copied-by-setup, are removed.
@@ -59,6 +60,15 @@ function varargout = registerMatlabSkills(opts)
 %   After setupMatlabAgents("Cursor") or setupMatlabAgents("GrokBuild"), only Cursor
 %   and Grok Build are set up (each one found): the installer's "configure" is not run.
 %
+%   Skills lists: chosenMatlabSkills.md keeps your choices, one table per toolkit
+%   with a Use column (Yes / No) per skill group, the releases, and in the main list
+%   a change history (new releases, groups and skills). A project list builds on the
+%   main list: its groups are shown ticked and locked, and you tick extra groups for
+%   the project. To edit the list by hand instead of in the window, set Use, then run
+%   registerMatlabSkills(Choose=false). With Source="github", if a newer toolkit
+%   release is out, it offers to run SETUPMATLABAGENTS instead. GitHub allows 60
+%   unauthenticated API requests per hour; one GitHub read uses 4.
+%
 %   When Claude Code or Codex skills are set up as well as Cursor's, a note says the
 %   skills might appear twice in Cursor, which can also load .claude/skills and
 %   .codex/skills.
@@ -78,7 +88,7 @@ function varargout = registerMatlabSkills(opts)
 %                         Default: true.
 %     ShowBanner          Print the title banner. Default: true.
 %
-%   See also CHOOSEMATLABSKILLS, SETUPMATLABAGENTS.
+%   See also SETUPMATLABAGENTS.
 
 arguments
     opts.Scope (1,1) string {mustBeMember(opts.Scope, ["", "user", "project"])} = ""
@@ -147,8 +157,8 @@ end
 result = emptyResult(opts.Scope, agents, root);
 
 % ---------------------------------------------------------------- choose
-chosen = chooseMatlabSkills(Scope=opts.Scope, ProjectFolder=opts.ProjectFolder, Choose=opts.Choose, ...
-    Source=opts.Source, ActionLabel="Register these skills");
+chosen = skills.choose(Scope=opts.Scope, ProjectFolder=opts.ProjectFolder, Choose=opts.Choose, ...
+    Source=opts.Source);
 if chosen.ranSetup
     printInfo("Setup ran instead (a toolkit needed installing or updating). It sets up the");
     printInfo("skills when it finishes; otherwise run this again.");

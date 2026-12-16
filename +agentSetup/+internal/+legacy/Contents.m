@@ -11,5 +11,5 @@
 %     claudeMatlabSkills.md / cursorMatlabSkills.md (mergeOldLists).
 %
 % To drop this support, delete this folder and the calls to legacy.* in
-% setupMatlabAgents.m, registerMatlabSkills.m and chooseMatlabSkills.m (search for
+% setupMatlabAgents.m, registerMatlabSkills.m and +skills/choose.m (search for
 % "legacy."), and tests/unit/LegacyTest.m.

@@ -4,9 +4,9 @@ import agentSetup.internal.*
 import agentSetup.internal.util.*
 api = "https://api.github.com/repos/matlab/" + kit.repo;
 jsonOpts = weboptions("ContentType", "json", "Timeout", 30, ...
-    "HeaderFields", {'User-Agent', 'MATLAB-chooseMatlabSkills'; 'Accept', 'application/vnd.github+json'});
+    "HeaderFields", {'User-Agent', 'MATLAB-registerMatlabSkills'; 'Accept', 'application/vnd.github+json'});
 textOpts = weboptions("ContentType", "text", "Timeout", 30, ...
-    "HeaderFields", {'User-Agent', 'MATLAB-chooseMatlabSkills'});
+    "HeaderFields", {'User-Agent', 'MATLAB-registerMatlabSkills'});
 
 rel = webread(api + "/releases/latest", jsonOpts);
 kit.tag = string(rel.tag_name);

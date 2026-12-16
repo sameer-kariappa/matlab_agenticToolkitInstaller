@@ -14,7 +14,7 @@ classdef ImportsTest < matlab.unittest.TestCase
             root = ImportsTest.repoRoot();
             d = dir(fullfile(root, "+agentSetup", "**", "*.m"));
             d = d(~strcmp({d.name}, 'Contents.m'));
-            files = [fullfile(root, ["setupMatlabAgents.m", "registerMatlabSkills.m", "chooseMatlabSkills.m"]), ...
+            files = [fullfile(root, ["setupMatlabAgents.m", "registerMatlabSkills.m"]), ...
                 string(fullfile({d.folder}, {d.name}))];
             names = erase(extractAfter(files, strlength(root) + 1), ["+agentSetup", "+internal", "+", ".m"]);
             names = matlab.lang.makeValidName(strip(replace(names, ["/", "\"], "_"), "_"));
