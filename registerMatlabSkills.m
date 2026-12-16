@@ -26,6 +26,9 @@ function varargout = registerMatlabSkills(opts)
 %        copies the skills into ~/.claude/skills, ~/.codex/skills and
 %        ~/.copilot/skills (each marked .mathworks-managed) and registers the MATLAB
 %        MCP server. Agents you install later are set up the next time this runs.
+%        When no skill group is chosen at all (no Simulink and nothing ticked),
+%        configure is not run: it would add model-based-design-core anyway. Those
+%        agents then keep their current skills and MCP entry.
 %     4  Cursor (not supported by the installer yet), when it is found on this
 %        computer: copies the same skills into ~/.cursor/skills, each marked with an
 %        empty .mathworks-managed file, exactly as the installer marks its own
@@ -193,7 +196,16 @@ if opts.Scope == "project"
 end
 
 % ---------------------------------------------------------------- 2 installer agents
-if useInstaller
+if useInstaller && isempty(instGroups)
+    % With no skill group, the installer's configure still adds its required group
+    % (model-based-design-core), even without Simulink. So it is not run at all.
+    fprintf("\n  MathWorks Agentic Toolkit Installer: configure\n");
+    printWarn("No skill groups chosen: the installer's configure was not run, because it would add");
+    printWarn("the Model-Based Design Core skills anyway. Claude Code, Codex and GitHub Copilot keep");
+    printWarn("their current skills and MATLAB MCP server entry (none, on a first setup). Choose at");
+    printWarn("least one skill group with registerMatlabSkills to set them up.");
+    result.installer = "not run: no skill groups chosen";
+elseif useInstaller
     result.installer = configureWithInstaller(instGroups, opts.Scope, root);
 else
     fprintf("\n");
