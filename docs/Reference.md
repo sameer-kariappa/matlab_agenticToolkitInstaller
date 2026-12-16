@@ -116,7 +116,7 @@ registerMatlabSkills(Name=Value)
 |------|-------------|
 | `setupMatlabAgents.m` | Install or update the toolkits and set up all your agents. |
 | `registerMatlabSkills.m` | Set up skill groups for all agents, at user or project scope. |
-| `+agentSetup/` | The code these three scripts use. Keep it in the same folder as the scripts. |
-| `tests/` | Tests: `addpath("tests")`, then `runAgentSetupTests`. They change nothing outside temporary folders. |
+| `+agentSetup/` | The code these two scripts use. Keep it in the same folder as the scripts. |
+| `tests/` | Tests: `addpath("tests")`, then `runAgentSetupTests`. They change nothing outside temporary folders. In the GitHub repository only: the release download leaves out `tests/` and `.github/`. |
 
 To add support for another agent, see [Add an Agent](Add-an-Agent.md).

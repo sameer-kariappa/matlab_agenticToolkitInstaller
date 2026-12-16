@@ -9,6 +9,9 @@ another agent (for example Devin) means adding one class. The steps that set up
 the MCP server, copy the skills, run the tests and print the summary loop over
 the agents, so they need no change.
 
+Work in a clone of the GitHub repository: the release download leaves out the
+tests (`tests/`) and the CI workflow (`.github/`).
+
 Add an agent here only if the installer does not support it. When the installer
 supports an agent, its `configure` sets it up: remove the agent's class from
 `list.m` instead.

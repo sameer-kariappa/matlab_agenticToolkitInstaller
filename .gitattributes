@@ -1,0 +1,5 @@
+# Left out of the release download (GitHub's "Source code" zip and tar.gz):
+# the tests and the CI workflow are for working on these scripts, not for using them.
+/tests export-ignore
+/.github export-ignore
+/.gitattributes export-ignore
