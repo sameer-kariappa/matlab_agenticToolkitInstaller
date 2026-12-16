@@ -44,6 +44,11 @@ As in the Agentic Toolkit Installer, only the groups a toolkit marks as required
 be cleared in the window: Model-Based Design Core (`model-based-design-core`), when Simulink is installed.
 MATLAB Core (`matlab-core`) is an ordinary choice. If it was set up before, it stays chosen.
 
+Without Simulink, choose at least one skill group. When no group is chosen at all, `registerMatlabSkills`
+does not run the installer's `configure`, because `configure` would add the Model-Based Design Core skills
+anyway. Claude Code, Codex, and GitHub Copilot then keep their current skills and MATLAB MCP server entry; on a
+first setup, they get neither until you choose a group.
+
 <img src="registerSkillsApp.png" alt="Skill group selection window opened by registerMatlabSkills" width="700">
 
 The window lists the skill groups of both toolkits in one scrolling list, with a heading for each toolkit and the

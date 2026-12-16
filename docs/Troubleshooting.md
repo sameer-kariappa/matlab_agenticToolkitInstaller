@@ -16,7 +16,7 @@
 | The agent does not see the MATLAB tools | Restart your agent after setup. In Cursor, check that the `matlab` MCP server is enabled in Cursor Settings. In Claude Code, run `claude mcp list`. |
 | Setup stops in step 4 because of a previous installation | Run the installer once yourself in a terminal, then run `setupMatlabAgents` again with `SkipInstall=true`. See [Upgrade from a Previous Installation](Update-and-Uninstall.md#upgrade-from-a-previous-installation). |
 | Skills from an update are missing | Run `registerMatlabSkills` again, and run `registerMatlabSkills(Scope="project")` in projects with project-scope skill groups. |
-| An agent has no MATLAB skills or MCP server | Only installed agents are set up. If you installed the agent after setup, run `registerMatlabSkills(Choose=false)` or `setupMatlabAgents()` again. If it is installed, check that its command (`claude`, `codex`, `copilot`, or `cursor`) runs in a terminal. |
+| An agent has no MATLAB skills or MCP server | Without Simulink, choose at least one skill group with `registerMatlabSkills`: with none, the installer's `configure` is not run. Only installed agents are set up. If you installed the agent after setup, run `registerMatlabSkills(Choose=false)` or `setupMatlabAgents()` again. If it is installed, check that its command (`claude`, `codex`, `copilot`, or `cursor`) runs in a terminal. |
 | macOS blocks the MATLAB MCP Server | Gatekeeper quarantine. Setup clears it; if it comes back, run `xattr -d com.apple.quarantine "<storage folder>/bin/matlab-mcp-server"`. See [Where the Toolkits Are Installed](Reference.md#where-the-toolkits-are-installed). |
 | Tool calls time out | Increase the MCP tool timeout in your agent's settings. See [Tool Timeout](Agents-and-MCP.md#tool-timeout). |
 | The agent lists the `matlab` server twice | The server is registered at more than one scope, or an entry from a previous installation remains. Keep one `matlab` entry. |
@@ -37,6 +37,10 @@
 - Checking for the latest releases uses the GitHub API, which allows 60 unauthenticated requests per hour.
   Each check uses 4 requests. If a check fails, `registerMatlabSkills` uses the installed toolkits instead.
 - MCP servers are registered at user scope only, as in the Agentic Toolkit Installer.
+- The installer's `configure` always adds the Model-Based Design Core skills, even without Simulink. So when
+  no skill group is chosen at all, `registerMatlabSkills` does not run it, and Claude Code, Codex, and GitHub
+  Copilot keep their current skills and MCP server entry. See
+  [Register MATLAB and Simulink Skills](Register-MATLAB-and-Simulink-Skills.md#choose-skill-groups-for-all-projects).
 - `setupMatlabAgents` cannot set MATLAB MCP Server arguments such as `--matlab-display-mode`, because the
   installer has no non-interactive option for them yet.
 - The Agentic Toolkit Installer cannot remove a previous installation when it runs non-interactively.
