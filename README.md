@@ -81,7 +81,7 @@ setupMatlabAgents()
    Agentic Toolkit, and the MATLAB MCP Server.
 4. Adds the MATLAB MCP Server to Claude Code, Codex, GitHub Copilot, and Cursor.
 5. Registers the MATLAB and Simulink skills for every agent, and offers to open the skill group window so you
-   can choose more. See [MATLAB and Simulink Skills](docs/MATLAB-and-Simulink-Skills.md).
+   can choose more. See [Register MATLAB and Simulink Skills](docs/Register-MATLAB-and-Simulink-Skills.md).
 6. Runs tests and prints a summary.
 
 For each step in detail, see [How Setup Works](docs/Reference.md#how-setup-works).
@@ -166,7 +166,7 @@ To update these scripts, to upgrade from an older installation, or to uninstall,
 
 | Topic | Contents |
 |---|---|
-| [MATLAB and Simulink Skills](docs/MATLAB-and-Simulink-Skills.md) | Register skills with `registerMatlabSkills`, choose skill groups for all projects or one project, and where skills go |
+| [Register MATLAB and Simulink Skills](docs/Register-MATLAB-and-Simulink-Skills.md) | Register skills with `registerMatlabSkills`, choose skill groups for all projects or one project, and where skills go |
 | [Agents and the MATLAB MCP Server](docs/Agents-and-MCP.md) | Connect to a MATLAB session, Codex and GitHub Copilot settings, and tool timeouts |
 | [Update and Uninstall](docs/Update-and-Uninstall.md) | Update the toolkits and these scripts, upgrade from a previous installation, and uninstall |
 | [Reference](docs/Reference.md) | How setup works, where the toolkits are installed, options, and files |

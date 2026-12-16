@@ -1,4 +1,4 @@
-# MATLAB and Simulink Skills
+# Register MATLAB and Simulink Skills
 
 [Back to the README](../README.md)
 

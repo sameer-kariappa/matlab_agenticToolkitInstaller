@@ -21,7 +21,7 @@
    installed) plus any groups you chose earlier. It runs the installer's `configure`, which sets up the skills
    and the MATLAB MCP Server for every Claude Code, Codex, and GitHub Copilot installation it finds, and copies
    the same skills for Cursor when Cursor is installed. For details, see
-   [MATLAB and Simulink Skills](MATLAB-and-Simulink-Skills.md#where-skills-go).
+   [Register MATLAB and Simulink Skills](Register-MATLAB-and-Simulink-Skills.md#where-skills-go).
 5. Runs checks, prints a summary, and offers to run `registerMatlabSkills`.
 
 Every agent is set up only if it is installed on this computer. The installer skips the agents it does not
