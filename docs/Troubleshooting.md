@@ -12,7 +12,7 @@
 | `shareMATLABSession`, `satk_doctor`, or the MCP tools fail with "Undefined function" | Restart MATLAB after setup, so that the toolboxes the installer added are on the path. If the problem continues, the installer did not find MATLAB: see the next row. |
 | Setup warns that the installer output does not show `Installing toolkits for R20xx`, or the output shows `Unable to find MATLAB` | The installer did not find MATLAB, so it installed no MATLAB toolboxes. Run `setupMatlabAgents(MatlabRoot="<matlabroot>")` with your MATLAB installation folder, not its `bin` folder. |
 | `setupMatlabAgents` or `registerMatlabSkills` is "Undefined" | MATLAB is not in the folder that contains these scripts. Change to that folder, or add it to the MATLAB path. See [Update These Scripts](Update-and-Uninstall.md#update-these-scripts). |
-| A tool call fails with `no valid MATLAB environments found` | No MATLAB session is shared, and the MCP server cannot find MATLAB to start one. This is common on macOS. Run `shareMATLABSession()` in MATLAB first. The Cursor entry that setup adds includes `--matlab-root`; for other agents, add `--matlab-root=<matlabroot>` to the `matlab` server arguments (the next `setupMatlabAgents` run replaces that entry), then restart the agent. |
+| A tool call fails with `no valid MATLAB environments found` | No MATLAB session is shared, and the MCP server cannot find MATLAB to start one. This is common on macOS. Run `shareMATLABSession()` in MATLAB first. See [How the MCP Server Entries Are Set Up](Agents-and-MCP.md#how-the-mcp-server-entries-are-set-up). |
 | The agent does not see the MATLAB tools | Restart your agent after setup. In Cursor, check that the `matlab` MCP server is enabled in Cursor Settings. In Claude Code, run `claude mcp list`. |
 | Setup stops in step 4 because of a previous installation | Run the installer once yourself in a terminal, then run `setupMatlabAgents` again with `SkipInstall=true`. See [Upgrade from a Previous Installation](Update-and-Uninstall.md#upgrade-from-a-previous-installation). |
 | Skills from an update are missing | Run `registerMatlabSkills` again, and run `registerMatlabSkills(Scope="project")` in projects with project-scope skill groups. |
@@ -31,14 +31,13 @@
   Cursor can also load `~/.claude/skills` and `~/.codex/skills`. To avoid this, turn off **Cursor Settings >
   Chat > Third-Party Imports > Include Third-Party Plugins, Skills, and Other Configs**. For details, see
   [Cursor skill directories](https://cursor.com/docs/skills#skill-directories).
-- The `matlab` MCP server entry that setup adds for Cursor loads the Simulink tools but not yet the MATLAB
-  desktop tools (`read_matlab_desktop`, `control_matlab_desktop`) that MATK-2026.12.a added. The installer's
-  entries for Claude Code, Codex, and GitHub Copilot load both.
 - The installer's `configure` sets up every supported agent it finds (Claude Code, Codex, GitHub Copilot). It
   cannot be limited to one of them.
 - Checking for the latest releases uses the GitHub API, which allows 60 unauthenticated requests per hour.
   Each check uses 4 requests. If a check fails, `registerMatlabSkills` uses the installed toolkits instead.
 - MCP servers are registered at user scope only, as in the Agentic Toolkit Installer.
+- `setupMatlabAgents` cannot set MATLAB MCP Server arguments such as `--matlab-display-mode`, because the
+  installer has no non-interactive option for them yet.
 - The Agentic Toolkit Installer cannot remove a previous installation when it runs non-interactively.
   `setupMatlabAgents` removes it from MATLAB first; if the installer still finds something, you run the
   installer once in a terminal. See

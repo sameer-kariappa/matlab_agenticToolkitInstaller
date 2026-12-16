@@ -3,12 +3,12 @@ function info = chooseMatlabSkills(opts)
 %
 %   chooseMatlabSkills()                        % your main list: ~/.agents/chosenMatlabSkills.md
 %   chooseMatlabSkills(Scope="project")         % extra groups for the current folder's project
-%   chooseMatlabSkills(Source="local")          % use the installed toolkits (no internet)
+%   chooseMatlabSkills(Source="github")         % compare with the latest releases on GitHub
 %   chooseMatlabSkills(Choose=false)            % refresh only, no checkbox window
 %   info = chooseMatlabSkills(...)              % info.saved: false if the window was cancelled
 %
 %   Usually run for you by REGISTERMATLABSKILLS, which then sets up the chosen groups
-%   (plus the core groups) for your coding agents: through the MathWorks installer for
+%   (plus the required groups) for your coding agents: through the MathWorks installer for
 %   Claude Code, Codex and GitHub Copilot, and as marked copies in .cursor/skills for
 %   Cursor.
 %
@@ -27,49 +27,54 @@ function info = chooseMatlabSkills(opts)
 %   What it does:
 %     1  Reads the Yes/No group choices already in the list, so they survive
 %        the update, and the skill names it listed (to report what changed).
-%     2  For the MATLAB Agentic Toolkit (MATK) and the Simulink Agentic Toolkit (SATK):
-%          - asks GitHub for the latest release (tag and release date),
-%          - reads that release's manifest.yaml (skill group names, core groups),
-%          - lists every skills-catalog/<group>/<skill>/SKILL.md in that release.
-%        If GitHub cannot be reached it falls back to the installed toolkits.
-%     3  Compares the latest release with the version installed on this computer.
-%        If a toolkit is not installed or a newer release is out, it says so and
-%        offers to run SETUPMATLABAGENTS instead (for the agents you set up last
-%        time), which comes back here when it finishes.
+%     2  For the MATLAB Agentic Toolkit (MATK) and the Simulink Agentic Toolkit (SATK),
+%        reads the installed toolkit on this computer (Source="local", the default):
+%          - its version, from the installer's state.yaml,
+%          - its manifest.yaml (skill group names, required groups),
+%          - every skills-catalog/<group>/<skill>/SKILL.md.
+%        GitHub is asked only when a toolkit's local files are missing. It does not
+%        check for updates: SETUPMATLABAGENTS does that, and a warning says so.
+%        Source="github" instead reads the latest release on GitHub.
+%     3  With Source="github" only: compares the latest release with the installed
+%        version. If a toolkit is not installed or a newer release is out, it says
+%        so and offers to run SETUPMATLABAGENTS, which comes back here when it
+%        finishes.
 %     4  Opens a window with one checkbox per skill group (a section per toolkit),
 %        listing the skills in each group. Groups already set to Yes start
 %        ticked. The main button keeps the ticked groups as Yes and the others
 %        as No; Cancel (or closing the window) keeps the choices as they were.
 %     5  Writes chosenMatlabSkills.md:
-%          - a release table (latest, release date, installed, status),
-%          - the core groups (matlab-core, model-based-design-core), marked
-%            "Yes (global)" because the setup scripts add them for every project,
+%          - a release table (release, installed, status),
+%          - the required groups (those the toolkit marks required, such as
+%            model-based-design-core), marked "Yes (global)" because the setup
+%            scripts add them for every project,
 %          - one table per toolkit: one row per skill group, listing the skills
 %            in it, with a Use column (Yes / No) for the whole group. You can
 %            still edit this column by hand instead of using the window.
 %          - in the main list, a "Change history" section at the bottom (newest
 %            first): an entry is added when a new MATK or SATK release appears, or
 %            when skill groups or skills were added or removed since the last
-%            update. Offline runs (Source="local") add nothing.
+%            update.
 %
 %   Name-Value options:
 %     Scope          "user" (default: the main list) | "project"
 %     ProjectFolder  The project for Scope="project". Default: the current folder.
-%     Source         "github" (default) or "local".
+%     Source         "local" (default): the installed toolkits. "github": the latest
+%                    releases on GitHub.
 %     Choose         true: open the checkbox window (default when the MATLAB
 %                    desktop is running). false: keep the choices in the file.
 %     ActionLabel    Label of the window's main button. When given (REGISTERMATLABSKILLS
 %                    uses "Register these skills"), the button is always enabled.
 %                    Default: "Save selections", enabled once something changes.
 %
-%   GitHub allows 60 unauthenticated API requests per hour; one update uses 4.
+%   GitHub allows 60 unauthenticated API requests per hour; one GitHub read uses 4.
 %
 %   See also REGISTERMATLABSKILLS, SETUPMATLABAGENTS.
 
 arguments
     opts.Scope (1,1) string {mustBeMember(opts.Scope, ["user", "project"])} = "user"
     opts.ProjectFolder (1,1) string = string(pwd)
-    opts.Source (1,1) string {mustBeMember(opts.Source, ["github", "local"])} = "github"
+    opts.Source (1,1) string {mustBeMember(opts.Source, ["github", "local"])} = "local"
     opts.Choose (1,1) logical = usejava("desktop")
     opts.ActionLabel (1,1) string = ""
 end
@@ -147,7 +152,8 @@ else
 end
 
 %% ---------------------------------------------------------------- 2. Releases + skills
-printStep(2, "Get the latest releases and their skills");
+printStep(2, ternary(opts.Source == "local", "Read the installed toolkits and their skills", ...
+    "Get the latest releases and their skills"));
 toolkitsRoot = findToolkitsRoot();
 printKV("Installed toolkits", ternary(toolkitsRoot == "", "(not found)", toolkitsRoot));
 installed = readInstalledVersions(toolkitsRoot);
@@ -157,21 +163,22 @@ for k = 1:numel(kits)
     kit = kits(k);
     kit.installed = "";
     if isKey(installed, kit.repo), kit.installed = installed(kit.repo); end
-    fetched = false;
-    if ~useLocal
+    if useLocal && hasLocal(kit, toolkitsRoot)
+        kit = readLocal(kit, toolkitsRoot);
+    else
+        if useLocal
+            printInfo("Not installed on this computer: reading the latest release on GitHub instead.");
+        end
         try
             kit = fetchFromGitHub(kit);
-            fetched = true;
         catch err
             printWarn("GitHub request failed: " + err.message);
             printInfo("Falling back to the installed copy.");
+            kit = readLocal(kit, toolkitsRoot);
         end
     end
-    if ~fetched
-        kit = readLocal(kit, toolkitsRoot);
-    end
     printKV("    Release", kit.tag);
-    printKV("    Released", kit.date);
+    if kit.date ~= "", printKV("    Released", kit.date); end
     printKV("    Installed", ternary(kit.installed == "", "(not installed)", kit.installed));
     printKV("    Skills", sprintf("%d in %d groups", size(kit.skills, 1), numel(kit.groups)));
     kitsOut(k) = kit; %#ok<AGROW>
@@ -179,13 +186,16 @@ end
 kits = kitsOut;
 
 %% ---------------------------------------------------------------- 3. Compare
-printStep(3, "Compare with the installed versions");
+printStep(3, ternary(useLocal, "Installed versions", "Compare with the installed versions"));
 for k = 1:numel(kits)
     kits(k).status = releaseStatus(kits(k));
     printKV(kits(k).short, kits(k).status);
 end
+if useLocal
+    printWarn("To update the toolkits, run " + setupName + ".");
+end
 needSetup = startsWith([kits.status], ["Not installed", "Update available"]);
-if any(needSetup)
+if any(needSetup) && ~useLocal
     problems = strings(1, 0);
     for k = find(needSetup)
         if kits(k).installed == ""
@@ -223,7 +233,8 @@ if opts.Choose
         "intro", ternary(isProject, "Groups from your main list are always included (ticked and locked). " + ...
         "Tick any extra groups this project needs.", ...
         "Select the MATLAB and Simulink skills you expect to use as part of your work."), ...
-        "action", opts.ActionLabel);
+        "action", opts.ActionLabel, ...
+        "warning", ternary(useLocal, "To update the toolkits, run " + setupName + ".", ""));
     [choices, saved] = chooseGroups(kits, choices, old, base, win);
     if saved
         printOK("Choices saved from the window.");
@@ -247,7 +258,7 @@ if isProject && ~isfile(skillsFile)
         printInfo(ternary(saved, "No extra groups ticked", "Window cancelled") + ...
             ": no project list created, the project uses the main list only.");
         fprintf("\n");
-        printOK("Done. registerMatlabSkills(Scope=""project"") sets up the core groups for this project.");
+        printOK("Done. registerMatlabSkills(Scope=""project"") sets up the required groups for this project.");
         fprintf("\n");
         info.saved = saved;
         info.releases = rmfield(kits, "skills");
@@ -376,6 +387,11 @@ kit.source = "GitHub";
 printOK(sprintf("Read manifest.yaml and %d SKILL.md files from the release.", size(kit.skills, 1)));
 end
 
+function tf = hasLocal(kit, toolkitsRoot)
+% True when the installed toolkit has what the window needs: its manifest.yaml.
+tf = toolkitsRoot ~= "" && isfile(fullfile(toolkitsRoot, kit.repo, "manifest.yaml"));
+end
+
 function kit = readLocal(kit, toolkitsRoot)
 % Same information from the toolkit the installer put on this computer.
 root = fullfile(toolkitsRoot, kit.repo);
@@ -384,7 +400,7 @@ if toolkitsRoot == "" || ~isfolder(root)
         "No internet and no installed %s found. Run setupMatlabAgents first.", kit.short);
 end
 kit.tag = ternary(kit.installed == "", "(unknown)", kit.installed);
-kit.date = "(offline: not known)";
+kit.date = "";                         % not in the installed files
 kit.url = "https://github.com/matlab/" + kit.repo + "/releases";
 kit.groups = parseManifest(fileread(fullfile(root, "manifest.yaml")));
 files = dir(fullfile(root, "skills-catalog", "*", "*", "SKILL.md"));
@@ -425,11 +441,6 @@ for k = 1:numel(lines)
     t = regexp(ln, "^\s+display-name:\s*""?([^""]*)""?", "tokens", "once");
     if ~isempty(t), groups(end).display = string(t{1}); end
     if ~isempty(regexp(ln, "^\s+required:\s*true", "once")), groups(end).required = true; end
-end
-% The core groups are always set up by these scripts (registerMatlabSkills), even
-% where the toolkit marks them optional: MATK-2026.12.a made matlab-core optional.
-for k = find(ismember([groups.name], ["matlab-core", "model-based-design-core"]))
-    groups(k).required = true;
 end
 end
 
@@ -477,7 +488,7 @@ function s = releaseStatus(kit)
 if kit.installed == ""
     s = "Not installed: run setupMatlabAgents";
 elseif kit.source ~= "GitHub"
-    s = "Offline: could not check for updates";
+    s = "Installed";
 elseif kit.installed == kit.tag
     s = "Up to date";
 else
@@ -527,7 +538,12 @@ for ln = splitlines(string(fileread(file))).'
     oldSkills = [oldSkills, lower(rowKit + "/" + skills.')]; %#ok<AGROW>
     grp = erase(cells(1 + isGlobal), ["*", "`"]);
     old.items = [old.items, upper(rowKit) + "/" + grp + "/" + skills.'];
-    if isGlobal, continue; end
+    if isGlobal
+        % A group listed as global (required) stays Yes if the toolkit no longer marks
+        % it required, as MATK-2026.12.a did for matlab-core.
+        if ~isKey(choices, choiceKey(rowKit, grp)), choices(choiceKey(rowKit, grp)) = "Yes"; end
+        continue
+    end
     isOldSkillRow = numel(cells) == 3 && ~contains(cells(2), ",") && ~contains(cells(2), "all skills") ...
         && ~startsWith(cells(1), "**");
     if isOldSkillRow, continue; end   % old format: one row per skill, no group choice
@@ -574,8 +590,8 @@ end
 function E = changeEntry(kits, old, hasHistory)
 % New change-history entry (lines), or empty when no release, group or skill changed.
 E = strings(0, 1);
-if any([kits.source] ~= "GitHub")
-    printInfo("Offline (installed copy): the change history is only updated from GitHub data.");
+if any(startsWith([kits.tag], "("))
+    printInfo("A toolkit version is not known: the change history is not updated.");
     return
 end
 isBaseline = ~hasHistory || isempty(old.items);
@@ -589,7 +605,7 @@ for k = 1:numel(kits)
     if isKey(old.tags, char(kt.short)), prevTag = string(old.tags(char(kt.short))); end
 
     if isBaseline
-        E(end+1, 1) = sprintf("#### %s: %s (released %s)", kt.short, kt.tag, kt.date); %#ok<AGROW>
+        E(end+1, 1) = sprintf("#### %s: %s%s", kt.short, kt.tag, releasedText(kt)); %#ok<AGROW>
         E(end+1, 1) = sprintf("- Baseline: %d skill groups, %d skills.", numel(unique(kt.skills(:, 1))), size(kt.skills, 1)); %#ok<AGROW>
         E(end+1, 1) = ""; %#ok<AGROW>
         headline(end+1) = kt.tag; %#ok<AGROW>
@@ -606,7 +622,7 @@ for k = 1:numel(kits)
     end
 
     if tagChanged
-        E(end+1, 1) = sprintf("#### %s: %s -> %s (released %s)", kt.short, prevTag, kt.tag, kt.date); %#ok<AGROW>
+        E(end+1, 1) = sprintf("#### %s: %s -> %s%s", kt.short, prevTag, kt.tag, releasedText(kt)); %#ok<AGROW>
         headline(end+1) = kt.tag; %#ok<AGROW>
     else
         E(end+1, 1) = sprintf("#### %s: %s (skills changed within the release)", kt.short, kt.tag); %#ok<AGROW>
@@ -633,6 +649,11 @@ for k = 1:numel(E)
     if E(k) ~= "", fprintf("      %s\n", E(k)); end
 end
 E = ["### " + stamp + ": " + ternary(isBaseline, "baseline ", "") + strjoin(headline, ", "); ""; E];
+end
+
+function s = releasedText(kit)
+% " (released <date>)" when the release date is known (GitHub reads only).
+s = ternary(kit.date == "", "", " (released " + kit.date + ")");
 end
 
 function g = groupsOf(items)
@@ -683,12 +704,12 @@ L(end+1) = "_Last updated: " + string(datetime("now", "Format", "yyyy-MM-dd HH:m
 L(end+1) = "";
 L(end+1) = "## Toolkit releases";
 L(end+1) = "";
-L(end+1) = "| Toolkit | Latest release | Released | Installed here | Status | Source |";
+L(end+1) = "| Toolkit | Release | Released | Installed here | Status | Source |";
 L(end+1) = "|---|---|---|---|---|---|";
 for k = 1:numel(kits)
     kt = kits(k);
     L(end+1) = sprintf("| %s (%s) | [%s](%s) | %s | %s | %s | %s |", kt.name, kt.short, kt.tag, kt.url, ...
-        kt.date, ternary(kt.installed == "", "-", kt.installed), kt.status, kt.source); %#ok<AGROW>
+        ternary(kt.date == "", "-", kt.date), ternary(kt.installed == "", "-", kt.installed), kt.status, kt.source); %#ok<AGROW>
 end
 if ~isempty(added) || ~isempty(removed)
     L(end+1) = "";
@@ -697,11 +718,11 @@ if ~isempty(added) || ~isempty(removed)
     if ~isempty(removed), L(end+1) = "- No longer in the release: " + strjoin("`" + removed + "`", ", "); end
 end
 
-% Core groups: added by the setup scripts at user level for every project.
+% Required groups: added by the setup scripts at user level for every project.
 L(end+1) = "";
 L(end+1) = "## Global skills (already included for every project)";
 L(end+1) = "";
-L(end+1) = "`setupMatlabAgents` and `registerMatlabSkills` always set up these core groups for every project and every agent. Nothing to edit here.";
+L(end+1) = "The toolkits mark these groups as required, so `setupMatlabAgents` and `registerMatlabSkills` always set them up for every project and every agent. Nothing to edit here.";
 L(end+1) = "";
 L(end+1) = "| Toolkit | Group | Skills | Use |";
 L(end+1) = "|---|---|---|---|";
@@ -760,7 +781,7 @@ end
 function [choices, saved] = chooseGroups(kits, choices, old, base, win)
 % One scrolling list with a section per toolkit, one checkbox per skill group
 % with its skills listed below.
-% Ticked = Yes. Core groups, and in a project list the main-list groups (base),
+% Ticked = Yes. Required groups, and in a project list the main-list groups (base),
 % are shown ticked and locked. The top shows each release and what changed since
 % the list was last written. win: title, intro text and action button label.
 fig = uifigure("Name", win.title, ...
@@ -768,15 +789,18 @@ fig = uifigure("Name", win.title, ...
 movegui(fig, "center");
 fig.CloseRequestFcn = @(f, ~) finish(f, "cancel");
 
-main = uigridlayout(fig, [5 1], "RowHeight", {"fit", "fit", "fit", "1x", "fit"});
+main = uigridlayout(fig, [6 1], "RowHeight", {"fit", "fit", "fit", "fit", "1x", "fit"});
 
-% Releases: one line per toolkit.
+% Releases: one line per toolkit, then the update warning (local reads).
 rel = strings(numel(kits), 1);
 for k = 1:numel(kits)
     kt = kits(k);
-    rel(k) = sprintf("%s  %s   released %s   (%s)", kt.short, kt.tag, kt.date, kt.status);
+    rel(k) = sprintf("%s  %s%s   (%s)", kt.short, kt.tag, releasedText(kt), kt.status);
 end
 uilabel(main, "Text", rel, "FontWeight", "bold", "WordWrap", "on", "Tag", "releases");
+uilabel(main, "Text", "WARNING: " + win.warning, "FontWeight", "bold", "FontColor", [0.75 0.35 0], ...
+    "WordWrap", "on", "Tag", "updateWarning", "Visible", ternary(win.warning == "", "off", "on"));
+if win.warning == "", main.RowHeight{2} = 0; end
 
 uilabel(main, "WordWrap", "on", "Text", win.intro);
 
@@ -793,13 +817,13 @@ infoBtn = uibutton(changeRow, "Text", char(9432), "FontSize", 16, "Tag", "change
 infoBtn.Layout.Column = 2;
 
 % One scrolling list: a large heading and a rule per toolkit, then its groups
-% (core groups first), indented under the heading.
+% (required groups first), indented under the heading.
 sections = cell(1, numel(kits));
 heights = {};
 for k = 1:numel(kits)
     kt = kits(k);
     groups = kt.groups(arrayfun(@(g) any(kt.skills(:, 1) == g.name), kt.groups));
-    [~, order] = sort(~[groups.required]);           % core groups first (sort is stable)
+    [~, order] = sort(~[groups.required]);           % required groups first (sort is stable)
     sections{k} = groups(order);
     if k > 1, heights{end+1} = 18; end %#ok<AGROW>  % space before the next toolkit
     heights = [heights, {"fit", 1}, repmat({"fit"}, 1, 2 * numel(sections{k}))]; %#ok<AGROW>
@@ -828,7 +852,7 @@ for k = 1:numel(kits)
         fromMain = isKey(base, choiceKey(kt.short, g.name));
         locked = g.required || fromMain;
         if g.required
-            label = label + "   core: always included";
+            label = label + "   required: always included";
         elseif fromMain
             label = label + "   from your main list (all projects)";
         end

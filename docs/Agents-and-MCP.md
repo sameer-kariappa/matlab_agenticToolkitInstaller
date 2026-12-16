@@ -5,6 +5,7 @@
 - [Connect to a MATLAB Session](#connect-to-a-matlab-session)
 - [Codex and GitHub Copilot](#codex-and-github-copilot)
 - [Tool Timeout](#tool-timeout)
+- [How the MCP Server Entries Are Set Up](#how-the-mcp-server-entries-are-set-up)
 
 ## Connect to a MATLAB Session
 
@@ -44,3 +45,23 @@ in the MATLAB Agentic Toolkit.
 
 Many MATLAB operations, such as simulations and test suites, take longer than the default tool timeout of some
 agents. If your agent has a tool timeout setting for MCP servers, increase it, for example to 600 seconds.
+
+## How the MCP Server Entries Are Set Up
+
+Every agent gets the same `matlab` MCP server entry:
+
+- For Claude Code, Codex, and GitHub Copilot, the Agentic Toolkit Installer's `configure` writes the entry.
+  `configure` runs every time `setupMatlabAgents` or `registerMatlabSkills` sets up skills, and it replaces the
+  `matlab` entry each time. Changes you make to that entry by hand are lost.
+- For Cursor, `setupMatlabAgents` builds the entry the same way, from the installer's `state.yaml`: the MATLAB MCP
+  Server, its tool files (`tools.json`), any server arguments recorded there, and `--disable-telemetry` when you
+  turned telemetry off.
+
+The entries do not include `--matlab-root`. Your agent connects to the MATLAB session you share with
+`shareMATLABSession()`, whatever its release. If no session is shared, the MCP server starts the first MATLAB it
+finds on the system path.
+
+The MATLAB MCP Server has more arguments, such as `--matlab-display-mode` and `--matlab-session-mode`. The
+installer asks for them only when you run it interactively in a terminal; `setupMatlabAgents` runs it
+non-interactively, so the server uses their defaults: MATLAB opens with its desktop, and the server connects to a
+shared session, or starts a new one if none is shared.
