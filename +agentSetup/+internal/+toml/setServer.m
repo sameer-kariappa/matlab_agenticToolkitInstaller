@@ -4,8 +4,8 @@ function [result, msg] = setServer(file, name, server, serverArgs)
 % earlier table of that name (and its sub-tables) is replaced; everything else in
 % the file is kept, and a backup is saved first. Returns "already", "added",
 % "updated" or "failed", and a message (the backup, or why it failed).
-import agentSetup.internal.util.*
 import agentSetup.internal.toml.*
+import agentSetup.internal.util.*
 msg = "";
 block = ["[mcp_servers." + name + "]"; "command = " + quote(server); ...
     "args = [" + strjoin(arrayfun(@quote, serverArgs), ", ") + "]"];

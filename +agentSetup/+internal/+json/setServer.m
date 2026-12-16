@@ -4,8 +4,8 @@ function [result, msg] = setServer(mcpFile, name, server, serverArgs)
 % entry is changed: the rest of the file is kept as it is, and a backup is saved
 % first. Returns "already", "added", "updated" or "failed", and a message (the
 % backup, or why it failed).
-import agentSetup.internal.util.*
 import agentSetup.internal.json.*
+import agentSetup.internal.util.*
 msg = "";
 entry = serverEntryText(server, serverArgs);
 key = """" + name + """: ";

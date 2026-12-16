@@ -86,6 +86,7 @@ end
 
 function info = chooseSkills(opts)
 % The work of chooseMatlabSkills; see its help.
+import agentSetup.internal.*
 import agentSetup.internal.util.*
 
 % These scripts need R2023a or later (Simulink Agentic Toolkit; readlines/writelines).
@@ -98,7 +99,7 @@ listName = "chosenMatlabSkills.md";
 home = homeFolder();
 mainFile = fullfile(home, agentDir, listName);
 here = string(fileparts(mfilename("fullpath")));
-mergeOldLists(mainFile, [fullfile(home, ".claude", "claudeMatlabSkills.md"), ...
+legacy.mergeOldLists(mainFile, [fullfile(home, ".claude", "claudeMatlabSkills.md"), ...
     fullfile(home, ".agents", "cursorMatlabSkills.md"), fullfile(here, "claudeMatlabSkills.md"), ...
     fullfile(here, "forCursor", "cursorMatlabSkills.md")]);
 [setupAgents, setupName] = agentsForSetup(home);   % setupMatlabAgents() or setupMatlabAgents("Cursor")
@@ -110,7 +111,7 @@ if isProject
     project = string(char(java.io.File(char(opts.ProjectFolder)).getCanonicalPath()));
     skillsFile = fullfile(project, agentDir, listName);
     [~, projectName] = fileparts(project);
-    mergeOldLists(skillsFile, [fullfile(project, ".claude", "claudeMatlabSkills.md"), ...
+    legacy.mergeOldLists(skillsFile, [fullfile(project, ".claude", "claudeMatlabSkills.md"), ...
         fullfile(project, ".agents", "cursorMatlabSkills.md")]);
 else
     skillsFile = mainFile;
@@ -136,13 +137,13 @@ kits = struct( ...
 
 %% ---------------------------------------------------------------- 1. Current choices
 printStep(1, "Read the current choices");
-[choices, oldSkills, old] = readChoices(skillsFile);
+[choices, oldSkills, old] = skills.readChoices(skillsFile);
 base = containers.Map();               % main-list Yes groups: locked in a project list
 if isProject
     for key = string(keys(choices))    % main-list groups are re-read below, not the project's own
         if choices(key) == "Main", remove(choices, key); end
     end
-    mainChoices = readChoices(mainFile);
+    mainChoices = skills.readChoices(mainFile);
     for key = string(keys(mainChoices))
         if mainChoices(key) == "Yes", base(key) = "Yes"; end
     end
@@ -283,7 +284,7 @@ writeList(skillsFile, kits, choices, added, removed, [entry; history], base, pro
 yesGroups = strings(1, 0);             % groups set to Yes, for the summary
 for k = 1:numel(kits)
     for g = [kits(k).groups.name]
-        key = choiceKey(kits(k).short, g);
+        key = skills.choiceKey(kits(k).short, g);
         if isKey(base, key) || getChoice(choices, kits(k).short, g) == "Yes", yesGroups(end+1) = g; end %#ok<AGROW>
     end
 end
@@ -314,47 +315,6 @@ if ispref("MatlabAgenticToolkits", "Agents")
     if ~isempty(saved) && all(saved == "Cursor"), agents = "Cursor"; end
 end
 call = ternary(isempty(agents), "setupMatlabAgents()", "setupMatlabAgents(""Cursor"")");
-end
-
-function mergeOldLists(target, oldFiles)
-% Lists from older versions (claudeMatlabSkills.md, cursorMatlabSkills.md) become
-% target (chosenMatlabSkills.md) the first time. The list with a change history is
-% the starting point, and a group is Yes if it was Yes in any of the old lists.
-% The old lists are then removed.
-import agentSetup.internal.util.*
-found = oldFiles(arrayfun(@isfile, oldFiles));
-if isfile(target) || isempty(found), return; end
-hasHistory = arrayfun(@(f) ~isempty(regexp(fileread(f), "\n### ", "once")), found);
-pick = find(hasHistory, 1);
-if isempty(pick), pick = 1; end
-start = found(pick);
-yes = strings(1, 0);
-for f = found
-    c = readChoices(f);
-    for key = string(keys(c))
-        if c(key) == "Yes", yes(end+1) = key; end %#ok<AGROW>
-    end
-end
-lines = splitlines(string(fileread(start)));
-kit = "";
-for i = 1:numel(lines)
-    ln = lines(i);
-    if ln == "## Change history", break; end
-    if startsWith(ln, "## ")
-        t = regexp(ln, "\((MATK|SATK)\)", "tokens", "once");
-        kit = ""; if ~isempty(t), kit = string(t{1}); end
-        continue
-    end
-    t = regexp(ln, "^\| \*\*([^*]+)\*\* \|.*\| No \|$", "tokens", "once");
-    if kit ~= "" && ~isempty(t) && any(yes == choiceKey(kit, t{1}))
-        lines(i) = regexprep(ln, "\| No \|$", "| Yes |");
-    end
-end
-if ~isfolder(fileparts(target)), mkdir(fileparts(target)); end
-writelines(lines, target);
-for f = found, delete(f); end
-printInfo("Merged your earlier skills list" + ternary(numel(found) > 1, "s", "") + " into " + target + ":");
-fprintf("      %s\n", found);
 end
 
 %% ======================================================================
@@ -510,63 +470,6 @@ end
 %% chosenMatlabSkills.md read / write
 %% ======================================================================
 
-function key = choiceKey(kit, group)
-key = char(lower(kit + "/" + group));
-end
-
-function [choices, oldSkills, old] = readChoices(file)
-% choices:   map "matk/group" -> "Yes" / "No", from the per-toolkit tables.
-% oldSkills: "matk/skill" for every skill the old list showed (used to report changes).
-% old:       what the old list showed, for the change history:
-%              old.items  "MATK/group/skill" for every skill (global groups included)
-%              old.tags   map "MATK" -> release tag in the old release table
-% Also reads the older one-row-per-skill format: only its group rows are kept.
-import agentSetup.internal.util.*
-choices = containers.Map();
-oldSkills = strings(1, 0);
-old = struct("items", strings(1, 0), "tags", containers.Map());
-if ~isfile(file), return; end
-kit = "";
-isGlobal = false;
-for ln = splitlines(string(fileread(file))).'
-    if ln == "## Change history", break; end    % the history holds no choices
-    tagTok = regexp(ln, "\((MATK|SATK)\)\s*\|\s*\[([^\]]+)\]", "tokens", "once");   % release table row
-    if ~isempty(tagTok), old.tags(char(tagTok(1))) = tagTok(2); continue; end
-    if startsWith(ln, "## ")
-        kit = string(regexp(ln, "\((MATK|SATK)\)", "tokens", "once"));
-        if isempty(kit), kit = ""; end
-        isGlobal = contains(ln, "Global");
-        continue
-    end
-    if (kit == "" && ~isGlobal) || ~startsWith(strtrim(ln), "|"), continue; end
-    cells = strtrim(split(strip(strtrim(ln), "|"), "|"));
-    if numel(cells) < 3 || startsWith(cells(1), "-") || any(cells(1) == ["Group", "Toolkit"]), continue; end
-    rowKit = kit;
-    if isGlobal, rowKit = cells(1); end
-    skillCell = regexprep(erase(cells(end-1), ["*", "`"]), "\(all skills[^)]*\)", "");   % old format group row
-    skills = strtrim(split(skillCell, ","));
-    skills = skills(skills ~= "");
-    oldSkills = [oldSkills, lower(rowKit + "/" + skills.')]; %#ok<AGROW>
-    grp = erase(cells(1 + isGlobal), ["*", "`"]);
-    old.items = [old.items, upper(rowKit) + "/" + grp + "/" + skills.'];
-    if isGlobal
-        % A group listed as global (required) stays Yes if the toolkit no longer marks
-        % it required, as MATK-2026.12.a did for matlab-core.
-        if ~isKey(choices, choiceKey(rowKit, grp)), choices(choiceKey(rowKit, grp)) = "Yes"; end
-        continue
-    end
-    isOldSkillRow = numel(cells) == 3 && ~contains(cells(2), ",") && ~contains(cells(2), "all skills") ...
-        && ~startsWith(cells(1), "**");
-    if isOldSkillRow, continue; end   % old format: one row per skill, no group choice
-    use = lower(cells(end));
-    if startsWith(use, "yes (main")       % project list: comes from the main list
-        choices(choiceKey(rowKit, grp)) = "Main";
-    else
-        choices(choiceKey(rowKit, grp)) = ternary(startsWith(use, "y"), "Yes", "No");
-    end
-end
-end
-
 function [added, removed] = diffSkills(kits, oldSkills)
 % Skills that are new since the last list, and skills that are no longer released.
 added = strings(1, 0);
@@ -689,6 +592,7 @@ end
 end
 
 function writeList(file, kits, choices, added, removed, history, base, projectName)
+import agentSetup.internal.*
 import agentSetup.internal.util.*
 isProject = projectName ~= "";
 L = strings(0, 1);
@@ -762,7 +666,7 @@ for k = 1:numel(kits)
         members = kt.skills(kt.skills(:, 1) == g.name, 2);
         if isempty(members), continue; end
         use = getChoice(choices, kt.short, g.name);
-        if isKey(base, choiceKey(kt.short, g.name)), use = "Yes (main list)"; end
+        if isKey(base, skills.choiceKey(kt.short, g.name)), use = "Yes (main list)"; end
         L(end+1) = sprintf("| **%s** | %s | %s |", g.name, strjoin(members, ", "), use); %#ok<AGROW>
     end
 end
@@ -798,6 +702,7 @@ function [choices, saved] = chooseGroups(kits, choices, old, base, win)
 % Ticked = Yes. Required groups, and in a project list the main-list groups (base),
 % are shown ticked and locked. The top shows each release and what changed since
 % the list was last written. win: title, intro text and action button label.
+import agentSetup.internal.*
 import agentSetup.internal.util.*
 fig = uifigure("Name", win.title, ...
     "Tag", "chooseMatlabSkills.chooser", "Position", [100 100 860 720]);
@@ -861,7 +766,7 @@ for k = 1:numel(kits)
         g = groups(i);
         members = kt.skills(kt.skills(:, 1) == g.name, 2);
         label = sprintf("%s   (%d skill%s)", g.name, numel(members), plural(numel(members)));
-        fromMain = isKey(base, choiceKey(kt.short, g.name));
+        fromMain = isKey(base, skills.choiceKey(kt.short, g.name));
         locked = g.required || fromMain;
         if g.required
             label = label + "   required: always included";
@@ -915,7 +820,7 @@ uiwait(fig);
 saved = isvalid(fig) && fig.UserData == "save";
 if saved
     for b = boxes
-        choices(choiceKey(b.kit, b.group)) = ternary(b.cb.Value, "Yes", "No");
+        choices(skills.choiceKey(b.kit, b.group)) = ternary(b.cb.Value, "Yes", "No");
     end
 end
 if isvalid(fig), delete(fig); end
@@ -970,6 +875,7 @@ end
 end
 
 function s = countText(n, what)
+import agentSetup.internal.util.*
 s = sprintf("%d %s%s", n, what, plural(n));
 end
 
@@ -979,6 +885,7 @@ uiresume(fig);
 end
 
 function c = getChoice(choices, kit, group)
-key = choiceKey(kit, group);
+import agentSetup.internal.*
+key = skills.choiceKey(kit, group);
 if isKey(choices, key), c = string(choices(key)); else, c = "No"; end
 end

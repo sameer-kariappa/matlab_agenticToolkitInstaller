@@ -96,6 +96,7 @@ end
 
 function result = registerSkills(opts)
 % The work of registerMatlabSkills; see its help.
+import agentSetup.internal.*
 import agentSetup.internal.util.*
 
 % These scripts need R2023a or later (Simulink Agentic Toolkit; readlines/writelines).
@@ -104,7 +105,7 @@ if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R
 end
 
 marker = ".mathworks-managed";                    % the installer's own marker: it takes these copies over
-oldMarkers = ".matlab-customInstaller-managed";   % marker of older versions of these scripts
+oldMarkers = legacy.oldSkillMarker();             % marker of older versions of these scripts
 listName = "chosenMatlabSkills.md";
 home = homeFolder();
 mainList = fullfile(home, ".agents", listName);
@@ -186,7 +187,7 @@ printOK(sprintf("%d group%s (required groups included): %d skill%s.", numel(grou
     size(wanted, 1), plural(size(wanted, 1))));
 
 % ---------------------------------------------------------------- 1 older setups
-cleanUpOldSetup(fullfile(root, [".agents", ".claude", ".cursor"], "skills"), toolkitsRoot);
+legacy.cleanUpOldSetup(fullfile(root, [".agents", ".claude", ".cursor"], "skills"), toolkitsRoot);
 
 % What goes into the target folders. User scope: everything wanted. Project scope:
 % the required groups plus the project's own extra groups, the same set the installer's
@@ -531,99 +532,6 @@ end
 %% ======================================================================
 %% Older setups
 %% ======================================================================
-
-function n = cleanUpOldSetup(folders, toolkitsRoot)
-% Remove what older versions of these scripts made: links that point into a
-% toolkit's skills-catalog, and copies marked .copied-by-setup. Never deletes
-% through a link and never touches anything else.
-import agentSetup.internal.util.*
-n = 0;
-for f = folders
-    if ~isfolder(f), continue; end
-    nHere = 0;
-    [links, ok] = listLinks(f);
-    if ~ok
-        printWarn("Could not list the links in " + f + ": old links there were not checked.");
-    end
-    linkNames = strings(1, 0);
-    for k = 1:size(links, 1)
-        [~, nm, ext] = fileparts(links(k, 1));
-        linkNames(end+1) = nm + ext; %#ok<AGROW>
-        if isOurLink(links(k, 1), links(k, 2), toolkitsRoot)
-            removeLink(links(k, 1));
-            nHere = nHere + 1;
-        end
-    end
-    for d = dir(f).'
-        if d.isdir && ~startsWith(d.name, ".") && ~any(strcmpi(linkNames, d.name)) && ...
-                isfile(fullfile(f, d.name, ".copied-by-setup"))
-            rmdir(fullfile(f, d.name), "s");
-            nHere = nHere + 1;
-        end
-    end
-    if nHere > 0
-        printInfo(sprintf("Removed %d skill link%s made by an earlier version of this setup from %s.", ...
-            nHere, plural(nHere), f));
-    end
-    n = n + nHere;
-end
-end
-
-function tf = isOurLink(p, target, toolkitsRoot)
-% A link made by these scripts: it points into a toolkit's skills-catalog.
-import agentSetup.internal.util.*
-t = tidyPath(target);
-tf = contains(t, "skills-catalog") && ...
-    (startsWith(t, tidyPath(toolkitsRoot), "IgnoreCase", ispc) || ~isfolder(p));
-end
-
-function [links, ok] = listLinks(folder)
-% [path, target] of every link (symlink or junction, even a broken one) directly
-% in folder, from ONE outside call. ok is false when the call itself failed.
-links = strings(0, 2);
-if ~isfolder(folder), ok = true; return; end
-if ispc
-    lit = replace(string(folder), "'", "''");
-    cmd = "powershell -NoProfile -NonInteractive -Command ""Get-ChildItem -LiteralPath '" + lit + ...
-        "' -Force -ErrorAction SilentlyContinue | Where-Object { $_.LinkType } | ForEach-Object { $_.FullName + [char]9 + ($_.Target -join ';') }""";
-else
-    % macOS / Linux: ask Java directly (no shell: zsh fails on globs that match nothing).
-    ok = true;
-    try
-        files = java.io.File(char(folder)).listFiles();
-        for k = 1:numel(files)
-            jp = files(k).toPath();
-            if java.nio.file.Files.isSymbolicLink(jp)
-                links(end+1, :) = [string(files(k).getPath()), ...
-                    string(java.nio.file.Files.readSymbolicLink(jp).toString())]; %#ok<AGROW>
-            end
-        end
-    catch
-        ok = false;
-    end
-    return
-end
-[st, out] = system(char(cmd));
-ok = st == 0;
-if ~ok, return; end
-for ln = splitlines(strtrim(string(out))).'
-    parts = split(ln, char(9));
-    if numel(parts) == 2
-        t = extractBefore(parts(2) + ";", ";");              % first target only
-        t = regexprep(t, "^\\\\\?\?\\", "");                % junctions: drop the \??\ prefix
-        links(end+1, :) = [parts(1), t]; %#ok<AGROW>
-    end
-end
-end
-
-function removeLink(p)
-% Removes only the link itself, never the files it points to.
-if ispc
-    [~, ~] = system(sprintf('rmdir %s', q(p)));
-else
-    [~, ~] = system(sprintf('rm %s', q(p)));
-end
-end
 
 %% ======================================================================
 %% Skills list

@@ -1,5 +1,6 @@
 classdef ImportsTest < matlab.unittest.TestCase
-    % Static check: every function that calls a namespace function imports it.
+    % Static check of every script and namespace file: each function imports the
+    % namespace functions it calls, and no variable hides a namespace it calls into.
     % Functions in a namespace, and local functions in the scripts, each need their
     % own import line (an import does not carry over to the next local function),
     % and a missing one only fails when that line runs.
@@ -10,8 +11,9 @@ classdef ImportsTest < matlab.unittest.TestCase
 
     methods (Static)
         function files = codeFiles()
-            root = fileparts(fileparts(fileparts(mfilename("fullpath"))));
+            root = ImportsTest.repoRoot();
             d = dir(fullfile(root, "+agentSetup", "**", "*.m"));
+            d = d(~strcmp({d.name}, 'Contents.m'));
             files = [fullfile(root, ["setupMatlabAgents.m", "registerMatlabSkills.m", "chooseMatlabSkills.m"]), ...
                 string(fullfile({d.folder}, {d.name}))];
             names = erase(extractAfter(files, strlength(root) + 1), ["+agentSetup", "+internal", "+", ".m"]);
@@ -19,38 +21,101 @@ classdef ImportsTest < matlab.unittest.TestCase
             files = cell2struct(cellstr(files), cellstr(names), 2);
         end
 
-        function names = utilNames()
-            root = fileparts(fileparts(fileparts(mfilename("fullpath"))));
-            d = dir(fullfile(root, "+agentSetup", "+internal", "+util", "*.m"));
-            [~, names] = fileparts(string({d.name}));
+        function root = repoRoot()
+            root = string(fileparts(fileparts(fileparts(mfilename("fullpath")))));
+        end
+
+        function out = codeOnly(line)
+            % line without its comment, and with the text inside strings blanked, so
+            % that a "%" in a string such as 'rm %s' does not hide the rest of the line.
+            c = char(line);
+            keep = true(size(c));
+            inString = '';
+            prev = ' ';
+            k = 1;
+            while k <= numel(c)
+                ch = c(k);
+                if ~isempty(inString)
+                    if ch == inString
+                        if k < numel(c) && c(k + 1) == inString    % doubled quote inside the string
+                            keep(k:k+1) = false;
+                            k = k + 2;
+                            continue
+                        end
+                        inString = '';
+                    else
+                        keep(k) = false;
+                    end
+                elseif ch == '%'
+                    keep(k:end) = false;
+                    break
+                elseif ch == '"' || (ch == '''' && ~(isstrprop(prev, "alphanum") || any(prev == '_)]}.''')))
+                    inString = ch;                                  % a quote after a name is a transpose
+                end
+                prev = ch;
+                k = k + 1;
+            end
+            c(~keep) = ' ';
+            out = string(c);
+        end
+
+        function [subs, top] = namespace()
+            % subs: sub-namespace name -> its function names. top: functions directly
+            % in +agentSetup/+internal.
+            base = fullfile(ImportsTest.repoRoot(), "+agentSetup", "+internal");
+            subs = struct();
+            for d = dir(fullfile(base, "+*")).'
+                f = dir(fullfile(base, d.name, "*.m"));
+                f = f(~strcmp({f.name}, 'Contents.m'));
+                [~, names] = fileparts(string({f.name}));
+                subs.(erase(d.name, "+")) = names;
+            end
+            f = dir(fullfile(base, "*.m"));
+            [~, top] = fileparts(string({f.name}));
         end
     end
 
     methods (Test)
         function namespaceCallsAreImported(testCase, File)
+            [subs, top] = ImportsTest.namespace();
+            subNames = string(fieldnames(subs)).';
             lines = splitlines(string(fileread(File)));
             starts = find(startsWith(lines, "function "));
             names = arrayfun(@(i) string(regexp(lines(i), ...
                 '^function\s+(?:\[[^\]]*\]\s*=\s*|\w+\s*=\s*)?(\w+)', "tokens", "once")), starts);
-            util = setdiff(ImportsTest.utilNames(), names);    % a local function of the same name wins
             for k = 1:numel(starts)
                 last = numel(lines);
                 if k < numel(starts), last = starts(k + 1) - 1; end
                 seg = lines(starts(k):last);
-                code = regexprep(seg, "%.*$", "");              % drop comments
+                header = seg(1);
+                code = arrayfun(@ImportsTest.codeOnly, seg);   % no comments or string contents
                 code(1) = regexprep(code(1), '^function[^)]*\)?', "");
                 code = strjoin(code, newline);
                 imports = strtrim(seg(startsWith(seg, "import ")));
-                for u = util
-                    if ~isempty(regexp(code, "(?<![.\w])" + u + "\s*\(", "once"))
-                        testCase.verifyTrue(any(imports == "import agentSetup.internal.util.*") || ...
-                            any(imports == "import agentSetup.internal.util." + u), ...
-                            sprintf("%s: function %s calls %s without importing it.", File, names(k), u));
+                where = sprintf("%s: function %s", File, names(k));
+                callsInternal = false;
+                for s = subNames
+                    if ~isempty(regexp(code, "(?<![.\w])" + s + "\.\w+\s*\(", "once"))
+                        callsInternal = true;
+                        % A variable or argument of the same name would be indexed instead.
+                        testCase.verifyEmpty(regexp(code + newline + header, ...
+                            "(?<![.\w])" + s + "\s*=[^=]|for\s+" + s + "\s*=|[(,\[]\s*" + s + "\s*[,)\]]", "once"), ...
+                            where + " uses a variable named " + s + " and calls " + s + ".*");
+                    end
+                    for u = setdiff(subs.(s), names)             % a local function of the same name wins
+                        if ~isempty(regexp(code, "(?<![.\w])" + u + "\s*\(", "once"))
+                            testCase.verifyTrue(any(imports == "import agentSetup.internal." + s + ".*") || ...
+                                any(imports == "import agentSetup.internal." + s + "." + u), ...
+                                where + " calls " + s + "." + u + " without importing it.");
+                        end
                     end
                 end
-                if ~isempty(regexp(code, "(?<![.\w])(json|toml|yaml)\.\w+\(|(?<![.\w])parseAgents\(", "once"))
+                for t = setdiff(top, names)
+                    if ~isempty(regexp(code, "(?<![.\w])" + t + "\s*\(", "once")), callsInternal = true; end
+                end
+                if callsInternal
                     testCase.verifyTrue(any(imports == "import agentSetup.internal.*"), ...
-                        sprintf("%s: function %s calls agentSetup.internal without importing it.", File, names(k)));
+                        where + " calls agentSetup.internal without importing it.");
                 end
             end
         end

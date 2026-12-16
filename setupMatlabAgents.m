@@ -159,9 +159,9 @@ end
 before = readInstalled(plat, setupDir, opts.InstallerPath);
 printKV("Installed in", ternary(before.storage == "", "(nothing installed yet)", before.storage));
 reportManaged(installerManaged(before.storage), useInstaller);
-mwSkills = mathworksSkillNames(plat, before.storage);   % to spot unmarked copies of them
-previous = findPreviousInstall(plat, mwSkills);
-reportPreviousInstall(previous);
+mwSkills = legacy.mathworksSkillNames(plat, before.storage);   % to spot unmarked copies of them
+previous = legacy.findPreviousInstall(plat, mwSkills);
+legacy.reportPreviousInstall(previous);
 printInfo("Checking GitHub for the latest releases ...");
 latest = latestReleases([components.repo]);
 fprintf("\n  %-27s %-16s %-16s %s\n", "Component", "Installed", "Latest", "Action");
@@ -207,13 +207,13 @@ if askChoice("Install or update", question, ["Install/Update", "Cancel"], "Insta
     return
 end
 fprintf("\n");
-checkStartupFile(opts.FixStartup);
+legacy.checkStartupFile(opts.FixStartup);
 hadPrevious = ~isempty(previous);
 if hadPrevious
     % Remove it here, from MATLAB, as the manual-install guide does: the installer
     % removes it only when run interactively, and is slow or hangs doing so. What is
     % left afterwards is caught in step 4, which then shows the terminal steps.
-    previous = removePreviousInstall(plat, mwSkills);
+    previous = legacy.removePreviousInstall(plat, mwSkills);
 end
 summary(end+1, :) = ["1 Existing toolkits", ternary(before.storage == "", "first install", ...
     sprintf("%d to install or replace", nChanges)) + ternary(~hadPrevious, "", ...
@@ -297,7 +297,7 @@ if ~opts.SkipInstall
     % Skill links made by older versions of these scripts: remove them first, so they
     % are not in the installer's way.
     if before.storage ~= ""
-        cleanUpOldSetup(fullfile(plat.home, [".agents", ".claude", ".cursor"], "skills"), ...
+        legacy.cleanUpOldSetup(fullfile(plat.home, [".agents", ".claude", ".cursor"], "skills"), ...
             fullfile(before.storage, "toolkits"));
     end
     cmd = sprintf('%s install --non-interactive --skip-configure --matlab-root=%s', q(installer), q(mlRoot));
@@ -310,7 +310,7 @@ if ~opts.SkipInstall
         % The installer will not remove a previous installation unattended
         % (matlab/agentic-toolkit-installer issue #12).
         if ~isempty(regexp(out, "(?i)previous install|migrat", "once"))
-            printPreviousInstallHelp(installer, mlRoot, plat, mode, opts);
+            legacy.printPreviousInstallHelp(installer, mlRoot, plat, mode, opts);
             error("setupMatlabAgents:previousInstall", ...
                 "The installer must remove a previous installation first. Follow the steps above.");
         end
@@ -688,6 +688,7 @@ end
 
 function [info, out] = installerStatus(installer)
 % Parse "status": the Storage line and the "name @ version" toolkit lines.
+import agentSetup.internal.util.*
 info = struct("storage", "", "versions", containers.Map());
 [st, out] = system(sprintf('%s status', q(installer)));
 if st ~= 0, return; end
@@ -703,6 +704,7 @@ end
 
 function v = installerVersion(installer)
 % "github.com/matlab/agentic-toolkit-installer v0.4.0" -> "v0.4.0"
+import agentSetup.internal.util.*
 v = "";
 [st, out] = system(sprintf('%s version', q(installer)));
 if st ~= 0, return; end
@@ -837,458 +839,6 @@ catch
 end
 end
 
-function found = findPreviousInstall(plat, mwSkills)
-% Look for a toolkit installation from before the Agentic Toolkit Installer: the
-% setupAgenticToolkit installer (agenticToolkitInstaller.mltbx) or the earlier
-% agent-driven setup. These are the items MathWorks lists in "Migrate from a
-% Previous Installation" (simulink-agentic-toolkit repository). The installer
-% refuses to install over them with --non-interactive. Only looks; changes nothing.
-% Returns an N-by-2 string array: [what, where].
-found = strings(0, 2);
-home = plat.home;
-
-% Folders and files the old setups created.
-oldFolders = [ ...
-    "setupAgenticToolkit install folder",   string(fullfile(home, ".matlab", "agentic-toolkits")); ...
-    "Agent-driven setup folder",            string(fullfile(home, ".simulink-agentic-toolkit"))];
-for k = 1:size(oldFolders, 1)
-    if isfolder(oldFolders(k, 2)), found(end+1, :) = oldFolders(k, :); end %#ok<AGROW>
-end
-d = dir(fullfile(home, ".local", "bin", "matlab-mcp-core-server*"));
-for k = 1:numel(d)
-    found(end+1, :) = ["Agent-driven setup MCP server", string(fullfile(d(k).folder, d(k).name))]; %#ok<AGROW>
-end
-
-% Add-ons from the old setup. (The current installer's toolbox is called
-% "MATLAB MCP Server Toolbox", so it does not match.)
-try
-    addons = matlab.addons.installedAddons;
-    old = ["MathWorks Agentic Toolkit Setup", "MATLAB MCP Core Server Toolbox"];
-    for name = reshape(intersect(old, string(addons.Name)), 1, [])
-        found(end+1, :) = ["MATLAB add-on", name]; %#ok<AGROW>
-    end
-catch
-    % add-on list not available: skip this check
-end
-
-% In the agents' skills folders: links that point into an old installation (one
-% outside call per folder), and unmarked copies of MathWorks skills, which the
-% installer's configure refuses to replace ("not managed by MathWorks").
-for skills = oldSkillFolders(home)
-    if ~isfolder(skills), continue; end
-    links = listLinks(skills);
-    old = links(isOldInstallPath(links(:, 2)), :);
-    if ~isempty(old)
-        found(end+1, :) = [sprintf("%d skill link(s) to the old install", size(old, 1)), string(skills)]; %#ok<AGROW>
-    end
-    copies = unmarkedSkillCopies(skills, mwSkills, links(:, 1));
-    if ~isempty(copies)
-        found(end+1, :) = [sprintf("%d unmarked copy(s) of MathWorks skills", numel(copies)), string(skills)]; %#ok<AGROW>
-    end
-end
-
-% Agent MCP configurations that still start the old MCP server.
-for f = agentMcpFiles(plat)
-    if isfile(f) && isOldInstallPath(replace(fileread(f), "\\", "\"))
-        found(end+1, :) = ["MCP server entry for the old install", f]; %#ok<AGROW>
-    end
-end
-end
-
-function files = agentMcpFiles(plat)
-% The agents' user-level MCP configuration files.
-home = plat.home;
-files = string(fullfile(home, [".claude.json", ".cursor/mcp.json", ".copilot/mcp-config.json", ...
-    ".codex/config.toml", ".gemini/settings.json"]));
-if plat.isMac
-    files(end+1) = fullfile(home, "Library", "Application Support", "Code", "User", "mcp.json");
-elseif plat.isWindows
-    files(end+1) = fullfile(getenv("APPDATA"), "Code", "User", "mcp.json");
-else
-    files(end+1) = fullfile(home, ".config", "Code", "User", "mcp.json");
-end
-end
-
-function folders = oldSkillFolders(home)
-% The agents' user-level skills folders that older setups put MATLAB skills in.
-% (Cursor's folder is handled by registerMatlabSkills, with ReplaceSkillCopies.)
-folders = string(fullfile(home, [".agents", ".claude", ".codex", ".copilot"], "skills"));
-end
-
-function names = mathworksSkillNames(plat, storage)
-% Names of the MathWorks skills: every folder holding a SKILL.md in the installed
-% toolkits and in the old installation folders.
-roots = string(fullfile(plat.home, [".matlab/agentic-toolkits", ".simulink-agentic-toolkit"]));
-if storage ~= "", roots = [string(fullfile(storage, "toolkits")), roots]; end
-names = strings(1, 0);
-for r = roots
-    if ~isfolder(r), continue; end
-    files = dir(fullfile(r, "**", "SKILL.md"));
-    for k = 1:numel(files)
-        [~, nm] = fileparts(files(k).folder);
-        names(end+1) = string(nm); %#ok<AGROW>
-    end
-end
-names = unique(names);
-end
-
-function copies = unmarkedSkillCopies(folder, mwSkills, linkPaths)
-% Skill folders in folder that have a MathWorks skill's name but no
-% .mathworks-managed marker and are not links: copies made by hand or by an older
-% setup. The installer will not replace them.
-copies = strings(1, 0);
-if isempty(mwSkills) || ~isfolder(folder), return; end
-[~, linkNames, linkExt] = fileparts(linkPaths);
-linkNames = string(linkNames) + string(linkExt);
-for d = dir(folder).'
-    if d.isdir && ~startsWith(d.name, ".") && any(mwSkills == d.name) && ~any(linkNames == d.name) ...
-            && ~isfile(fullfile(folder, d.name, ".mathworks-managed"))
-        copies(end+1) = string(d.name); %#ok<AGROW>
-    end
-end
-end
-
-function remaining = removePreviousInstall(plat, mwSkills)
-% Remove a toolkit installation from before the Agentic Toolkit Installer, the way
-% the manual-install guide does it from MATLAB: setupAgenticToolkit("uninstall"),
-% the old add-ons, the old install folder, the old MCP server, and the agents' MCP
-% entries that start it, the agent-driven setup's folder, skill links into the old
-% folders, and unmarked copies of MathWorks skills (moved to skills-backup, not
-% deleted). Each part is tried on its own; a failure is reported and the rest goes
-% on. Returns what findPreviousInstall still finds afterwards.
-import agentSetup.internal.util.*
-printInfo("Removing the previous installation ...");
-home = plat.home;
-
-% 1. The earlier installer's own uninstall.
-if exist("setupAgenticToolkit", "file")
-    try
-        setupAgenticToolkit("uninstall");
-        printOK("Ran setupAgenticToolkit(""uninstall"").");
-    catch err
-        printWarn("setupAgenticToolkit(""uninstall"") failed: " + err.message);
-    end
-end
-
-% 2. The old add-ons. (The current installer's toolbox is "MATLAB MCP Server
-%    Toolbox", which is not touched.)
-try
-    addons = matlab.addons.installedAddons;
-    for name = ["MathWorks Agentic Toolkit Setup", "MATLAB MCP Core Server Toolbox"]
-        for id = reshape(unique(string(addons.Identifier(string(addons.Name) == name))), 1, [])
-            try
-                matlab.addons.uninstall(id, "All", true);
-                printOK("Uninstalled add-on: " + name);
-            catch err
-                printWarn("Could not uninstall add-on " + name + ": " + err.message);
-            end
-        end
-    end
-catch err
-    printWarn("Could not list the MATLAB add-ons: " + err.message);
-end
-
-% 3. The earlier installer's folder.
-oldFolder = fullfile(home, ".matlab", "agentic-toolkits");
-if isfolder(oldFolder)
-    [ok, msg] = rmdir(oldFolder, "s");
-    if ok, printOK("Deleted " + oldFolder); else, printWarn("Could not delete " + oldFolder + ": " + msg); end
-end
-
-% 4. The old MCP server (agent-driven setup) and the agents' entries that start it.
-d = dir(fullfile(home, ".local", "bin", "matlab-mcp-core-server*"));
-for k = 1:numel(d)
-    f = fullfile(d(k).folder, d(k).name);
-    try
-        delete(f);
-        printOK("Deleted the old MCP server: " + f);
-    catch err
-        printWarn("Could not delete " + f + ": " + err.message);
-    end
-end
-for f = agentMcpFiles(plat)
-    if ~isfile(f), continue; end
-    [names, msg] = removeOldMcpEntries(f);
-    if msg ~= ""
-        printWarn(msg);
-    elseif ~isempty(names)
-        printOK("Removed old MCP server entr" + ternary(isscalar(names), "y ", "ies ") + ...
-            strjoin("""" + names + """", ", ") + " from " + f);
-    end
-end
-
-% 5. Skill links into the old folders, and unmarked copies of MathWorks skills.
-stamp = string(datetime("now", "Format", "yyyyMMdd_HHmmss"));
-for skills = oldSkillFolders(home)
-    if ~isfolder(skills), continue; end
-    links = listLinks(skills);
-    old = links(isOldInstallPath(links(:, 2)), 1);
-    for k = 1:numel(old)
-        removeLink(old(k));
-    end
-    left = listLinks(skills);
-    nLeft = sum(ismember(old, left(:, 1)));
-    if numel(old) > nLeft
-        printOK(sprintf("Removed %d skill link(s) to the old install from %s", numel(old) - nLeft, skills));
-    end
-    if nLeft > 0
-        printWarn(sprintf("Could not remove %d skill link(s) in %s", nLeft, skills));
-    end
-    copies = unmarkedSkillCopies(skills, mwSkills, left(:, 1));
-    if isempty(copies), continue; end
-    backup = fullfile(fileparts(skills), "skills-backup", stamp);
-    moved = 0;
-    for c = copies
-        if ~isfolder(backup), mkdir(backup); end
-        [ok, msg] = movefile(fullfile(skills, c), fullfile(backup, c));
-        if ok, moved = moved + 1; else, printWarn("Could not move " + fullfile(skills, c) + ": " + msg); end
-    end
-    if moved > 0
-        printOK(sprintf("Moved %d unmarked copy(s) of MathWorks skills from %s to %s", moved, skills, backup));
-    end
-end
-
-% 6. The agent-driven setup's folder (after the links into it are gone).
-oldFolder = fullfile(home, ".simulink-agentic-toolkit");
-if isfolder(oldFolder)
-    [ok, msg] = rmdir(oldFolder, "s");
-    if ok, printOK("Deleted " + oldFolder); else, printWarn("Could not delete " + oldFolder + ": " + msg); end
-end
-
-remaining = findPreviousInstall(plat, mwSkills);
-if isempty(remaining)
-    printOK("Previous installation removed.");
-else
-    printWarn("Still found from the previous installation (the installer may stop in step 4 because of it):");
-    for k = 1:size(remaining, 1)
-        fprintf("      - %-38s %s\n", remaining(k, 1), remaining(k, 2));
-    end
-end
-fprintf("\n");
-end
-
-function [removed, msg] = removeOldMcpEntries(file)
-% Remove, from one agent MCP configuration file, every server entry that starts the
-% old MCP server (paths matched by isOldInstallPath). Other entries and the rest
-% of the file are kept as they are; a backup is saved first. JSON files: entries
-% under any "mcpServers" or "servers" object, also nested (for example the
-% per-project entries in ~/.claude.json). TOML (Codex): [mcp_servers.<name>]
-% tables, with their sub-tables. Returns the names removed, and a message when the
-% file could not be changed safely.
-import agentSetup.internal.*
-import agentSetup.internal.util.*
-removed = strings(1, 0);
-msg = "";
-raw = string(fileread(file));
-if ~isOldInstallPath(replace(raw, "\\", "\")), return; end
-if endsWith(lower(file), ".toml")
-    [newText, removed] = removeTomlServers(raw);
-else
-    try
-        jsondecode(raw);
-    catch
-        msg = file + " is not valid JSON, so its old MCP entries were not removed.";
-        return
-    end
-    c = char(raw);
-    top = find(c == '{', 1);
-    spans = zeros(0, 2);
-    [spans, removed] = oldServerSpans(c, top, spans, removed, 0);
-    [~, order] = sort(spans(:, 1), "descend");
-    for k = reshape(order, 1, [])
-        c = json.deleteMember(c, spans(k, 1), spans(k, 2));
-    end
-    newText = string(c);
-    try
-        jsondecode(newText);
-    catch
-        removed = strings(1, 0);
-        msg = "Could not remove the old MCP entries from " + file + " safely, so it was left as it is.";
-        return
-    end
-end
-if isempty(removed), return; end
-copyfile(file, file + ".bak_" + string(datetime("now", "Format", "yyyyMMdd_HHmmss")));
-writeText(file, newText);
-end
-
-function [spans, names] = oldServerSpans(c, objStart, spans, names, level)
-% Walk the JSON object at objStart (a few levels deep) and collect the members of
-% "mcpServers" / "servers" objects whose entry names an old-install path.
-import agentSetup.internal.*
-if level > 4, return; end
-[keys, members] = json.objectMembers(c, objStart);
-for k = 1:numel(keys)
-    if any(keys(k) == ["mcpServers", "servers"])
-        [sKeys, sMembers] = json.objectMembers(c, members(k, 2));
-        for j = 1:numel(sKeys)
-            body = string(c(sMembers(j, 2):sMembers(j, 3)));
-            if isOldInstallPath(replace(body, "\\", "\"))
-                spans(end+1, :) = [sMembers(j, 1), sMembers(j, 3)]; %#ok<AGROW>
-                names(end+1) = sKeys(j); %#ok<AGROW>
-            end
-        end
-    else
-        [spans, names] = oldServerSpans(c, members(k, 2), spans, names, level + 1);
-    end
-end
-end
-
-function [txt, removed] = removeTomlServers(txt)
-% Remove [mcp_servers.<name>] tables (and [mcp_servers.<name>.*] sub-tables) whose
-% lines name an old-install path.
-import agentSetup.internal.*
-removed = strings(1, 0);
-lines = splitlines(txt);
-owner = toml.tableOwners(lines);                 % server each line belongs to
-for name = unique(owner(owner ~= "")).'
-    rows = owner == name;
-    if any(isOldInstallPath(replace(lines(rows), "\\", "\")))
-        lines(rows) = missing;
-        removed(end+1) = name; %#ok<AGROW>
-    end
-end
-txt = join(lines(~ismissing(lines)), newline);
-end
-
-function tf = isOldInstallPath(txt)
-% True where the text names a path from the old setups.
-txt = lower(replace(string(txt), "\", "/"));
-tf = contains(txt, ["/.matlab/agentic-toolkits", "/.simulink-agentic-toolkit", "matlab-mcp-core-server"]);
-end
-
-function [links, ok] = listLinks(folder)
-% [path, target] of every link (symlink or junction, even a broken one) directly
-% in folder, from ONE outside call. ok is false when the call itself failed.
-links = strings(0, 2);
-if ~isfolder(folder), ok = true; return; end
-if ispc
-    lit = replace(string(folder), "'", "''");
-    cmd = "powershell -NoProfile -NonInteractive -Command ""Get-ChildItem -LiteralPath '" + lit + ...
-        "' -Force -ErrorAction SilentlyContinue | Where-Object { $_.LinkType } | ForEach-Object { $_.FullName + [char]9 + ($_.Target -join ';') }""";
-else
-    % macOS / Linux: ask Java directly (no shell: zsh fails on globs that match nothing).
-    ok = true;
-    try
-        files = java.io.File(char(folder)).listFiles();
-        for k = 1:numel(files)
-            jp = files(k).toPath();
-            if java.nio.file.Files.isSymbolicLink(jp)
-                links(end+1, :) = [string(files(k).getPath()), ...
-                    string(java.nio.file.Files.readSymbolicLink(jp).toString())]; %#ok<AGROW>
-            end
-        end
-    catch
-        ok = false;
-    end
-    return
-end
-[st, out] = system(char(cmd));
-ok = st == 0;
-if ~ok, return; end
-for ln = splitlines(strtrim(string(out))).'
-    parts = split(ln, char(9));
-    if numel(parts) == 2
-        t = extractBefore(parts(2) + ";", ";");              % first target only
-        t = regexprep(t, "^\\\\\?\?\\", "");                % junctions: drop the \??\ prefix
-        links(end+1, :) = [parts(1), t]; %#ok<AGROW>
-    end
-end
-end
-
-function reportPreviousInstall(found)
-% Step 1: say what was found and what it means for the install in step 4.
-import agentSetup.internal.util.*
-if isempty(found)
-    printOK("No previous installation (setupAgenticToolkit or agent-driven setup) found.");
-    return
-end
-printWarn("Found a previous installation of the toolkits (setupAgenticToolkit or the earlier agent-driven setup):");
-for k = 1:size(found, 1)
-    fprintf("      - %-38s %s\n", found(k, 1), found(k, 2));
-end
-printInfo("It must be removed before the toolkits are installed. After you confirm, setup removes");
-printInfo("it: the old add-ons, the old folders, the old MCP server and its agent entries, and old");
-printInfo("skill links. Unmarked copies of MathWorks skills are moved to skills-backup, not deleted.");
-fprintf("\n");
-end
-
-function printPreviousInstallHelp(installer, mlRoot, plat, mode, opts)
-% Step 4 stopped: the installer will not remove a previous installation unattended.
-import agentSetup.internal.util.*
-cmd = q(installer) + " install --skip-configure --matlab-root=" + q(mlRoot);
-if opts.DisableTelemetry, cmd = cmd + " --disable-telemetry"; end
-if plat.isWindows
-    terminal = "PowerShell";
-    cmd = "& " + cmd;
-elseif plat.isMac
-    terminal = "Terminal";
-else
-    terminal = "a terminal";
-end
-rerun = "setupMatlabAgents(" + ternary(mode == "Cursor", """Cursor"", ", "") + "SkipInstall=true";
-if mlRoot ~= string(matlabroot), rerun = rerun + ", MatlabRoot=""" + mlRoot + """"; end
-rerun = rerun + ")";
-guide = "https://github.com/matlab/simulink-agentic-toolkit/blob/main/Migrate-from-Previous-Installation.md";
-
-fprintf("\n");
-printWarn("The installer still finds a previous installation of the toolkits on this computer.");
-fprintf(['\n' ...
-    '  The newer MathWorks Agentic Toolkit Installer (v0.4.0, released 19 November 2026,\n' ...
-    '  and later) requires older installations, made with setupAgenticToolkit or the\n' ...
-    '  earlier agent-driven setup, to be deleted before it installs the toolkits. Setup\n' ...
-    '  removed what it could in step 1, but the installer still finds something. The\n' ...
-    '  installer deletes the rest for you, but only as part of a manual install, where\n' ...
-    '  you confirm the removal. It cannot do this when it is started from MATLAB.\n\n' ...
-    '  To finish the install:\n\n' ...
-    '    1. Close your coding agents (Cursor, Claude Code, and any others).\n\n' ...
-    '    2. Open %s and run this command:\n\n' ...
-    '         %s\n\n' ...
-    '    3. When the installer asks to remove the previous installation, confirm.\n\n' ...
-    '    4. Back in MATLAB, finish the setup:\n\n' ...
-    '         %s\n\n' ...
-    '  For what the installer removes, and what you still need to clean up yourself, see:\n' ...
-    '  <a href="matlab:web(''%s'',''-browser'')">Migrate from a Previous Installation</a>\n\n'], ...
-    terminal, cmd, rerun, guide);
-end
-
-function checkStartupFile(fix)
-% Find startup.m files outside matlabroot and offer to disable old SATK lines in them.
-import agentSetup.internal.util.*
-files = which("startup.m", "-all");
-if ischar(files), files = {files}; end
-files = files(~startsWith(files, matlabroot));
-if isempty(files)
-    printOK("No user startup.m: no old setup lines to clean up.");
-    return
-end
-pattern = "satk_initialize|addpath\(.*(agentic|simulink-agentic-toolkit|matlab-agentic-toolkit)";
-for k = 1:numel(files)
-    f = files{k};
-    lines = readlines(f);
-    hit = ~startsWith(strtrim(lines), "%") & ~cellfun(@isempty, regexp(lines, pattern, "once"));
-    if ~any(hit)
-        printOK("startup.m has no old setup lines: " + f);
-        continue
-    end
-    printWarn(sprintf("Found %d line(s) from an old manual setup in %s:", nnz(hit), f));
-    fprintf("      %s\n", lines(hit));
-    if ~fix
-        printInfo("FixStartup = false: remove these lines yourself before using the toolkits.");
-        continue
-    end
-    question = sprintf("Comment out the %d old setup line(s) in %s? A backup is saved first.", nnz(hit), f);
-    if askChoice("Old setup lines in startup.m", question, ["Yes", "No"], "Yes") ~= "Yes"
-        printInfo("Left as they are: remove these lines yourself before using the toolkits.");
-        continue
-    end
-    bak = f + ".bak_" + string(datetime("now", "Format", "yyyyMMdd_HHmmss"));
-    copyfile(f, bak);
-    lines(hit) = "% [disabled by setupMatlabAgents] " + lines(hit);
-    writelines(lines, f);
-    printOK("Commented them out. Backup: " + bak);
-end
-end
 %% ======================================================================
 %% Cursor
 %% ======================================================================
@@ -1376,52 +926,6 @@ end
 %% Paths, and links made by older versions of these scripts
 %% ======================================================================
 
-function n = cleanUpOldSetup(folders, toolkitsRoot)
-% Remove what older versions of these scripts made: links that point into a
-% toolkit's skills-catalog, and copies marked .copied-by-setup. Never deletes
-% through a link and never touches anything else. (registerMatlabSkills does the
-% same; setup runs it before the installer so nothing is in the installer's way.)
-import agentSetup.internal.util.*
-n = 0;
-for f = folders
-    if ~isfolder(f), continue; end
-    nHere = 0;
-    [links, ok] = listLinks(f);
-    if ~ok
-        printWarn("Could not list the links in " + f + ": old links there were not checked.");
-    end
-    linkNames = strings(1, 0);
-    for k = 1:size(links, 1)
-        [~, nm, ext] = fileparts(links(k, 1));
-        linkNames(end+1) = nm + ext; %#ok<AGROW>
-        if isOurLink(links(k, 1), links(k, 2), toolkitsRoot)
-            removeLink(links(k, 1));
-            nHere = nHere + 1;
-        end
-    end
-    for d = dir(f).'
-        if d.isdir && ~startsWith(d.name, ".") && ~any(strcmpi(linkNames, d.name)) && ...
-                isfile(fullfile(f, d.name, ".copied-by-setup"))
-            rmdir(fullfile(f, d.name), "s");
-            nHere = nHere + 1;
-        end
-    end
-    if nHere > 0
-        printInfo(sprintf("Removed %d skill link%s made by an earlier version of this setup from %s.", ...
-            nHere, ternary(nHere == 1, "", "s"), f));
-    end
-    n = n + nHere;
-end
-end
-
-function tf = isOurLink(p, target, toolkitsRoot)
-% A link made by these scripts: it points into a toolkit's skills-catalog.
-import agentSetup.internal.util.*
-t = tidyPath(target);
-tf = contains(t, "skills-catalog") && ...
-    (startsWith(t, tidyPath(toolkitsRoot), "IgnoreCase", ispc) || ~isfolder(p));
-end
-
 function names = markedFolders(folder, markers)
 % Names of the sub-folders of folder that contain any of these marker files.
 names = strings(1, 0);
@@ -1430,15 +934,6 @@ for d = dir(folder).'
     if d.isdir && ~startsWith(d.name, ".") && any(isfile(fullfile(folder, d.name, markers)))
         names(end+1) = string(d.name); %#ok<AGROW>
     end
-end
-end
-
-function removeLink(p)
-% Removes only the link itself, never the files it points to.
-if ispc
-    [~, ~] = system(sprintf('rmdir %s', q(p)));
-else
-    [~, ~] = system(sprintf('rm %s', q(p)));
 end
 end
 
