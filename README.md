@@ -79,9 +79,10 @@ setupMatlabAgents()
 2. Checks your MATLAB release and Simulink.
 3. Downloads the MathWorks Agentic Toolkit Installer, and installs the MATLAB Agentic Toolkit, the Simulink
    Agentic Toolkit, and the MATLAB MCP Server.
-4. Adds the MATLAB MCP Server to Claude Code, Codex, GitHub Copilot, and Cursor.
-5. Registers the MATLAB and Simulink skills for every agent, and offers to open the skill group window so you
-   can choose more. See [Register MATLAB and Simulink Skills](docs/Register-MATLAB-and-Simulink-Skills.md).
+4. Adds the MATLAB MCP Server to Claude Code, Codex, GitHub Copilot, and Cursor, set up the same way for
+   every agent.
+5. Registers the MATLAB and Simulink skills for every agent, then asks whether to register your user-level
+   skills now: these apply to all projects you work on on this computer. See [Register MATLAB and Simulink Skills](docs/Register-MATLAB-and-Simulink-Skills.md).
 6. Runs tests and prints a summary.
 
 For each step in detail, see [How Setup Works](docs/Reference.md#how-setup-works).

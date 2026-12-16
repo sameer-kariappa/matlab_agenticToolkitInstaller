@@ -1,21 +1,27 @@
-function result = registerMatlabSkills(opts)
+function varargout = registerMatlabSkills(opts)
 %REGISTERMATLABSKILLS  Choose your MATLAB / Simulink skill groups and set them up for your coding agents.
 %
-%   registerMatlabSkills()                                   % all projects
+%   registerMatlabSkills()                                   % asks: all projects, or this project
+%   registerMatlabSkills(Scope="user")                       % all projects
 %   registerMatlabSkills(Scope="project")                    % the current folder's project
 %   registerMatlabSkills(Scope="project", ProjectFolder=f)   % that project only
 %   registerMatlabSkills(Choose=false)                       % no window: use the saved choices
 %   r = registerMatlabSkills(...)                            % also returns what was set up
+%                                                            % (nothing is returned otherwise)
 %
 %   SETUPMATLABAGENTS runs this for you with your saved choices. Run it yourself
-%   whenever you want to change your skills.
+%   whenever you want to change your skills. It reads the installed toolkits only:
+%   to update them, run SETUPMATLABAGENTS.
+%     0  Without a Scope, asks whether to register the skills for all projects (user
+%        level) or for the project in the current folder (project level). Without the
+%        MATLAB desktop, it uses user level.
 %     1  Opens the skills window (CHOOSEMATLABSKILLS) so you can choose the groups.
 %        Cancel stops here: nothing is changed.
 %     2  Removes the skill links (and copies) that older versions of these scripts
 %        made in .agents/skills, .claude/skills and .cursor/skills. Only links that
 %        point into the toolkits, and copies marked .copied-by-setup, are removed.
 %     3  Claude Code, Codex and GitHub Copilot: runs the MathWorks Agentic Toolkit
-%        Installer's "configure" with the core groups plus your chosen groups. The
+%        Installer's "configure" with the required groups plus your chosen groups. The
 %        installer sets up every one of these agents it finds on this computer: it
 %        copies the skills into ~/.claude/skills, ~/.codex/skills and
 %        ~/.copilot/skills (each marked .mathworks-managed) and registers the MATLAB
@@ -29,7 +35,7 @@ function result = registerMatlabSkills(opts)
 %        install it. Copies marked .matlab-customInstaller-managed by older versions
 %        are deleted too.
 %
-%   Every run applies the full set (core groups + chosen groups) from scratch, the
+%   Every run applies the full set (required groups + chosen groups) from scratch, the
 %   same way the installer does: the marked copies are deleted and copied again from
 %   the installed toolkits, so toolkit updates, new skills and groups you turned off
 %   all take effect. Do not edit these copies. Skill folders without a marker are
@@ -40,8 +46,8 @@ function result = registerMatlabSkills(opts)
 %   Scope="project"  in the project folder (<project>/.claude/skills, .codex/skills,
 %                    .github/skills for Copilot, .cursor/skills), for the extra groups in
 %                    <project>/.agents/chosenMatlabSkills.md. As the installer does, the
-%                    project gets the core groups plus those extra groups, even though
-%                    the core groups are also set up for all projects. Cursor gets the
+%                    project gets the required groups plus those extra groups, even
+%                    though the required groups are also set up for all projects. Cursor gets the
 %                    same set.
 %
 %   After setupMatlabAgents("Cursor"), only Cursor is set up: the installer's
@@ -52,12 +58,14 @@ function result = registerMatlabSkills(opts)
 %   .codex/skills.
 %
 %   Name-Value options:
-%     Scope               "user" (default) | "project"
+%     Scope               "user" | "project". Default: ask (user level without the
+%                         MATLAB desktop).
 %     ProjectFolder       The project for Scope="project". Default: the current folder.
 %     Choose              true: open the skills window first (default when the MATLAB
 %                         desktop is running). false: use the choices already saved.
-%     Source              "github" (default): check GitHub for the latest releases.
-%                         "local": use the installed toolkits only.
+%     Source              "local" (default): the installed toolkits; GitHub is asked only
+%                         when a toolkit's local files are missing.
+%                         "github": the latest releases on GitHub.
 %     ReplaceSkillCopies  true: a folder in the Cursor skills folder with the same name
 %                         as a MATLAB skill, but without the marker, is moved to
 %                         skills-backup/<time>/ and replaced. false: it is left alone.
@@ -67,13 +75,21 @@ function result = registerMatlabSkills(opts)
 %   See also CHOOSEMATLABSKILLS, SETUPMATLABAGENTS.
 
 arguments
-    opts.Scope (1,1) string {mustBeMember(opts.Scope, ["user", "project"])} = "user"
+    opts.Scope (1,1) string {mustBeMember(opts.Scope, ["", "user", "project"])} = ""
     opts.ProjectFolder (1,1) string = string(pwd)
     opts.Choose (1,1) logical = usejava("desktop")
-    opts.Source (1,1) string {mustBeMember(opts.Source, ["github", "local"])} = "github"
+    opts.Source (1,1) string {mustBeMember(opts.Source, ["github", "local"])} = "local"
     opts.ReplaceSkillCopies (1,1) logical = true
     opts.ShowBanner (1,1) logical = true
 end
+
+% Returns nothing unless an output is asked for (r = registerMatlabSkills(...)).
+result = registerSkills(opts);
+if nargout > 0, varargout{1} = result; end
+end
+
+function result = registerSkills(opts)
+% The work of registerMatlabSkills; see its help.
 
 % These scripts need R2023a or later (Simulink Agentic Toolkit; readlines/writelines).
 if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R2023a")
@@ -87,6 +103,15 @@ home = string(ternary(ispc, getenv("USERPROFILE"), getenv("HOME")));
 mainList = fullfile(home, ".agents", listName);
 useInstaller = agentMode() == "all";
 setupName = "setupMatlabAgents";
+if opts.Scope == ""
+    opts.Scope = askScope(opts.ProjectFolder, opts.Choose);
+    if opts.Scope == ""
+        printWarn("Cancelled: nothing was registered or removed.");
+        result = struct("scope", "", "skills", strings(0, 3), "installer", "", ...
+            "cursorFolder", "", "cursor", struct(), "chosen", false);
+        return
+    end
+end
 if opts.Scope == "user"
     root = home;
     where = "all projects";
@@ -146,17 +171,17 @@ for k = 1:numel(lists)              % main list; at project scope also the proje
 end
 wanted = uniqueSkills(wanted);
 groups = unique(wanted(:, 2), "stable").';
-printOK(sprintf("%d group%s (core groups included): %d skill%s.", numel(groups), plural(numel(groups)), ...
+printOK(sprintf("%d group%s (required groups included): %d skill%s.", numel(groups), plural(numel(groups)), ...
     size(wanted, 1), plural(size(wanted, 1))));
 
 % ---------------------------------------------------------------- 1 older setups
 cleanUpOldSetup(fullfile(root, [".agents", ".claude", ".cursor"], "skills"), toolkitsRoot);
 
 % What goes into the target folders. User scope: everything wanted. Project scope:
-% the core groups plus the project's own extra groups, the same set the installer's
-% configure copies into a project (it always adds the core groups there, even when
+% the required groups plus the project's own extra groups, the same set the installer's
+% configure copies into a project (it always adds the required groups there, even when
 % they are already set up for all projects). Cursor gets the same set on purpose, to
-% match the installer: when the installer stops adding the core groups to projects,
+% match the installer: when the installer stops adding the required groups to projects,
 % make Cursor skip the skills already in ~/.cursor/skills again.
 instGroups = groups;
 cursorWanted = wanted;
@@ -201,6 +226,50 @@ printInfo("Skills load when your coding agent starts a new session.");
 result.skills = cursorWanted;
 end
 
+function scope = askScope(projectFolder, canAsk)
+% Ask whether to register the skills for all projects (user level) or for one
+% project (project level, the given folder). "" when cancelled. Without the
+% MATLAB desktop (or with Choose=false), user level.
+if ~canAsk || ~usejava("desktop")
+    scope = "user";
+    printInfo("Scope not given: registering user-level skills (all projects).");
+    return
+end
+project = string(javaCanonical(projectFolder));
+fig = uifigure("Name", "Register MATLAB and Simulink skills", "Tag", "registerMatlabSkills.scope", ...
+    "Position", [100 100 560 250]);
+movegui(fig, "center");
+fig.CloseRequestFcn = @(f, ~) done(f, "");
+g = uigridlayout(fig, [3 1], "RowHeight", {"fit", "1x", "fit"});
+uilabel(g, "Text", "Where should the skills be registered?", "FontWeight", "bold", "FontSize", 14);
+bg = uibuttongroup(g, "BorderType", "none");
+bg.Layout.Row = 2;
+userBtn = uiradiobutton(bg, "Text", "User level: all projects you work on on this computer", ...
+    "Position", [10 95 520 22], "Value", true, "Tag", "user");
+uiradiobutton(bg, "Text", "Project level: only the project in this folder", ...
+    "Position", [10 55 520 22], "Tag", "project");
+uilabel(bg, "Text", project, "Position", [32 30 500 22], "FontColor", [0.4 0.4 0.4], ...
+    "Tooltip", project, "Tag", "projectFolder");
+bar = uigridlayout(g, [1 3], "ColumnWidth", {"1x", "fit", "fit"}, "Padding", [0 0 0 0]);
+uilabel(bar, "Text", "");
+uibutton(bar, "Text", "Cancel", "ButtonPushedFcn", @(~, ~) done(fig, ""));
+uibutton(bar, "Text", "Continue", "FontWeight", "bold", "Tag", "continue", ...
+    "ButtonPushedFcn", @(~, ~) done(fig, ternary(userBtn.Value, "user", "project")));
+fig.UserData = "";
+uiwait(fig);
+scope = "";
+if isvalid(fig)
+    scope = string(fig.UserData);
+    delete(fig);
+end
+printInfo("Scope: " + ternary(scope == "", "(cancelled)", scope));
+end
+
+function done(fig, how)
+fig.UserData = how;
+uiresume(fig);
+end
+
 %% ======================================================================
 %% Agents
 %% ======================================================================
@@ -226,7 +295,7 @@ if installer == ""
     out = "WARN: installer not found";
     return
 end
-args = " configure --non-interactive" + join(" --skill-group " + groups, "");
+args = " configure --non-interactive" + strjoin(" --skill-group " + groups, "");
 if scope == "project", args = args + " --scope project --scope-path " + q(root); end
 printInfo("Running: agentic-toolkit-installer" + args);
 % The installer finds agents by their commands (claude, codex, copilot) on the PATH.
@@ -497,18 +566,19 @@ end
 %% ======================================================================
 
 function rows = coreRows(toolkitsRoot)
-% The core groups, always set up: matlab-core, and model-based-design-core when
-% Simulink is set up. Rows are [kit, group, skill].
+% The required groups, always set up as the installer does: model-based-design-core
+% when Simulink is set up. matlab-core is an ordinary choice (MATK-2026.12.a made it
+% optional). Rows are [kit, group, skill].
 rows = strings(0, 3);
-groups = ["MATK", "matlab-core"];
+groups = strings(0, 2);
 if useSimulink(), groups(end+1, :) = ["SATK", "model-based-design-core"]; end
 for g = 1:size(groups, 1)
     files = dir(fullfile(toolkitsRoot, kitRepo(groups(g, 1)), "skills-catalog", groups(g, 2), "*", "SKILL.md"));
     if isempty(files)
-        printWarn("Core group " + groups(g, 2) + " is not in the installed toolkit.");
+        printWarn("Required group " + groups(g, 2) + " is not in the installed toolkit.");
         continue
     end
-    printInfo(sprintf("%s group %-36s -> %d skill%s (core)", groups(g, 1), groups(g, 2), numel(files), plural(numel(files))));
+    printInfo(sprintf("%s group %-36s -> %d skill%s (required)", groups(g, 1), groups(g, 2), numel(files), plural(numel(files))));
     for f = 1:numel(files)
         [~, s] = fileparts(files(f).folder);
         rows(end+1, :) = [groups(g, 1), groups(g, 2), string(s)]; %#ok<AGROW>
@@ -529,7 +599,7 @@ function wanted = readYesRows(file, toolkitsRoot, setupName, ownOnly, quiet)
 % Every skill of each group whose Use column is Yes, as [kit, group, skill].
 % The skills are taken from the installed toolkit (not from the list), so skills
 % added to a group by a toolkit update are included. The "Global skills" table
-% (core groups) is not part of the choices. ownOnly: only groups set to exactly
+% (required groups) is not part of the choices. ownOnly: only groups set to exactly
 % "Yes" (a project's own extra groups, not "Yes (main list)"). quiet: no printing.
 wanted = strings(0, 3);
 kit = "";
@@ -566,7 +636,7 @@ end
 end
 
 function rows = uniqueSkills(rows)
-% A skill listed twice (core group, main list, project list) is set up once.
+% A skill listed twice (required group, main list, project list) is set up once.
 if isempty(rows), return; end
 [~, firstIdx] = unique(rows(:, 3), "stable");
 rows = rows(sort(firstIdx), :);

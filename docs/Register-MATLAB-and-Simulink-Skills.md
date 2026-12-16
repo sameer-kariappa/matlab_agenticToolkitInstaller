@@ -9,8 +9,9 @@
 
 ## Register the Skills
 
-`setupMatlabAgents` registers the skills for you as part of the initial setup: it sets up your skill groups
-for every agent it finds and, at the end, offers to open the skill group window.
+`setupMatlabAgents` registers the skills for you as part of the initial setup: it sets up your saved skill
+groups for every agent it finds and, at the end, asks whether to register your user-level skills now. User-level
+skills apply to all projects you work on on this computer.
 
 To change your skill groups at any time, run `registerMatlabSkills`. Run it from the folder where you
 extracted this repository, or add that folder to the MATLAB path first (see
@@ -20,8 +21,18 @@ extracted this repository, or add that folder to the MATLAB path first (see
 registerMatlabSkills
 ```
 
-`registerMatlabSkills` sets up the skills for every agent that is installed on this computer. If you install an
-agent later, run it again.
+It first asks where to register the skills:
+
+- **User level**: all projects you work on on this computer. See
+  [Choose Skill Groups for All Projects](#choose-skill-groups-for-all-projects).
+- **Project level**: only the project in the current MATLAB folder, which the window shows. See
+  [Choose Skill Groups for One Project](#choose-skill-groups-for-one-project).
+
+To skip this question, run `registerMatlabSkills(Scope="user")` or `registerMatlabSkills(Scope="project")`.
+
+`registerMatlabSkills` works with the toolkits installed on this computer and does not check for updates. To
+update the toolkits, run `setupMatlabAgents`. It sets up the skills for every agent that is installed on this
+computer. If you install an agent later, run it again.
 
 ## Choose Skill Groups for All Projects
 
@@ -29,15 +40,14 @@ In the window that opens, select the skill groups to enable at **user scope**, w
 all projects, then click **Register these skills**. `registerMatlabSkills` sets up the chosen groups, plus the
 required groups, for every agent. To change your choices later, run `registerMatlabSkills` again.
 
-The core groups, MATLAB Core (`matlab-core`) and, when Simulink is installed, Model-Based Design Core
-(`model-based-design-core`), are always set up and cannot be cleared in the window. Since MATK-2026.12.a, the
-Agentic Toolkit Installer treats MATLAB Core as optional; these scripts keep it always on.
+As in the Agentic Toolkit Installer, only the groups a toolkit marks as required are always set up and cannot
+be cleared in the window: Model-Based Design Core (`model-based-design-core`), when Simulink is installed.
+MATLAB Core (`matlab-core`) is an ordinary choice. If it was set up before, it stays chosen.
 
 <img src="registerSkillsApp.png" alt="Skill group selection window opened by registerMatlabSkills" width="700">
 
 The window lists the skill groups of both toolkits in one scrolling list, with a heading for each toolkit and the
-skills in each group. It also shows the latest release of each toolkit and whether your installed version is up to
-date.
+skills in each group. It also shows the installed version of each toolkit.
 
 Enable only the skill groups relevant to your work. Agents trigger the right skills more reliably when fewer
 skills are loaded. For details about each skill group, see the skills catalogs for the
@@ -46,8 +56,8 @@ skills are loaded. For details about each skill group, see the skills catalogs f
 
 ## Choose Skill Groups for One Project
 
-To enable additional skill groups for one project only, navigate to the project folder and run these
-commands:
+To enable additional skill groups for one project only, navigate to the project folder, run
+`registerMatlabSkills`, and choose **Project level**. Or run these commands:
 
 ```matlab
 cd <project folder>
@@ -58,9 +68,9 @@ This enables the additional skill groups at **project scope**, on top of your us
 skills are copied into the project's skills folders (see [Where Skills Go](#where-skills-go)). If the project
 uses Git, consider adding those folders to `.gitignore`: they are replaced on every run.
 
-As the Agentic Toolkit Installer does, the project's skills folders get the core groups (`matlab-core`,
-`model-based-design-core`) plus the project's own extra groups, even though the core groups are also set up
-for all projects. Cursor's project folder gets the same set.
+As the Agentic Toolkit Installer does, the project's skills folders get the required group
+(`model-based-design-core`, when Simulink is installed) plus the project's own extra groups, even though the
+required group is also set up for all projects. Cursor's project folder gets the same set.
 
 ## Where Skills Go
 

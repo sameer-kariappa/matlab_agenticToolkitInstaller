@@ -50,24 +50,32 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %             Warns when the output shows the installer did not find MATLAB.
 %     Step 5  Cursor's MCP server, when Cursor is found: the "matlab" entry in
 %             ~/.cursor/mcp.json (other servers are kept; a backup is saved first).
+%             It is built from the installer's state.yaml exactly as the installer's
+%             "configure" builds the other agents' entries: the server, its extension
+%             files (tools.json), any arguments saved there, and --disable-telemetry
+%             when telemetry is off. Like those entries it has no --matlab-root: the
+%             agent connects to the MATLAB session shared with shareMATLABSession().
+%             MatlabRoot only decides which MATLAB gets the toolboxes.
 %             The other agents' MCP server is set up by the installer in step 6.
 %     Step 6  Register the skills: runs REGISTERMATLABSKILLS with your saved choices
-%             (the core groups, matlab-core and model-based-design-core when Simulink
-%             is installed, plus the groups you chose). It runs the installer's
+%             (the required group model-based-design-core when Simulink is installed,
+%             plus the groups you chose). It runs the installer's
 %             "configure" for Claude Code, Codex and GitHub Copilot and copies the
 %             same skills for Cursor. Every run deletes the marked copies and copies
 %             them again, so do not edit them. Folders without a marker are left alone.
 %     Step 7  Run tests: the toolkits, Cursor's skills and MCP entry (when Cursor is
 %             found), and each agent the installer set up.
-%     Then    A summary, and an offer to run REGISTERMATLABSKILLS (choose more skill
-%             groups).
+%     Then    A summary, and an offer to register user-level skills now
+%             (REGISTERMATLABSKILLS with Scope="user": choose the skill groups).
 %
 %   The paths found here are saved with SETPREF (group "MatlabAgenticToolkits")
 %   so that CHOOSEMATLABSKILLS and REGISTERMATLABSKILLS can find
 %   the toolkits later.
 %
 %   Name-Value options:
-%     MatlabRoot          MATLAB installation the MCP server should start.
+%     MatlabRoot          MATLAB installation that gets the toolboxes (the installer's
+%                         --matlab-root). To use several MATLAB releases, run setup
+%                         from each, or once per MatlabRoot.
 %                         Default: matlabroot (on macOS this is the .app bundle).
 %                         Must be R2023a or later, like the MATLAB running setup.
 %     InstallerPath       Use an installer you already downloaded instead of
@@ -81,7 +89,7 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %     FixStartup          true = offer to comment out old SATK lines in startup.m.
 %                         false = only report them. Default: true.
 %     DisableTelemetry    Pass --disable-telemetry to the installer. Default: false.
-%     AskRegisterSkills   true = at the end, ask whether to run registerMatlabSkills.
+%     AskRegisterSkills   true = at the end, ask whether to register user-level skills.
 %                         Default: true.
 %
 %   See also REGISTERMATLABSKILLS, CHOOSEMATLABSKILLS.
@@ -322,6 +330,7 @@ paths.toolkits   = fullfile(after.storage, "toolkits");
 paths.matlabTK   = fullfile(paths.toolkits, "matlab-agentic-toolkit");
 paths.simulinkTK = fullfile(paths.toolkits, "simulink-agentic-toolkit");
 paths.toolsJson  = fullfile(paths.simulinkTK, "tools", "tools.json");
+paths.matlabToolsJson = fullfile(paths.matlabTK, "tools-catalog", "matlab-core", "tools.json");
 printKV("Storage folder", paths.storage);
 if ~isfile(paths.mcpServer) || ~isfolder(paths.matlabTK)
     error("setupMatlabAgents:missingParts", ...
@@ -345,14 +354,15 @@ summary(end+1, :) = ["4 Install toolkits", ternary(opts.SkipInstall, "skipped (S
 
 %% ---------------------------------------------------------------- Step 5
 printStep(5, "Set up the MCP server");
-% The same arguments, in the same form, as the installer's own "matlab" entry for
-% the agents it supports, plus --matlab-root so the server starts this MATLAB.
-serverArgs = strings(1, 0);
-if useSimulink, serverArgs(end+1:end+2) = ["--extension-file", paths.toolsJson]; end
-if opts.DisableTelemetry || installerTelemetryOff(paths.storage)
+% Built from state.yaml exactly as the installer's configure builds the "matlab"
+% entry for the agents it supports: no --matlab-root, no other options.
+serverArgs = installerServerArgs(paths.storage);
+if isempty(serverArgs) && useSimulink          % no state.yaml: at least the Simulink tools
+    serverArgs = ["--extension-file", string(paths.toolsJson)];
+end
+if (opts.DisableTelemetry || installerTelemetryOff(paths.storage)) && ~any(serverArgs == "--disable-telemetry")
     serverArgs(end+1) = "--disable-telemetry";
 end
-serverArgs(end+1:end+2) = ["--matlab-root", mlRoot];   % the agent starts the server: point it at this MATLAB
 mcpFile = fullfile(plat.home, ".cursor", "mcp.json");
 fprintf("\n  Cursor\n");
 if cursorApp == ""
@@ -385,9 +395,9 @@ end
 
 %% ---------------------------------------------------------------- Step 6
 printStep(6, "Register the skills");
-printInfo("The core groups plus your saved choices (change them with registerMatlabSkills).");
+printInfo("The required groups plus your saved choices (change them with registerMatlabSkills).");
 try
-    reg = registerMatlabSkills(Choose=false, Source="local", ShowBanner=false, ...
+    reg = registerMatlabSkills(Scope="user", Choose=false, Source="local", ShowBanner=false, ...
         ReplaceSkillCopies=opts.ReplaceSkillCopies);
 catch err
     printWarn("Registering the skills failed: " + err.message);
@@ -405,6 +415,7 @@ printStep(7, "Run tests");
 tests = strings(0, 3);                 % [result, check, detail]
 tests(end+1, :) = testRow(isfile(paths.mcpServer), "MCP server program", paths.mcpServer);
 tests(end+1, :) = testRow(isfolder(paths.matlabTK), "MATLAB Agentic Toolkit", paths.matlabTK);
+tests(end+1, :) = testRow(isfile(paths.matlabToolsJson), "MATLAB tools.json", paths.matlabToolsJson);
 if useSimulink
     tests(end+1, :) = testRow(isfolder(paths.simulinkTK), "Simulink Agentic Toolkit", paths.simulinkTK);
     tests(end+1, :) = testRow(isfile(paths.toolsJson), "Simulink tools.json", paths.toolsJson);
@@ -458,34 +469,29 @@ end
 if nFail > 0
     printWarn("Some tests failed: see Step 7 above.");
 end
-fprintf("\n  Next:\n");
-fprintf("   - Restart MATLAB now, before anything else: the toolboxes the installer added are on the\n");
-fprintf("     path only after a restart (until then shareMATLABSession and satk_doctor may not be found).\n");
-if useSimulink
-    fprintf("   - After the restart, run satk_doctor in MATLAB and fix anything it reports.\n");
-end
-if cursorApp ~= ""
-    fprintf("   - Quit and reopen Cursor; in Cursor Settings check that the ""matlab"" MCP server is enabled.\n");
-end
-if useInstaller && cursorApp ~= ""
-    fprintf("   - In Cursor, turn off Settings > Chat > Third-Party Imports >\n");
-    fprintf("     ""Include Third-Party Plugins, Skills, and Other Configs"" so skills don't appear twice.\n");
-    fprintf("   - Quit and reopen Claude Code, Codex or GitHub Copilot (whichever you use) so it loads\n");
-    fprintf("     the MCP server and skills.\n");
-end
-fprintf(['   - Then run the verification tests (ask your agent):\n' ...
-    '   - Test MATLAB:   "Create a variable named k with a value of 5 in the MATLAB workspace,\n' ...
-    '                     then plot a sine wave whose amplitude is the value of k."\n' ...
-    '   - Test Simulink: "Open the Simulink example sldemo_househeat in MATLAB using\n' ...
-    '                     openExample("simulink_general/sldemo_househeatExample"),\n' ...
-    '                     then describe the structure of the model."\n' ...
-    '   - Run registerMatlabSkills: tick the skill groups you want in the window that opens, and\n' ...
-    '     it sets them up for all your agents (choices saved in ~/.agents/chosenMatlabSkills.md).\n' ...
-    '     Setup offers to run it for you now.\n\n']);
-
 if opts.AskRegisterSkills
     askToRegisterSkills();
 end
+
+% Last, and short, so it is not lost after the skill registration output.
+agentNames = strings(1, 0);
+if useInstaller
+    agentNames = configured(contains(configured(:, 2), "MCP configured"), 1).';
+end
+if cursorApp ~= "", agentNames(end+1) = "Cursor"; end
+fprintf("\n%s\n", repmat('=', 1, 78));
+fprintf("  Toolkits installed.\n");
+if isempty(agentNames)
+    fprintf("  No coding agent was found to set up.\n");
+else
+    fprintf("  Agents set up: %s%s.\n", strjoin(agentNames, ", "), ...
+        ternary(useSimulink, ", with the required skills registered", ""));
+end
+fprintf("\n  Next steps:\n");
+fprintf("    1. Restart MATLAB%s.\n", ternary(useSimulink, ", then run satk_doctor", ""));
+fprintf("    2. Restart your coding agent.\n");
+fprintf("    3. Try working with MATLAB from your agent.\n");
+fprintf("%s\n\n", repmat('=', 1, 78));
 
 if nargout > 0
     setupInfo = paths;
@@ -561,6 +567,25 @@ items = yamlListItems(fileread(stateFile));
 base = "agentic-registrations/";
 m.dirs = unique(items(items(:, 1) == base + "agent-skills/user/directories", 2), "stable").';
 m.groups = unique(items(startsWith(items(:, 1), base + "agent-skills/user/skill-groups/"), 2), "stable").';
+end
+
+function args = installerServerArgs(storage)
+% The "matlab" MCP server arguments recorded in the installer's state.yaml, in the
+% form configure writes them: any saved args, then "--extension-file <file>" for each
+% extension (paths are relative to the storage folder).
+args = strings(1, 0);
+stateFile = fullfile(storage, "state.yaml");
+if storage == "" || ~isfile(stateFile), return; end
+items = yamlListItems(fileread(stateFile));
+unq = @(v) strip(strip(strtrim(v), """"), "'");
+saved = items(items(:, 1) == "mcp-servers/matlab/args", 2);
+for a = saved.'
+    args(end+1) = unq(a); %#ok<AGROW>
+end
+ext = items(items(:, 1) == "mcp-servers/matlab/extensions" & startsWith(items(:, 2), "path:"), 2);
+for e = ext.'
+    args(end+1:end+2) = ["--extension-file", string(fullfile(storage, unq(extractAfter(e, "path:"))))];
+end
 end
 
 function tf = installerTelemetryOff(storage)
@@ -1438,14 +1463,16 @@ exe = findOnPath("claude");
 end
 
 function askToRegisterSkills()
-% Offer to run registerMatlabSkills: choose the skill groups, then link them for all projects.
-question = "Choose which skills you would like to enable for this user.";
-if askChoice("Register skills", question, ["Run now", "Later"], "Run now") ~= "Run now"
+% Offer to register user-level skills now: choose the skill groups, then set them up
+% for all projects.
+question = "Register user-level skills now?" + newline + newline + ...
+    "User-level skills apply to all projects you work on on this computer.";
+if askChoice("Register user-level skills", question, ["Register now", "Later"], "Register now") ~= "Register now"
     printInfo("You can do this later by calling registerMatlabSkills.");
     return
 end
 try
-    registerMatlabSkills();
+    registerMatlabSkills(Scope="user");
 catch err
     printWarn("registerMatlabSkills failed: " + err.message);
     printInfo("Setup itself finished. Run registerMatlabSkills again later.");
