@@ -1,4 +1,4 @@
-# MATLAB and Simulink Agentic Toolkits for Cursor, Claude Code, Codex, GitHub Copilot, and Grok Build
+# MATLAB and Simulink Agentic Toolkits for Cursor, Claude Code, Codex, GitHub Copilot, Grok Build, and Devin
 
 ![Install, choose skills, share MATLAB, then connect your agent](docs/workflow.svg)
 
@@ -9,6 +9,7 @@ Run MATLAB&reg; and Simulink&reg; with these AI coding agents:
 3. [OpenAI Codex](https://openai.com/codex/)
 4. [GitHub Copilot](https://github.com/features/copilot) (Copilot CLI and Copilot in Visual Studio Code)
 5. [Grok Build](https://github.com/xai-org/grok-build) (xAI's `grok` CLI)
+6. [Devin](https://devin.ai) (Devin CLI and Devin Desktop)
 
 This repository uses the MathWorks [Agentic Toolkit Installer](https://github.com/matlab/agentic-toolkit-installer)
 to set up these toolkits for your agent, from MATLAB:
@@ -21,10 +22,10 @@ to set up these toolkits for your agent, from MATLAB:
 > The preferred way to install and configure the toolkits is MathWorks' own installer and configurator,
 > [github.com/matlab/agentic-toolkit-installer](https://github.com/matlab/agentic-toolkit-installer).
 > This repository runs that installer from MATLAB for Claude Code, Codex, and GitHub Copilot, and sets up
-> Cursor and Grok Build, which the installer does not support yet, the same way the installer sets up the
-> others. When the installer supports them, the setup stays the same.
+> Cursor, Grok Build, and Devin, which the installer does not support yet, the same way the installer sets up
+> the others. When the installer supports them, the setup stays the same.
 >
-> For other agents, such as Devin, see the
+> For other agents, see the
 > [manual installation guide](https://github.com/sameer-kariappa/matlab_agenticToolkits_manualInstall).
 
 ## Table of Contents
@@ -48,6 +49,7 @@ to set up these toolkits for your agent, from MATLAB:
   - [OpenAI Codex](https://openai.com/codex/)
   - [GitHub Copilot](https://github.com/features/copilot) CLI, or Copilot in Visual Studio Code
   - [Grok Build](https://github.com/xai-org/grok-build) CLI (`grok`)
+  - [Devin](https://devin.ai) CLI 3000.3 or later (`devin`), or Devin Desktop
 - Supported platforms:
   - Windows (x64)
   - Linux (x64)
@@ -84,8 +86,8 @@ looking for agents in other folders, see [`setupMatlabAgents` options](docs/Refe
 2. Checks your MATLAB release and Simulink.
 3. Downloads the MathWorks Agentic Toolkit Installer, and installs the MATLAB Agentic Toolkit, the Simulink
    Agentic Toolkit, and the MATLAB MCP Server.
-4. Adds the MATLAB MCP Server to Claude Code, Codex, GitHub Copilot, Cursor, and Grok Build, set up the same
-   way for every agent.
+4. Adds the MATLAB MCP Server to Claude Code, Codex, GitHub Copilot, Cursor, Grok Build, and Devin, set up the
+   same way for every agent.
 5. Registers the MATLAB and Simulink skills for every agent, then asks whether to register your user-level
    skills now: these apply to all projects you work on on this computer. See [Register MATLAB and Simulink Skills](docs/Register-MATLAB-and-Simulink-Skills.md).
 6. Runs tests and prints a summary.
@@ -94,7 +96,7 @@ For each step in detail, see [How Setup Works](docs/Reference.md#how-setup-works
 
 ### If Your Agents Are Not on the System PATH
 
-Setup finds an agent by its command (`claude`, `codex`, `copilot`, `cursor`, or `grok`) in the folders the
+Setup finds an agent by its command (`claude`, `codex`, `copilot`, `cursor`, `grok`, or `devin`) in the folders the
 agents usually install into and on the system PATH. Some companies manage their agents through a portal and
 keep these commands off the PATH. In that case, give the folder that contains the command:
 

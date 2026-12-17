@@ -5,6 +5,7 @@
 - [Connect to a MATLAB Session](#connect-to-a-matlab-session)
 - [Codex and GitHub Copilot](#codex-and-github-copilot)
 - [Grok Build](#grok-build)
+- [Devin](#devin)
 - [Tool Timeout](#tool-timeout)
 - [How the MCP Server Entries Are Set Up](#how-the-mcp-server-entries-are-set-up)
 
@@ -45,9 +46,9 @@ in the MATLAB Agentic Toolkit.
 ## Grok Build
 
 `setupMatlabAgents()` sets up xAI's [Grok Build](https://github.com/xai-org/grok-build) CLI (`grok`) when it finds
-it in `~/.grok/bin` or on the system path, the same way as Cursor. To set up only Cursor and Grok Build, without
-the installer's agents, run `setupMatlabAgents("GrokBuild")` or `setupMatlabAgents("Cursor")`: both set up
-each of the two that is installed.
+it in `~/.grok/bin` or on the system path, the same way as Cursor. To set up only Cursor, Grok Build, and Devin,
+without the installer's agents, run `setupMatlabAgents("GrokBuild")`, `setupMatlabAgents("Cursor")`, or
+`setupMatlabAgents("Devin")`: each sets up every one of the three that is installed.
 
 - The MATLAB MCP Server as a `[mcp_servers.matlab]` table in `~/.grok/config.toml`. The rest of the file is
   kept, and a backup is saved first.
@@ -61,6 +62,44 @@ terminal.
 
 A `grok` command from the unrelated npm package `@vibe-kit/grok-cli` is not detected as Grok Build.
 
+## Devin
+
+`setupMatlabAgents()` sets up [Devin](https://devin.ai) the same way as Cursor, when it finds the Devin CLI
+(`devin`, version 3000.3 or later) or Devin Desktop. Devin Desktop runs its own copy of the Devin agent, which
+reads the same files as the CLI, so both get the same setup:
+
+- The MATLAB MCP Server as the `matlab` entry in `~/.config/devin/mcp_config.json` (on Windows,
+  `%APPDATA%\devin\mcp_config.json`). Other servers are kept, and a backup is saved first.
+- The skills as copies in `~/.config/devin/skills` (on Windows, `%APPDATA%\devin\skills`), marked
+  `.mathworks-managed`, and in `<project>/.devin/skills` for project-level skills.
+
+Setup looks for the `devin` command in `~/.local/bin` (on Windows, `%LOCALAPPDATA%\devin\bin`), where Devin's
+install script puts it, and on the system path, which includes Homebrew's. When only Devin Desktop is installed,
+it finds the agent inside `Devin.app` on macOS.
+
+Devin versions before 3000.3 keep MCP servers in `config.json` instead of `mcp_config.json`. Update Devin, then
+run setup again.
+
+### Skills that appear more than once
+
+By default, Devin also loads the skills and MCP servers of Claude Code, Cursor, Codex, and GitHub Copilot. When
+those agents are set up too, Devin lists each MATLAB skill more than once, with the agent's name in front, for
+example `/claude:matlab-debug-code` and `/cursor:matlab-debug-code`. The `matlab` MCP server appears once:
+Devin's own entry replaces the ones it loads from other agents.
+
+Setup does not change this setting, and prints a note when it applies. To load only Devin's own copies, add
+this line inside the outer braces of `~/.config/devin/config.json` (on Windows, `%APPDATA%\devin\config.json`):
+
+```json
+"read_config_from": { "claude": false, "cursor": false, "codex": false, "copilot": false }
+```
+
+This also stops Devin from loading your own skills, rules, and MCP servers from those agents. For details, see
+[Configuration Import](https://docs.devin.ai/cli/reference/configuration/read-config-from) in the Devin
+documentation.
+
+To see what Devin loaded, run `devin mcp list` and `devin skills list` in a terminal, in your project folder.
+
 ## Tool Timeout
 
 Many MATLAB operations, such as simulations and test suites, take longer than the default tool timeout of some
@@ -73,7 +112,7 @@ Every agent gets the same `matlab` MCP server entry:
 - For Claude Code, Codex, and GitHub Copilot, the Agentic Toolkit Installer's `configure` writes the entry.
   `configure` runs every time `setupMatlabAgents` or `registerMatlabSkills` sets up skills, and it replaces the
   `matlab` entry each time. Changes you make to that entry by hand are lost.
-- For Cursor and Grok Build, `setupMatlabAgents` builds the entry the same way, from the installer's `state.yaml`: the MATLAB MCP
+- For Cursor, Grok Build, and Devin, `setupMatlabAgents` builds the entry the same way, from the installer's `state.yaml`: the MATLAB MCP
   Server, its tool files (`tools.json`), any server arguments recorded there, and `--disable-telemetry` when you
   turned telemetry off.
 

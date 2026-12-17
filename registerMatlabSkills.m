@@ -56,9 +56,12 @@ function varargout = registerMatlabSkills(opts)
 %
 %     5  Grok Build CLI (xAI's "grok", not supported by the installer either), when
 %        it is found: the same marked copies in ~/.grok/skills (or <project>/.grok/skills).
+%     6  Devin CLI or Devin Desktop (not supported by the installer either), when it
+%        is found: the same marked copies in ~/.config/devin/skills (Windows:
+%        %APPDATA%\devin\skills), or <project>/.devin/skills.
 %
-%   After setupMatlabAgents("Cursor") or setupMatlabAgents("GrokBuild"), only Cursor
-%   and Grok Build are set up (each one found): the installer's "configure" is not run.
+%   After setupMatlabAgents("Cursor"), ("GrokBuild") or ("Devin"), only Cursor, Grok
+%   Build and Devin are set up (each one found): the installer's "configure" is not run.
 %
 %   Skills lists: chosenMatlabSkills.md keeps your choices, one table per toolkit
 %   with a Use column (Yes / No) per skill group, the releases, and in the main list
@@ -71,7 +74,8 @@ function varargout = registerMatlabSkills(opts)
 %
 %   When Claude Code or Codex skills are set up as well as Cursor's, a note says the
 %   skills might appear twice in Cursor, which can also load .claude/skills and
-%   .codex/skills.
+%   .codex/skills. Devin loads Claude Code's, Cursor's, Codex's and Copilot's skills
+%   too: a note gives the read_config_from setting that turns that off.
 %
 %   Name-Value options:
 %     Scope               "user" | "project". Default: ask (user level without the
@@ -88,7 +92,7 @@ function varargout = registerMatlabSkills(opts)
 %                         Default: true.
 %     ShowBanner          Print the title banner. Default: true.
 %     AgentFolders        Extra folders that hold the agents' commands (claude, codex,
-%                         copilot, cursor, grok), for agents that are not on the
+%                         copilot, cursor, grok, devin), for agents that are not on the
 %                         system PATH, for example agents a company portal manages.
 %                         Searched first, and put in front of the PATH the MathWorks
 %                         installer runs with. Saved, so later runs (and
