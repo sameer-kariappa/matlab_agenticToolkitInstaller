@@ -11,20 +11,10 @@ if exe == ""
     out = "WARN: installer not found";
     return
 end
-args = " configure --non-interactive" + strjoin(" --skill-group " + groups, "");
+args = "configure --non-interactive" + strjoin(" --skill-group " + groups, "");
 if scope == "project", args = args + " --scope project --scope-path " + q(root); end
-printInfo("Running: agentic-toolkit-installer" + args);
-% The installer finds agents by their commands (claude, codex, copilot) on the PATH.
-% A MATLAB started from the Dock, Finder or Start menu often has only a basic PATH,
-% so add the folders these agents usually install their commands into.
-oldPath = getenv("PATH");
-added = installer.commandFolders(oldPath);
-if ~isempty(added)
-    setenv("PATH", strjoin([added, string(oldPath)], pathsep));
-end
-restorePath = onCleanup(@() setenv("PATH", oldPath));
-[st, txt] = system(char(q(exe) + args));
-clear restorePath
+printInfo("Running: agentic-toolkit-installer " + args);
+[st, txt] = installer.run(exe, args);   % with the agents' command folders on the PATH
 txt = stripTerminalCodes(txt);
 for ln = splitlines(strtrim(txt)).'
     if strtrim(ln) ~= "", fprintf("      %s\n", strtrim(ln)); end
@@ -35,7 +25,8 @@ if isempty(names) && (st == 0 || contains(txt, "No supported agents", "IgnoreCas
     % Not an error: for example a computer with only Cursor.
     printInfo("The installer found no Claude Code, Codex or GitHub Copilot command on this computer,");
     printInfo("so it set up none of them (Cursor is set up below). If one is installed, check that its");
-    printInfo("command (claude, codex, copilot) runs in a terminal, then run this again.");
+    printInfo("command (claude, codex, copilot) runs in a terminal, then run this again. If its");
+    printInfo("command is in a folder that is not on the PATH, give it with AgentFolders.");
     out = "no supported agents found";
 elseif st ~= 0
     printWarn(sprintf("The installer's configure exited with code %d. See its output above.", st));

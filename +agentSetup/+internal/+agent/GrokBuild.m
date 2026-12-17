@@ -15,10 +15,13 @@ classdef GrokBuild < agentSetup.internal.agent.Agent
 
     methods
         function exe = locate(~)
-            % ~/.grok/bin, where its installer puts it; otherwise a "grok" command on
+            % A "grok" command in the AgentFolders; ~/.grok/bin, where its installer
+            % puts it; otherwise a "grok" command on
             % the PATH, unless that is the unrelated npm package of the same name (a
             % link into node_modules).
             import agentSetup.internal.util.*
+            exe = findCommand("grok", false);
+            if exe ~= "", return; end
             exe = string(fullfile(homeFolder(), ".grok", "bin", ternary(ispc, "grok.exe", "grok")));
             if isfile(exe), return; end
             exe = findOnPath("grok");

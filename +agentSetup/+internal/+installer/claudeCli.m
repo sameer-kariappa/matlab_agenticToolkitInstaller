@@ -1,6 +1,9 @@
 function exe = claudeCli(plat)
-% Locate the Claude Code CLI (used only to tell whether Claude Code is installed).
+% Locate the Claude Code CLI: in the AgentFolders, the usual install folders, then
+% on the PATH.
 import agentSetup.internal.util.*
+exe = findCommand("claude", false);
+if exe ~= "", return; end
 if plat.isWindows
     cands = {fullfile(plat.home, ".local", "bin", "claude.exe"), ...
              fullfile(getenv("APPDATA"), "npm", "claude.cmd")};

@@ -1,9 +1,10 @@
 function rows = agentStatus(exe)
 % [agent, user settings] for each agent in the installer's "status" output, e.g.
 % ["Claude Code", "MCP configured, 2 active skill groups"].
+import agentSetup.internal.*
 import agentSetup.internal.util.*
 rows = strings(0, 2);
-[st, out] = system(sprintf('%s status', q(exe)));
+[st, out] = installer.run(exe, "status");
 if st ~= 0, return; end
 tok = regexp(stripTerminalCodes(out), "\n  (\S[^\n]*?)\s*(?:\([^)\n]*\))?\n    User Settings:\s*([^\n]*)", "tokens");
 for k = 1:numel(tok)

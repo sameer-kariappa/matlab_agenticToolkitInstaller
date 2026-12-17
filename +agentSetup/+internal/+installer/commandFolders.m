@@ -1,6 +1,7 @@
 function folders = commandFolders(pathNow)
-% Folders where Claude Code, Codex and GitHub Copilot usually put their commands
-% that exist on this computer and are not on the PATH yet.
+% The AgentFolders (see agentSetup.internal.agentFolders), then the folders where
+% Claude Code, Codex and GitHub Copilot usually put their commands: those that
+% exist on this computer and are not on the PATH yet.
 import agentSetup.internal.util.*
 home = homeFolder();
 if ispc
@@ -12,6 +13,7 @@ else
         fullfile(home, ".claude", "local"), fullfile(home, ".npm-global", "bin"), ...
         fullfile(home, ".bun", "bin"), fullfile(home, ".volta", "bin")];
 end
+cands = [agentSetup.internal.agentFolders(), cands];
 onPath = split(string(pathNow), pathsep).';
 folders = strings(1, 0);
 for c = cands

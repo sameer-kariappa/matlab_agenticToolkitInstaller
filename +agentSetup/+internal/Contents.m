@@ -21,8 +21,9 @@
 %   util      - Output, questions (askChoice; tests answer with autoAnswers), paths.
 %
 % Functions
-%   parseAgents - What setupMatlabAgents(agents) sets up.
-%   savedMode   - "all" or "Cursor": the mode setupMatlabAgents last ran in.
-%   savedPref   - A path saved by an earlier setupMatlabAgents run.
+%   agentFolders - Extra folders searched for the agents' commands (AgentFolders).
+%   parseAgents  - What setupMatlabAgents(agents) sets up.
+%   savedMode    - "all" or "Cursor": the mode setupMatlabAgents last ran in.
+%   savedPref    - A path saved by an earlier setupMatlabAgents run.
 %
 % Tests: tests/runAgentSetupTests.

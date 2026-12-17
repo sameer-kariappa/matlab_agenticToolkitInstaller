@@ -88,6 +88,7 @@ set up all agents.
 | `ReplaceSkillCopies` | `true` | When a folder in `~/.cursor/skills` has the same name as a MATLAB skill but no marker file, move it to `~/.cursor/skills-backup/` and copy the skill. When `false`, the folder is left alone and that skill is not copied. |
 | `FixStartup` | `true` | Offer to comment out old Simulink Agentic Toolkit setup lines in `startup.m`. A backup is saved first. |
 | `AskRegisterSkills` | `true` | At the end of setup, ask whether to register user-level skills now. |
+| `AgentFolders` | Saved folders, or none | Extra folders that contain the agents' commands (`claude`, `codex`, `copilot`, `cursor`, `grok`), for agents that are not on the system PATH. They are searched first, and added to the front of the PATH that the MathWorks installer runs with. Saved for later runs and `registerMatlabSkills`. `[]` clears them. Without this option, setup searches only the usual install folders and the PATH. |
 
 For example:
 
@@ -109,6 +110,7 @@ registerMatlabSkills(Name=Value)
 | `Source` | `"local"` | Where to read the skill groups: `"local"` (the installed toolkits; GitHub only if a toolkit's local files are missing) or `"github"` (the latest releases). |
 | `ReplaceSkillCopies` | `true` | As for `setupMatlabAgents`. |
 | `ShowBanner` | `true` | Show the title banner in the Command Window. |
+| `AgentFolders` | Saved folders, or none | As for `setupMatlabAgents`. |
 
 ## Files
 

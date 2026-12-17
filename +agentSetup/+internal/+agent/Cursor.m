@@ -13,8 +13,11 @@ classdef Cursor < agentSetup.internal.agent.Agent
 
     methods
         function app = locate(~)
-            % The app, or else its "cursor" command.
+            % Its "cursor" command in the AgentFolders, the app, or else the
+            % command on the PATH.
             import agentSetup.internal.util.*
+            app = findCommand("cursor", false);
+            if app ~= "", return; end
             if ismac
                 for c = ["/Applications/Cursor.app", string(fullfile(homeFolder(), "Applications", "Cursor.app"))]
                     if isfolder(c), app = c; return; end

@@ -87,6 +87,14 @@ function varargout = registerMatlabSkills(opts)
 %                         skills-backup/<time>/ and replaced. false: it is left alone.
 %                         Default: true.
 %     ShowBanner          Print the title banner. Default: true.
+%     AgentFolders        Extra folders that hold the agents' commands (claude, codex,
+%                         copilot, cursor, grok), for agents that are not on the
+%                         system PATH, for example agents a company portal manages.
+%                         Searched first, and put in front of the PATH the MathWorks
+%                         installer runs with. Saved, so later runs (and
+%                         setupMatlabAgents) use them too; [] clears them. Without
+%                         it, only the usual install folders and the PATH are searched.
+%                         Default: the saved folders.
 %
 %   See also SETUPMATLABAGENTS.
 
@@ -97,6 +105,7 @@ arguments
     opts.Source (1,1) string {mustBeMember(opts.Source, ["github", "local"])} = "local"
     opts.ReplaceSkillCopies (1,1) logical = true
     opts.ShowBanner (1,1) logical = true
+    opts.AgentFolders (1,:) string {mustBeFolder} = agentSetup.internal.agentFolders()
 end
 
 % Returns nothing unless an output is asked for (r = registerMatlabSkills(...)).
@@ -114,6 +123,7 @@ if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R
     error("registerMatlabSkills:oldRelease", "registerMatlabSkills needs MATLAB R2023a or later. This is R%s.", version("-release"));
 end
 
+agentFolders(opts.AgentFolders);                 % saved for later runs
 oldMarkers = legacy.oldSkillMarker();             % marker of older versions of these scripts
 listName = "chosenMatlabSkills.md";
 home = homeFolder();
@@ -148,6 +158,9 @@ printKV("Scope", opts.Scope + " (" + where + ")");
 agents = agent.list();                           % the agents set up here, not by the installer
 names = strjoin([agents.Name], " and ");
 found = arrayfun(@(a) a.locate() ~= "", agents);
+if ~isempty(agentFolders())
+    printKV("Agent folders", strjoin(agentFolders(), pathsep) + "  (AgentFolders: searched first)");
+end
 printKV("Agents", ternary(useInstaller, ...
     "every agent found: Claude Code, Codex, GitHub Copilot (via the MathWorks installer), " + names, ...
     names + " only (as set up by setupMatlabAgents(""" + strjoin([agents.Arg], """) or (""") + """))"));
