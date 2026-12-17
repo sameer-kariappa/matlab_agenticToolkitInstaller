@@ -73,6 +73,9 @@ Then run this command in MATLAB:
 setupMatlabAgents()
 ```
 
+For setup options, such as installing into a different MATLAB, using an installer you already downloaded, or
+looking for agents in other folders, see [`setupMatlabAgents` options](docs/Reference.md#setupmatlabagents).
+
 ### What Setup Does
 
 `setupMatlabAgents` finds the coding agents installed on this computer and sets up each of them:
