@@ -261,10 +261,8 @@ if opts.Scope == "project" && isfolder(fullfile(root, ".git"))
     printInfo("Consider adding " + strjoin([agents.Folder, ".claude", ".codex"] + "/skills/", ", ") + ...
         " and .github/skills/ to .gitignore.");
 end
-if useInstaller
-    for k = find(found)
-        agents(k).remind(home);
-    end
+for k = find(found)
+    agents(k).remind(home);
 end
 fprintf("\n");
 printInfo("Skills load when your coding agent starts a new session.");

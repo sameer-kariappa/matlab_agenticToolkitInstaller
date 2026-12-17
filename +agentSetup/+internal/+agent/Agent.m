@@ -38,14 +38,20 @@ classdef (Abstract) Agent < matlab.mixin.Heterogeneous
             folder = string(fullfile(root, obj.Folder, "skills"));
         end
 
+        function txt = homeFolderText(obj)
+            % Its folder for all projects, as shown in the output: "~/.grok".
+            txt = "~/" + obj.Folder;
+        end
+
         function printManualEntry(~, ~, ~, ~, ~)
             % After setServer failed: show the entry to add by hand. (file, name,
             % server, serverArgs.) Shows nothing unless the agent says how.
         end
 
         function remind(~, ~)
-            % A note printed after the skills are set up when the MathWorks
-            % installer set up other agents too (home folder). None by default.
+            % A note printed after the skills are set up for all projects, for
+            % example when other agents' skills can show twice (home is the home
+            % folder). None by default.
         end
     end
 end

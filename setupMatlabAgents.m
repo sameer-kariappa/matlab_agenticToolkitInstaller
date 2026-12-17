@@ -478,7 +478,7 @@ end
 for k = 1:numel(s.agents)
     a = s.agents(k);
     s.summary(end+1, :) = ["6 " + a.Name + " skills", ternary(s.where(k) == "", "skipped (" + a.Product + " not found)", ...
-        sprintf("%d copied to ~/%s/skills", reg.(a.Key).copied, a.Folder))];
+        sprintf("%d copied to %s/skills", reg.(a.Key).copied, a.homeFolderText()))];
 end
 s.reg = reg;
 end
@@ -506,7 +506,7 @@ for k = 1:numel(s.agents)
     end
     nMarked = numel(skills.markedFolders(a.skillsFolder(s.plat.home), skills.marker()));
     tests(end+1, :) = testRow(nWanted > 0 && nMarked == nWanted, a.Name + " skills", ...
-        sprintf("%d of %d in ~/%s/skills", nMarked, nWanted, a.Folder)); %#ok<AGROW>
+        sprintf("%d of %d in %s/skills", nMarked, nWanted, a.homeFolderText())); %#ok<AGROW>
     [ok, detail] = a.checkServer(a.mcpFile(s.plat.home), "matlab", p.mcpServer);
     tests(end+1, :) = testRow(ok, a.Name + " MCP in " + a.McpFileName, detail); %#ok<AGROW>
 end
