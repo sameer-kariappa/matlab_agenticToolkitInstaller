@@ -89,6 +89,20 @@ setupMatlabAgents()
 
 For each step in detail, see [How Setup Works](docs/Reference.md#how-setup-works).
 
+### If Your Agents Are Not on the System PATH
+
+Setup finds an agent by its command (`claude`, `codex`, `copilot`, `cursor`, or `grok`) in the folders the
+agents usually install into and on the system PATH. Some companies manage their agents through a portal and
+keep these commands off the PATH. In that case, give the folder that contains the command:
+
+```matlab
+setupMatlabAgents(AgentFolders="C:\Users\<you>\<portal folder>\bin")
+```
+
+The folders are saved, so `registerMatlabSkills` and later runs use them too. To clear them, run
+`setupMatlabAgents(AgentFolders=[])`. Ask your IT team before you set up agents that a portal manages. See
+[Troubleshooting](docs/Troubleshooting.md).
+
 ### Restart MATLAB and Check the Setup
 
 After `setupMatlabAgents` finishes, restart MATLAB. The installer adds toolboxes to MATLAB, and they are on

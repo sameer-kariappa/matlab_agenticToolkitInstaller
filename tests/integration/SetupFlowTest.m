@@ -73,11 +73,13 @@ classdef SetupFlowTest < matlab.unittest.TestCase
                 "            - path: toolkits/matlab-agentic-toolkit/tools-catalog/matlab-core/tools.json", ...
                 "disable-telemetry: false"], newline));
             % The fake installer: answers version, status, install and configure, and
-            % writes the arguments it got to <storage>/<command>-args.txt.
+            % writes the arguments it got to <storage>/<command>-args.txt and its PATH
+            % to <storage>/<command>-path.txt.
             testCase.Installer = fullfile(testCase.Home, "bin", "agentic-toolkit-installer");
             SetupFlowTest.put(testCase.Installer, join(["#!/bin/sh", ...
                 "S='" + s + "'", ...
                 "echo ""$@"" > ""$S/$1-args.txt""", ...
+                "echo ""$PATH"" > ""$S/$1-path.txt""", ...
                 "case ""$1"" in", ...
                 "  version) echo 'github.com/matlab/agentic-toolkit-installer v0.4.1' ;;", ...
                 "  status) printf 'Storage: %s\n\nToolkits:\n  matlab-agentic-toolkit @ MATK-2026.12.a\n" + ...
@@ -114,10 +116,11 @@ classdef SetupFlowTest < matlab.unittest.TestCase
     end
 
     methods
-        function [info, out] = runSetup(testCase, agents, answers)
+        function [info, out] = runSetup(testCase, agents, answers, varargin)
+            % varargin: more Name=Value options for setupMatlabAgents.
             agentSetup.internal.util.autoAnswers("set", answers);
-            run = @() setupMatlabAgents(agents, InstallerPath=testCase.Installer, ...
-                FixStartup=false, AskRegisterSkills=false); %#ok<NASGU> used in evalc
+            run = @() setupMatlabAgents(agents, "InstallerPath", testCase.Installer, ...
+                "FixStartup", false, "AskRegisterSkills", false, varargin{:}); %#ok<NASGU> used in evalc
             info = [];
             out = evalc("info = run();");
         end
@@ -176,6 +179,27 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             testCase.verifyFalse(contains(args, "matlab-programming"), "A No group is not set up.");
             testCase.verifyTrue(any(info.tests(:, 2) == "Claude Code" & info.tests(:, 1) == "PASS"), out);
             testCase.verifySubstring(out, "Agents set up: Claude Code");
+        end
+
+        function agentFoldersGoFirst(testCase)
+            % An agent off the PATH (for example managed by a company portal): its
+            % folder is searched first and is first on the PATH the installer gets.
+            portal = string(fullfile(testCase.Home, "portal", "bin"));
+            SetupFlowTest.put(fullfile(portal, "codex"), "#!/bin/sh" + newline);
+            [~, out] = testCase.runSetup(strings(1, 0), "Install/Update", "AgentFolders", portal);
+            testCase.verifySubstring(out, "Agent folders");
+            testCase.verifySubstring(out, fullfile(portal, "codex"));
+            for cmd = ["install", "configure"]
+                p = strtrim(string(fileread(fullfile(testCase.Storage, cmd + "-path.txt"))));
+                testCase.verifyTrue(startsWith(p, portal + pathsep), cmd + " PATH: " + p);
+            end
+            testCase.verifyEqual(string(getpref("MatlabAgenticToolkits", "AgentFolders")), portal, ...
+                "Saved for later runs.");
+            % registerMatlabSkills uses the saved folders.
+            delete(fullfile(testCase.Storage, "configure-path.txt"));
+            evalc("registerMatlabSkills(Scope=""user"", Choose=false, ShowBanner=false);");
+            p = strtrim(string(fileread(fullfile(testCase.Storage, "configure-path.txt"))));
+            testCase.verifyTrue(startsWith(p, portal + pathsep), "register PATH: " + p);
         end
 
         function cancelChangesNothing(testCase)

@@ -5,6 +5,7 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %   setupMatlabAgents("Cursor")                 % Cursor and Grok Build only
 %   setupMatlabAgents("GrokBuild")              % the same: Cursor and Grok Build only
 %   setupMatlabAgents(Name=Value, ...)
+%   setupMatlabAgents(AgentFolders=f)           % also look for the agents' commands in folders f
 %   info = setupMatlabAgents(...)
 %
 %   By default every coding agent is set up, so you can use any of them:
@@ -105,8 +106,16 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %     DisableTelemetry    Pass --disable-telemetry to the installer. Default: false.
 %     AskRegisterSkills   true = at the end, ask whether to register user-level skills.
 %                         Default: true.
+%     AgentFolders        Extra folders that hold the agents' commands (claude, codex,
+%                         copilot, cursor, grok), for agents that are not on the
+%                         system PATH, for example agents a company portal manages.
+%                         Searched first, and put in front of the PATH the MathWorks
+%                         installer runs with. Saved, so later runs (and
+%                         registerMatlabSkills) use them too; [] clears them. Without
+%                         it, only the usual install folders and the PATH are searched.
+%                         Default: the saved folders.
 %
-%   See also REGISTERMATLABSKILLS, CHOOSEMATLABSKILLS.
+%   See also REGISTERMATLABSKILLS.
 
 arguments
     agents (1,:) string = strings(1, 0)
@@ -117,6 +126,7 @@ arguments
     opts.FixStartup (1,1) logical = true
     opts.DisableTelemetry (1,1) logical = false
     opts.AskRegisterSkills (1,1) logical = true
+    opts.AgentFolders (1,:) string {mustBeFolder} = agentSetup.internal.agentFolders()
 end
 import agentSetup.internal.*
 import agentSetup.internal.util.*
@@ -127,6 +137,7 @@ if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R
 end
 % Everything the steps share, in one struct: each step adds to it, and to s.summary,
 % the [step, result] rows of the final table.
+agentFolders(opts.AgentFolders);       % saved: registerMatlabSkills and later runs use them too
 s.opts = opts;
 s.targetRel = platform.matlabRootRelease(opts.MatlabRoot);   % MatlabRoot must be R2023a or later too
 s.plat = platform.detect();
@@ -273,6 +284,9 @@ else
     printKV("Simulink", "version " + simVer(1).Version + ternary(s.hasSimulink, ", licensed", ", no licence available"));
 end
 printKV("Home folder", s.plat.home);
+if ~isempty(agentFolders())
+    printKV("Agent folders", strjoin(agentFolders(), pathsep) + "  (AgentFolders: searched first)");
+end
 s.where = arrayfun(@(a) a.locate(), s.agents);
 for k = 1:numel(s.agents)
     printKV(s.agents(k).Product, ternary(s.where(k) == "", "not found: skipped (install it, then run setup again)", s.where(k)));
@@ -280,8 +294,8 @@ end
 s.claudeExe = installer.claudeCli(s.plat);
 if s.useInstaller
     printKV("Claude Code", ternary(s.claudeExe == "", "not found", s.claudeExe));
-    printKV("Codex", ternary(findOnPath("codex") == "", "not found", findOnPath("codex")));
-    printKV("GitHub Copilot CLI", ternary(findOnPath("copilot") == "", "not found", findOnPath("copilot")));
+    printKV("Codex", ternary(findCommand("codex") == "", "not found", findCommand("codex")));
+    printKV("GitHub Copilot CLI", ternary(findCommand("copilot") == "", "not found", findCommand("copilot")));
 end
 if ~isfolder(s.mlRoot)
     error("setupMatlabAgents:badRoot", "MatlabRoot does not exist: %s", s.mlRoot);
@@ -315,11 +329,11 @@ if ~opts.SkipInstall
         legacy.cleanUpOldSetup(fullfile(s.plat.home, [".agents", ".claude", ".cursor"], "skills"), ...
             fullfile(s.before.storage, "toolkits"));
     end
-    cmd = sprintf('%s install --non-interactive --skip-configure --matlab-root=%s', q(s.installer), q(s.mlRoot));
+    cmd = sprintf('install --non-interactive --skip-configure --matlab-root=%s', q(s.mlRoot));
     if opts.DisableTelemetry, cmd = cmd + " --disable-telemetry"; end
     printInfo("Running the installer (this can take a few minutes; its output follows):");
     fprintf("\n");
-    [st, out] = system(char(cmd), "-echo");
+    [st, out] = installer.run(s.installer, cmd, true);
     fprintf("\n");
     if st ~= 0
         % The installer will not remove a previous installation unattended
