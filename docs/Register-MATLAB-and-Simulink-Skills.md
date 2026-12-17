@@ -75,7 +75,7 @@ uses Git, consider adding those folders to `.gitignore`: they are replaced on ev
 
 As the Agentic Toolkit Installer does, the project's skills folders get the required group
 (`model-based-design-core`, when Simulink is installed) plus the project's own extra groups, even though the
-required group is also set up for all projects. Cursor's and Grok Build's project folders get the same set.
+required group is also set up for all projects. Cursor's, Grok Build's, and Devin's project folders get the same set.
 
 ## Where Skills Go
 
@@ -90,14 +90,19 @@ symbolic-link permissions, and each agent loads each skill only once.
 | GitHub Copilot | `~/.copilot/skills` | `<project>/.github/skills` | Agentic Toolkit Installer | `.mathworks-managed` |
 | Cursor | `~/.cursor/skills` | `<project>/.cursor/skills` | This repository, until the installer supports Cursor | `.mathworks-managed` |
 | Grok Build CLI | `~/.grok/skills` | `<project>/.grok/skills` | This repository, until the installer supports Grok Build | `.mathworks-managed` |
+| Devin CLI and Devin Desktop | `~/.config/devin/skills` (Windows: `%APPDATA%\devin\skills`) | `<project>/.devin/skills` | This repository, until the installer supports Devin | `.mathworks-managed` |
 
 The Cursor copies are made exactly as the Agentic Toolkit Installer makes its own: the same folders and the same
 empty `.mathworks-managed` marker file. When the installer supports Cursor, its `configure` replaces these copies
 itself, and `registerMatlabSkills` stops copying skills for Cursor. You do not need to clean anything up. The
-Grok Build copies are made the same way.
+Grok Build and Devin copies are made the same way.
 
 Grok Build also loads skills from `~/.claude/skills`, `~/.cursor/skills`, and `~/.agents/skills`, but it loads
 each skill name only once, so the skills do not appear twice.
+
+Devin also loads skills from Claude Code's, Cursor's, Codex's, and GitHub Copilot's skills folders, and lists
+each copy, so the skills can appear more than once. To turn that off, see
+[Devin](Agents-and-MCP.md#skills-that-appear-more-than-once).
 
 Every time `setupMatlabAgents` or `registerMatlabSkills` runs, the skill folders that carry the marker file are
 deleted and copied again from the installed toolkits, with your current skill groups. That is how toolkit

@@ -109,6 +109,10 @@ For details, see
    the `.cursor/skills` folder of any project.
 5. Grok Build: delete the `[mcp_servers.matlab]` table from `~/.grok/config.toml`, and the skill folders that
    contain a `.mathworks-managed` file from `~/.grok/skills` and the `.grok/skills` folder of any project.
-6. In MATLAB, run `rmpref("MatlabAgenticToolkits")`.
-7. Delete `~/.matlab-agentic-setup/`, `~/.agents/chosenMatlabSkills.md`, and your folder for these scripts. If
+6. Devin: delete the `matlab` entry from `~/.config/devin/mcp_config.json`, and the skill folders that contain a
+   `.mathworks-managed` file from `~/.config/devin/skills` and the `.devin/skills` folder of any project. On
+   Windows, these are in `%APPDATA%\devin`. If you added `read_config_from` to `~/.config/devin/config.json`,
+   remove it to load your other agents' skills again.
+7. In MATLAB, run `rmpref("MatlabAgenticToolkits")`.
+8. Delete `~/.matlab-agentic-setup/`, `~/.agents/chosenMatlabSkills.md`, and your folder for these scripts. If
    you added that folder to the MATLAB path, remove it with `rmpath("<your folder>")`.

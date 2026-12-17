@@ -2,10 +2,10 @@
 
 [Back to README](../README.md)
 
-These scripts set up two agents themselves, because the MathWorks Agentic Toolkit
-Installer does not support them yet: Cursor and Grok Build. Each is a class in
+These scripts set up three agents themselves, because the MathWorks Agentic Toolkit
+Installer does not support them yet: Cursor, Grok Build, and Devin. Each is a class in
 [`+agentSetup/+internal/+agent`](../+agentSetup/+internal/+agent). Adding
-another agent (for example Devin) means adding one class. The steps that set up
+another agent means adding one class. The steps that set up
 the MCP server, copy the skills, run the tests and print the summary loop over
 the agents, so they need no change.
 
@@ -19,23 +19,25 @@ supports an agent, its `configure` sets it up: remove the agent's class from
 ## Steps
 
 1. Copy [`GrokBuild.m`](../+agentSetup/+internal/+agent/GrokBuild.m) to a new file
-   in the same folder, for example `Devin.m`, and rename the class to match.
+   in the same folder, for example `Kiro.m`, and rename the class to match.
 
 2. Fill in the constant properties:
 
    | Property | Example | Used for |
    |---|---|---|
-   | `Name` | `"Devin"` | Output, summary rows, and the agents named in the docs |
-   | `Product` | `"Devin CLI"` | What is looked for: "Devin CLI not found" |
-   | `Arg` | `"Devin"` | `setupMatlabAgents("Devin")` |
+   | `Name` | `"Kiro"` | Output, summary rows, and the agents named in the docs |
+   | `Product` | `"Kiro CLI"` | What is looked for: "Kiro CLI not found" |
+   | `Arg` | `"Kiro"` | `setupMatlabAgents("Kiro")` |
    | `Aliases` | `strings(1, 0)` | Other accepted spellings of `Arg` (case is ignored anyway) |
-   | `Key` | `"devin"` | Field of the results: `info.devin`, `result.devin`, `result.devinFolder` |
-   | `Folder` | `".devin"` | Its folder in the home folder and in projects |
+   | `Key` | `"kiro"` | Field of the results: `info.kiro`, `result.kiro`, `result.kiroFolder` |
+   | `Folder` | `".kiro"` | Its folder in the home folder and in projects |
    | `McpFileName` | `"config.json"` | Its MCP configuration file in `Folder` |
 
    The skills are copied into `<Folder>/skills` and the MCP configuration is
    `~/<Folder>/<McpFileName>`. If the agent keeps them elsewhere, override the
-   `skillsFolder` or `mcpFile` method.
+   `skillsFolder` and `mcpFile` methods, and `homeFolderText` (how the output
+   shows its folder). [`Devin.m`](../+agentSetup/+internal/+agent/Devin.m) does
+   this: `~/.config/devin` for all projects, `.devin` in a project.
 
 3. Write the methods:
 
@@ -49,7 +51,7 @@ supports an agent, its `configure` sets it up: remove the agent's class from
      backup first (`agentSetup.internal.util.backupFile`).
    - `printManualEntry` (optional): what to add by hand when `setServer` fails.
    - `remind` (optional): a note printed after the skills are set up, as Cursor's
-     note about skills appearing twice.
+     and Devin's notes about skills appearing more than once.
 
    Each method needs its own `import` line for the functions it calls (an
    `import` does not carry over to the next method). `tests/unit/ImportsTest`

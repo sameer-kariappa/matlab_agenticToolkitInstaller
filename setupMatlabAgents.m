@@ -2,8 +2,9 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %SETUPMATLABAGENTS  Install or update the MATLAB & Simulink Agentic Toolkits for all your coding agents.
 %
 %   setupMatlabAgents()                         % all agents (the default)
-%   setupMatlabAgents("Cursor")                 % Cursor and Grok Build only
-%   setupMatlabAgents("GrokBuild")              % the same: Cursor and Grok Build only
+%   setupMatlabAgents("Cursor")                 % Cursor, Grok Build and Devin only
+%   setupMatlabAgents("GrokBuild")              % the same: Cursor, Grok Build and Devin only
+%   setupMatlabAgents("Devin")                  % the same: Cursor, Grok Build and Devin only
 %   setupMatlabAgents(Name=Value, ...)
 %   setupMatlabAgents(AgentFolders=f)           % also look for the agents' commands in folders f
 %   info = setupMatlabAgents(...)
@@ -24,8 +25,14 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %                 here like Cursor, when it is found (~/.grok/bin or the path). The
 %                 skills are copied into ~/.grok/skills and the MCP server is added
 %                 to ~/.grok/config.toml as [mcp_servers.matlab].
-%   setupMatlabAgents("Cursor") and setupMatlabAgents("GrokBuild") do the same: they
-%   skip the installer's agents and set up Cursor and Grok Build, each one that is
+%     Devin       Devin CLI ("devin", 3000.3 or later) or Devin Desktop, not supported
+%                 by the installer either: set up here like Cursor, when it is found
+%                 (~/.local/bin, the path, or inside Devin.app). The skills are copied
+%                 into ~/.config/devin/skills and the MCP server is added to
+%                 ~/.config/devin/mcp_config.json (Windows: %APPDATA%\devin). Devin
+%                 also loads other agents' skills; a note says how to turn that off.
+%   setupMatlabAgents("Cursor"), ("GrokBuild") and ("Devin") do the same: they skip
+%   the installer's agents and set up Cursor, Grok Build and Devin, each one that is
 %   found on this computer.
 %   Agents that are not found are skipped, by the installer and here alike. Install
 %   them, then run this again.
@@ -71,14 +78,15 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %             MatlabRoot only decides which MATLAB gets the toolboxes.
 %             Grok Build CLI (xAI's "grok"), when found: the same entry as a
 %             [mcp_servers.matlab] table in ~/.grok/config.toml (backup first).
+%             Devin, when found: the same entry in ~/.config/devin/mcp_config.json.
 %             The other agents' MCP server is set up by the installer in step 6.
 %     Step 6  Register the skills: runs REGISTERMATLABSKILLS with your saved choices
 %             (the required group model-based-design-core when Simulink is installed,
 %             plus the groups you chose). It runs the installer's
 %             "configure" for Claude Code, Codex and GitHub Copilot and copies the
-%             same skills for Cursor and Grok Build. Every run deletes the marked copies and copies
+%             same skills for Cursor, Grok Build and Devin. Every run deletes the marked copies and copies
 %             them again, so do not edit them. Folders without a marker are left alone.
-%     Step 7  Run tests: the toolkits, Cursor's and Grok Build's skills and MCP entries (when
+%     Step 7  Run tests: the toolkits, Cursor's, Grok Build's and Devin's skills and MCP entries (when
 %             found), and each agent the installer set up.
 %     Then    A summary, and an offer to register user-level skills now
 %             (REGISTERMATLABSKILLS with Scope="user": choose the skill groups).
@@ -107,7 +115,7 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %     AskRegisterSkills   true = at the end, ask whether to register user-level skills.
 %                         Default: true.
 %     AgentFolders        Extra folders that hold the agents' commands (claude, codex,
-%                         copilot, cursor, grok), for agents that are not on the
+%                         copilot, cursor, grok, devin), for agents that are not on the
 %                         system PATH, for example agents a company portal manages.
 %                         Searched first, and put in front of the PATH the MathWorks
 %                         installer runs with. Saved, so later runs (and
@@ -142,7 +150,7 @@ s.opts = opts;
 s.targetRel = platform.matlabRootRelease(opts.MatlabRoot);   % MatlabRoot must be R2023a or later too
 s.plat = platform.detect();
 [s.mode, s.explicitInstallerAgent] = parseAgents(agents);
-s.useInstaller = s.mode == "all";   % "all": every agent. "Cursor": Cursor and Grok Build only.
+s.useInstaller = s.mode == "all";   % "all": every agent. "Cursor": Cursor, Grok Build and Devin only.
 s.agents = agent.list();            % the agents set up here, not by the installer
 s.agentText = ternary(s.useInstaller, "all coding agents", strjoin([s.agents.Name], " and "));
 s.setupDir = fullfile(s.plat.home, ".matlab-agentic-setup");
@@ -166,7 +174,7 @@ if nargout > 0
     setupInfo.mode = s.mode;
     setupInfo.versions = s.after.versions;
     setupInfo.claudeCli = s.claudeExe;
-    for k = 1:numel(s.agents)       % where each agent is installed ("" if not found): cursor, grok
+    for k = 1:numel(s.agents)       % where each agent is installed ("" if not found): cursor, grok, devin
         setupInfo.(s.agents(k).Key) = s.where(k);
     end
     setupInfo.skills = s.reg;
@@ -478,7 +486,7 @@ end
 for k = 1:numel(s.agents)
     a = s.agents(k);
     s.summary(end+1, :) = ["6 " + a.Name + " skills", ternary(s.where(k) == "", "skipped (" + a.Product + " not found)", ...
-        sprintf("%d copied to ~/%s/skills", reg.(a.Key).copied, a.Folder))];
+        sprintf("%d copied to %s/skills", reg.(a.Key).copied, a.homeFolderText()))];
 end
 s.reg = reg;
 end
@@ -506,7 +514,7 @@ for k = 1:numel(s.agents)
     end
     nMarked = numel(skills.markedFolders(a.skillsFolder(s.plat.home), skills.marker()));
     tests(end+1, :) = testRow(nWanted > 0 && nMarked == nWanted, a.Name + " skills", ...
-        sprintf("%d of %d in ~/%s/skills", nMarked, nWanted, a.Folder)); %#ok<AGROW>
+        sprintf("%d of %d in %s/skills", nMarked, nWanted, a.homeFolderText())); %#ok<AGROW>
     [ok, detail] = a.checkServer(a.mcpFile(s.plat.home), "matlab", p.mcpServer);
     tests(end+1, :) = testRow(ok, a.Name + " MCP in " + a.McpFileName, detail); %#ok<AGROW>
 end
