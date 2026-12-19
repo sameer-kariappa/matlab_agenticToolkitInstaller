@@ -23,6 +23,9 @@ classdef (Abstract) Agent < matlab.mixin.Heterogeneous
         % Add or update the MCP server entry "name" in file: "already", "added",
         % "updated" or "failed", and a message (the backup, or why it failed).
         [result, msg] = setServer(obj, file, name, server, serverArgs)
+        % Remove the entry "name" from file: whether it worked, and a message (the
+        % backup, or why it failed).
+        [ok, msg] = removeServer(obj, file, name)
         % Test: the entry "name" in file starts server. detail says what was found.
         [ok, detail] = checkServer(obj, file, name, server)
     end

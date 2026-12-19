@@ -33,6 +33,10 @@ classdef Cursor < agentSetup.internal.agent.Agent
             [result, msg] = agentSetup.internal.json.setServer(file, name, server, serverArgs);
         end
 
+        function [ok, msg] = removeServer(~, file, name)
+            [ok, msg] = agentSetup.internal.json.removeServer(file, name);
+        end
+
         function [ok, detail] = checkServer(~, file, name, server)
             [ok, detail] = agentSetup.internal.json.checkServer(file, name, server);
         end

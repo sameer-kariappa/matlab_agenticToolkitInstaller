@@ -101,10 +101,10 @@ function varargout = registerMatlabSkills(opts)
 %                         it, only the usual install folders and the PATH are searched.
 %                         Default: the saved folders.
 %     IncludePolyspace    true: also set up the Polyspace Agentic Toolkit (MCP server and
-%                         skills) in Claude Code, Codex and GitHub Copilot. Asks first,
-%                         then warns when Polyspace is not found on this computer. Its
-%                         skill groups are added to the window. Saved for later runs.
-%                         false: remove it again. Default: the saved choice, or false.
+%                         skills) in every agent. Asks first, then warns when Polyspace
+%                         is not found on this computer. Its skill groups are added to
+%                         the window. Saved for later runs. false: remove it again.
+%                         Default: the saved choice, or false.
 %
 %   See also SETUPMATLABAGENTS.
 
@@ -179,12 +179,16 @@ for k = 1:numel(agents)
     printKV(agents(k).Product, ternary(found(k), "found", "not found: skipped (install it, then run this again)"));
 end
 result = emptyResult(opts.Scope, agents, root);
-if polyspace.ask(opts.IncludePolyspace, useInstaller)
-    if opts.ShowBanner, polyspace.report(polyspace.findInstall()); end   % setupMatlabAgents did it in step 2
+hadPolyspace = polyspace.saved();
+polyspaceInfo = polyspace.findInstall();
+if polyspace.ask(opts.IncludePolyspace)
+    if opts.ShowBanner, polyspace.report(polyspaceInfo, useInstaller); end   % setupMatlabAgents did it in step 2
     if ~polyspace.included()
         printWarn("The Polyspace toolkit is not installed. Run setupMatlabAgents(IncludePolyspace=true): the");
         printWarn("MathWorks installer (v0.5.0 or later) downloads it.");
     end
+elseif hadPolyspace && opts.Scope == "project"
+    printInfo("Polyspace is turned off. To remove it for all projects too, run registerMatlabSkills(Scope=""user"").");
 end
 
 % ---------------------------------------------------------------- choose
@@ -239,10 +243,6 @@ if opts.Scope == "project"
     instGroups = unique([unique(core(:, 2), "stable").', extras(:, 2).'], "stable");
     agentWanted = skills.uniqueRows([core; extras]);
 end
-if any(agentWanted(:, 1) == "PATK")     % no Polyspace MCP server in these agents, so no skills
-    agentWanted(agentWanted(:, 1) == "PATK", :) = [];
-    printInfo("The Polyspace skills are set up in Claude Code, Codex and GitHub Copilot, not in " + names + ".");
-end
 
 % ---------------------------------------------------------------- 2 installer agents
 if useInstaller && isempty(instGroups)
@@ -272,6 +272,7 @@ for k = 1:numel(agents)
     elseif found(k)
         result.(a.Key) = skills.syncMarkedCopies(a.skillsFolder(root), agentWanted, toolkitsRoot, oldMarkers, ...
             opts.ReplaceSkillCopies, a.Name);
+        polyspace.syncServer(a, home, polyspaceInfo, opts.Scope == "user");
     else
         fprintf("\n  %s\n", a.Name);
         printInfo(a.Product + " not found: skipped, the same way the installer skips agents it does not find.");

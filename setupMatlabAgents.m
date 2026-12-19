@@ -124,11 +124,10 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %                         it, only the usual install folders and the PATH are searched.
 %                         Default: the saved folders.
 %     IncludePolyspace    true = also set up the Polyspace Agentic Toolkit (MCP server and
-%                         skills) in Claude Code, Codex and GitHub Copilot. Asks first,
-%                         then warns when Polyspace is not found on this computer. Saved,
-%                         so later runs (and registerMatlabSkills) keep it; false removes
-%                         it again. Default: the saved choice, or false: MATLAB and
-%                         Simulink only.
+%                         skills) in every agent. Asks first, then warns when Polyspace
+%                         is not found on this computer. Saved, so later runs (and
+%                         registerMatlabSkills) keep it; false removes it again.
+%                         Default: the saved choice, or false: MATLAB and Simulink only.
 %
 %   See also REGISTERMATLABSKILLS.
 
@@ -317,8 +316,8 @@ if ~isfolder(s.mlRoot)
     error("setupMatlabAgents:badRoot", "MatlabRoot does not exist: %s", s.mlRoot);
 end
 s.polyspace = "";                      % what was found, when Polyspace is included
-if polyspace.ask(s.opts.IncludePolyspace, s.useInstaller)
-    s.polyspace = polyspace.report(polyspace.findInstall());
+if polyspace.ask(s.opts.IncludePolyspace)
+    s.polyspace = polyspace.report(polyspace.findInstall(), s.useInstaller);
 end
 printOK("System checked.");
 s.summary(end+1, :) = ["2 System", s.targetRel + ternary(s.hasSimulink, " + Simulink", " (no Simulink)") + ", " + s.plat.label];
@@ -417,7 +416,9 @@ if ~isfile(p.mcpServer) || ~isfolder(p.matlabTK)
 end
 s.useSimulink = s.hasSimulink && isfile(p.toolsJson) && isfolder(p.simulinkTK);
 if s.plat.isMac   % Gatekeeper must not block the server when an agent starts it
-    [~, ~] = system(sprintf('xattr -d com.apple.quarantine %s 2>/dev/null', q(p.mcpServer)));
+    for f = [string(p.mcpServer), fullfile(storage, "bin", "polyspace-mcp-server")]
+        [~, ~] = system(sprintf('xattr -d com.apple.quarantine %s 2>/dev/null', q(f)));
+    end
 end
 
 % Remember everything for registerMatlabSkills.
@@ -539,6 +540,10 @@ for k = 1:numel(s.agents)
         sprintf("%d of %d in %s/skills", nMarked, nWanted, a.homeFolderText())); %#ok<AGROW>
     [ok, detail] = a.checkServer(a.mcpFile(s.plat.home), "matlab", p.mcpServer);
     tests(end+1, :) = testRow(ok, a.Name + " MCP in " + a.McpFileName, detail); %#ok<AGROW>
+    if polyspace.included()
+        [ok, detail] = a.checkServer(a.mcpFile(s.plat.home), "polyspace", polyspace.serverFile());
+        tests(end+1, :) = testRow(ok, a.Name + " Polyspace MCP", detail); %#ok<AGROW>
+    end
 end
 s.configured = strings(0, 2);
 if s.useInstaller

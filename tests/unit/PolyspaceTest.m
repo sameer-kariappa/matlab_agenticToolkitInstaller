@@ -41,7 +41,7 @@ classdef PolyspaceTest < matlab.unittest.TestCase
             testCase.install("Polyspace_like_MATLAB", "R2026b", ["polyspace-pack", "polyspace-unpack"]);
             info = agentSetup.internal.polyspace.findInstall(testCase.Dir);
             testCase.verifyEqual(info.root, "");
-            out = evalc("txt = agentSetup.internal.polyspace.report(info);");
+            out = evalc("txt = agentSetup.internal.polyspace.report(info, true);");
             testCase.verifyTrue(startsWith(txt, "WARN"));
             testCase.verifySubstring(out, "will not work until");
         end
@@ -54,7 +54,7 @@ classdef PolyspaceTest < matlab.unittest.TestCase
             testCase.verifyEqual(info.release, "R2026a");
             testCase.verifyTrue(info.visible);
             testCase.verifyEqual(info.groups, ["polyspace-code-prover", "polyspace-test"]);
-            evalc("txt = agentSetup.internal.polyspace.report(info);");
+            evalc("txt = agentSetup.internal.polyspace.report(info, true);");
             testCase.verifyEqual(txt, "found at " + root);
         end
 
@@ -72,15 +72,17 @@ classdef PolyspaceTest < matlab.unittest.TestCase
             info = agentSetup.internal.polyspace.findInstall(testCase.Dir);
             testCase.verifyEqual(info.root, newest);
             testCase.verifyFalse(info.visible);
-            out = evalc("txt = agentSetup.internal.polyspace.report(info);");
+            out = evalc("txt = agentSetup.internal.polyspace.report(info, true);");
             testCase.verifyTrue(startsWith(txt, "WARN"));
             testCase.verifySubstring(out, "MW_MCP_SERVER_POLYSPACE_ROOT");
+            evalc("txt = agentSetup.internal.polyspace.report(info, false);");
+            testCase.verifyEqual(txt, "found at " + newest, "The entries made here name the folder.");
         end
 
         function oldReleaseWarns(testCase)
             testCase.install("Polyspace", "R2024b", "polyspace-bug-finder");
             info = agentSetup.internal.polyspace.findInstall(testCase.Dir); %#ok<NASGU> used in evalc
-            evalc("txt = agentSetup.internal.polyspace.report(info);");
+            evalc("txt = agentSetup.internal.polyspace.report(info, true);");
             testCase.verifySubstring(txt, "too old");
         end
     end

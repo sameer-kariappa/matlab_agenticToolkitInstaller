@@ -1,18 +1,12 @@
-function tf = ask(include, installerAgents)
+function tf = ask(include)
 % Apply the IncludePolyspace option and save it. Turning it on asks first, in a pop-up
 % that says what Polyspace needs; once it is on, later runs do not ask again. Returns
-% whether Polyspace is set up in this run. installerAgents: this run sets up the
-% installer's agents, the only ones that get Polyspace.
+% whether Polyspace is set up in this run.
 import agentSetup.internal.*
 import agentSetup.internal.util.*
 tf = false;
 if ~include
     if polyspace.saved(), polyspace.saved(false); end
-    return
-end
-if ~installerAgents
-    printWarn("Polyspace is not set up in this run: it is set up only in Claude Code, Codex and GitHub");
-    printWarn("Copilot. Run setupMatlabAgents(IncludePolyspace=true), for all agents, to include it.");
     return
 end
 if ~polyspace.saved()

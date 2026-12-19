@@ -27,7 +27,7 @@
 | Setup reports it could not uninstall the **MathWorks Agentic Toolkit Setup** or **MATLAB MCP Core Server Toolbox** add-on | The installer no longer uninstalls old add-ons, so remove it with the Add-On Manager in MATLAB, then run `setupMatlabAgents()` again. |
 | On Linux, MATLAB code runs but no MATLAB desktop or figure windows appear | The agent does not pass the `DISPLAY` environment variable to the MATLAB MCP server. Add `DISPLAY` to the environment of the `matlab` MCP server entry, as your agent's MCP settings allow, then restart the agent. |
 | The installer says a skill folder "already exists and is not managed by MathWorks" | A folder with the same name as a MATLAB skill, but without the `.mathworks-managed` marker, is in that agent's skills folder. Run `setupMatlabAgents()` again: it moves such folders to `skills-backup`. Or move or rename the folder yourself. |
-| The agent's Polyspace tools say "Polyspace is not installed or could not be found" | The Polyspace MCP server looks in the `MW_MCP_SERVER_POLYSPACE_ROOT` environment variable, then on the PATH. Set one of them, then restart the agent. See [Polyspace](Agents-and-MCP.md#polyspace). |
+| The agent's Polyspace tools say "Polyspace is not installed or could not be found" | The Polyspace MCP server looks in the `MW_MCP_SERVER_POLYSPACE_ROOT` environment variable, then on the PATH. Set one of them, then restart the agent. In Cursor, Grok Build, or Devin, run `registerMatlabSkills` again instead: it writes the Polyspace folder into their settings. See [Polyspace](Agents-and-MCP.md#polyspace). |
 | Setup cannot download the installer | Check your internet connection and proxy, then run setup again. Or download the installer for your system from the [Agentic Toolkit Installer releases](https://github.com/matlab/agentic-toolkit-installer/releases) and run `setupMatlabAgents(InstallerPath="<downloaded file>")`. |
 
 ## Known Issues and Limitations
@@ -45,9 +45,8 @@
   cannot be limited to one of them.
 - By default, only the MATLAB and Simulink toolkits are set up in your agents. The installer (v0.5.0 and later)
   downloads the Polyspace Agentic Toolkit to its storage folder for everyone, but `setupMatlabAgents` and
-  `registerMatlabSkills` set it up only with `IncludePolyspace=true`. Otherwise, if the installer set up Polyspace
-  in Claude Code, Codex, or GitHub Copilot earlier, they remove it from those agents. Cursor, Grok Build, and Devin
-  do not get Polyspace yet. See [Polyspace](Agents-and-MCP.md#polyspace).
+  `registerMatlabSkills` set it up only with `IncludePolyspace=true`. Otherwise, if Polyspace was set up in your
+  agents earlier, they remove it. See [Polyspace](Agents-and-MCP.md#polyspace).
 - Checking for the latest releases uses the GitHub API, which allows 60 unauthenticated requests per hour.
   Each check uses 4 requests. If a check fails, `registerMatlabSkills` uses the installed toolkits instead.
 - MCP servers are registered at user scope only, as in the Agentic Toolkit Installer.

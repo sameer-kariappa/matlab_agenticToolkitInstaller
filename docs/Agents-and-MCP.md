@@ -115,16 +115,21 @@ You need Polyspace as You Code, Bug Finder, Code Prover, or Polyspace Test, R202
 first time, a window asks you to confirm. The script then looks for Polyspace and warns you if it is not found.
 Setup continues either way, but the Polyspace tools do not work until Polyspace is installed.
 
-Claude Code, Codex, and GitHub Copilot get a second MCP server, `polyspace`, and the Polyspace skills. Cursor, Grok
-Build, and Devin do not get them yet.
+Every agent gets a second MCP server, `polyspace`, and the Polyspace skills. As for MATLAB, the installer sets up Claude
+Code, Codex, and GitHub Copilot, and these scripts set up Cursor, Grok Build, and Devin.
 
 | Skill group | Set up |
 |---|---|
 | `polyspace-core`, `polyspace-static-core` | Always, with Polyspace included |
 | `polyspace-as-you-code`, `polyspace-bug-finder`, `polyspace-code-prover`, `polyspace-test` | Your choice in the `registerMatlabSkills` window. The first time, the groups of the products found on this computer are chosen. |
 
-The Polyspace MCP server finds Polyspace by the `MW_MCP_SERVER_POLYSPACE_ROOT` environment variable, then on the
-PATH. If Polyspace is installed but in neither, the script warns you and shows the folder to add.
+How the Polyspace MCP server finds Polyspace:
+
+- **Cursor, Grok Build, and Devin**: the entry names the Polyspace folder that the script found
+  (`--polyspace-root`). If you install Polyspace later or move to another release, run the script again.
+- **Claude Code, Codex, and GitHub Copilot**: the installer's entry names no folder, so the server uses the
+  `MW_MCP_SERVER_POLYSPACE_ROOT` environment variable, then the PATH. If Polyspace is installed but in neither, the
+  script warns you and shows the folder to add.
 
 Your choice is saved, so later runs keep Polyspace. To remove it from your agents, run
 `registerMatlabSkills(IncludePolyspace=false)`.

@@ -112,8 +112,7 @@ The folders are saved, so `registerMatlabSkills` and later runs use them too. To
 ### If You Also Use Polyspace
 
 Setup covers MATLAB and Simulink. To also set up the
-[Polyspace Agentic Toolkit](https://github.com/mathworks/polyspace-agentic-toolkit) in Claude Code, Codex, and
-GitHub Copilot, run:
+[Polyspace Agentic Toolkit](https://github.com/mathworks/polyspace-agentic-toolkit) in all your agents, run:
 
 ```matlab
 setupMatlabAgents(IncludePolyspace=true)

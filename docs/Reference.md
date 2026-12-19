@@ -91,7 +91,7 @@ set up all agents.
 | `FixStartup` | `true` | Offer to comment out old Simulink Agentic Toolkit setup lines in `startup.m`. A backup is saved first. |
 | `AskRegisterSkills` | `true` | At the end of setup, ask whether to register user-level skills now. |
 | `AgentFolders` | Saved folders, or none | Extra folders that contain the agents' commands (`claude`, `codex`, `copilot`, `cursor`, `grok`, `devin`), for agents that are not on the system PATH. They are searched first, and added to the front of the PATH that the MathWorks installer runs with. Saved for later runs and `registerMatlabSkills`. `[]` clears them. Without this option, setup searches only the usual install folders and the PATH. |
-| `IncludePolyspace` | Saved choice, or `false` | To also set up the Polyspace Agentic Toolkit in Claude Code, Codex, and GitHub Copilot, set this option to `true`. Asks you to confirm, and warns if Polyspace is not found. Saved for later runs and `registerMatlabSkills`. `false` removes it again. See [Polyspace](Agents-and-MCP.md#polyspace). |
+| `IncludePolyspace` | Saved choice, or `false` | To also set up the Polyspace Agentic Toolkit in all your agents, set this option to `true`. Asks you to confirm, and warns if Polyspace is not found. Saved for later runs and `registerMatlabSkills`. `false` removes it again. See [Polyspace](Agents-and-MCP.md#polyspace). |
 
 For example:
 

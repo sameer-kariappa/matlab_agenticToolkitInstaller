@@ -230,7 +230,7 @@ classdef SetupFlowTest < matlab.unittest.TestCase
         end
 
         function polyspaceIsIncludedOnRequest(testCase)
-            testCase.addPolyspace();
+            root = testCase.addPolyspace();
             kits = ["matlab-agentic-toolkit", "simulink-agentic-toolkit"];
             [info, out] = testCase.runSetup(strings(1, 0), ["Install/Update", "Include Polyspace"], ...
                 "IncludePolyspace", true);
@@ -239,7 +239,12 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             testCase.verifySubstring(args, "--skill-group polyspace-bug-finder", "The product found is set to Yes.");
             testCase.verifyFalse(contains(args, "polyspace-code-prover"), "Code Prover is not installed.");
             testCase.verifyTrue(any(info.tests(:, 2) == "Polyspace" & info.tests(:, 1) == "PASS"), out);
-            testCase.verifyFalse(any(info.skills.skills(:, 1) == "PATK"), "Not copied for the other agents.");
+            % Grok Build (set up here, not by the installer) gets the skills and the server.
+            config = fullfile(testCase.Home, ".grok", "config.toml");
+            grokSkills = fullfile(testCase.Home, ".grok", "skills", "demo-polyspace-" + ["core", "static-core", "bug-finder"]);
+            testCase.verifyTrue(all(isfolder(grokSkills)), out);
+            testCase.verifySubstring(fileread(config), "args = ['--polyspace-root=" + root + "']");
+            testCase.verifyTrue(any(info.tests(:, 2) == "Grok Build Polyspace MCP" & info.tests(:, 1) == "PASS"), out);
             testCase.verifyEmpty(info.tests(info.tests(:, 1) == "FAIL", :), out);
 
             % Saved: a later run keeps it without asking, and a No in the list stays No.
@@ -257,6 +262,9 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             args = string(fileread(fullfile(testCase.Storage, "configure-args.txt")));
             testCase.verifyFalse(contains(args, "--skill-group polyspace"));
             testCase.verifyFalse(contains(fileread(list), "(PATK)"));
+            testCase.verifyFalse(any(isfolder(grokSkills)));
+            testCase.verifyFalse(contains(fileread(config), "polyspace"));
+            testCase.verifySubstring(fileread(config), "[mcp_servers.matlab]", "The MATLAB server stays.");
         end
 
         function skippedPolyspaceIsNotSetUp(testCase)
@@ -267,11 +275,12 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             testCase.verifyFalse(agentSetup.internal.polyspace.saved());
         end
 
-        function polyspaceNeedsTheInstallerAgents(testCase)
+        function polyspaceWithoutTheInstallerAgents(testCase)
             testCase.addPolyspace();
-            [~, out] = testCase.runSetup("Cursor", "Install/Update", "IncludePolyspace", true);
-            testCase.verifySubstring(out, "Polyspace is not set up in this run");
-            testCase.verifyFalse(agentSetup.internal.polyspace.saved());
+            [info, out] = testCase.runSetup("Cursor", ["Install/Update", "Include Polyspace"], "IncludePolyspace", true);
+            testCase.verifyFalse(isfile(fullfile(testCase.Storage, "configure-args.txt")));
+            testCase.verifySubstring(fileread(fullfile(testCase.Home, ".grok", "config.toml")), "[mcp_servers.polyspace]");
+            testCase.verifyEmpty(info.tests(info.tests(:, 1) == "FAIL", :), out);
         end
 
         function agentFoldersGoFirst(testCase)
