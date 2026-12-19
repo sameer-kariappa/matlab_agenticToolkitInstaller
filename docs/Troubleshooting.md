@@ -24,6 +24,8 @@
 | The agent lists the skills twice | The agent also reads another agent's skills folder. See [Known Issues and Limitations](#known-issues-and-limitations). |
 | Skills are set up but do not trigger reliably | Too many or overlapping skill groups are set up. Run `registerMatlabSkills` and choose fewer groups, or invoke the skill by name. |
 | `satk_initialize` prints a deprecation warning, or `satk_doctor` warns about legacy `setupAgenticToolkit` files | Leftovers from an earlier setup. Remove `satk_initialize` from `startup.m` and your scripts. For the files, see [Migrate from a Previous Installation](https://github.com/matlab/simulink-agentic-toolkit/blob/main/Migrate-from-Previous-Installation.md). |
+| Setup reports it could not uninstall the **MathWorks Agentic Toolkit Setup** or **MATLAB MCP Core Server Toolbox** add-on | The installer no longer uninstalls old add-ons, so remove it with the Add-On Manager in MATLAB, then run `setupMatlabAgents()` again. |
+| On Linux, MATLAB code runs but no MATLAB desktop or figure windows appear | The agent does not pass the `DISPLAY` environment variable to the MATLAB MCP server. Add `DISPLAY` to the environment of the `matlab` MCP server entry, as your agent's MCP settings allow, then restart the agent. |
 | The installer says a skill folder "already exists and is not managed by MathWorks" | A folder with the same name as a MATLAB skill, but without the `.mathworks-managed` marker, is in that agent's skills folder. Run `setupMatlabAgents()` again: it moves such folders to `skills-backup`. Or move or rename the folder yourself. |
 | Setup cannot download the installer | Check your internet connection and proxy, then run setup again. Or download the installer for your system from the [Agentic Toolkit Installer releases](https://github.com/matlab/agentic-toolkit-installer/releases) and run `setupMatlabAgents(InstallerPath="<downloaded file>")`. |
 
@@ -40,6 +42,11 @@
   install the Devin CLI too, or give its folder with `AgentFolders`.
 - The installer's `configure` sets up every supported agent it finds (Claude Code, Codex, GitHub Copilot). It
   cannot be limited to one of them.
+- Only the MATLAB and Simulink toolkits are set up in your agents. The installer (v0.5.0 and later) also downloads
+  the Polyspace Agentic Toolkit to its storage folder, but `setupMatlabAgents` and `registerMatlabSkills` do not
+  register it. If the installer set up Polyspace in Claude Code, Codex, or GitHub Copilot earlier, they remove it
+  from those agents. To use Polyspace, see the
+  [Polyspace Agentic Toolkit](https://github.com/mathworks/polyspace-agentic-toolkit).
 - Checking for the latest releases uses the GitHub API, which allows 60 unauthenticated requests per hour.
   Each check uses 4 requests. If a check fails, `registerMatlabSkills` uses the installed toolkits instead.
 - MCP servers are registered at user scope only, as in the Agentic Toolkit Installer.
@@ -49,8 +56,9 @@
   [Register MATLAB and Simulink Skills](Register-MATLAB-and-Simulink-Skills.md#choose-skill-groups-for-all-projects).
 - `setupMatlabAgents` cannot set MATLAB MCP Server arguments such as `--matlab-display-mode`, because the
   installer has no non-interactive option for them yet.
-- The Agentic Toolkit Installer cannot remove a previous installation when it runs non-interactively.
-  `setupMatlabAgents` removes it from MATLAB first; if the installer still finds something, you run the
+- The Agentic Toolkit Installer cannot remove a previous installation when it runs non-interactively, and
+  since v0.5.0 it never uninstalls old MATLAB add-ons. `setupMatlabAgents` removes it from MATLAB first,
+  including the old add-ons; if the installer still finds something, you run the
   installer once in a terminal. See
   [Upgrade from a Previous Installation](Update-and-Uninstall.md#upgrade-from-a-previous-installation) and
   [matlab/agentic-toolkit-installer#12](https://github.com/matlab/agentic-toolkit-installer/issues/12).
