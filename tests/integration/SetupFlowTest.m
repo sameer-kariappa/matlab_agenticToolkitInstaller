@@ -125,6 +125,12 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             out = evalc("info = run();");
         end
 
+        function kits = configuredToolkits(testCase)
+            % The toolkits named in the last call of the installer's configure.
+            args = string(fileread(fullfile(testCase.Storage, "configure-args.txt")));
+            kits = string(regexp(args, "(?<=--toolkit )\S+", "match"));
+        end
+
         function n = copies(testCase, folder)
             n = numel(agentSetup.internal.skills.markedFolders(fullfile(testCase.Home, folder, "skills"), ...
                 agentSetup.internal.skills.marker()));
@@ -138,6 +144,8 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             testCase.verifyTrue(isfile(fullfile(testCase.Storage, "install-args.txt")), "install ran");
             args = fileread(fullfile(testCase.Storage, "install-args.txt"));
             testCase.verifySubstring(args, "--skip-configure");
+            testCase.verifySubstring(out, "Running: agentic-toolkit-installer install --non-interactive --skip-configure", ...
+                "Step 4 shows the command it runs.");
             testCase.verifyFalse(isfile(fullfile(testCase.Storage, "configure-args.txt")), ...
                 "Cursor and Grok Build only: the installer's configure is not run.");
             testCase.verifyEqual(string(getpref("MatlabAgenticToolkits", "ToolkitsFolder")), ...
@@ -177,8 +185,27 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             args = string(fileread(fullfile(testCase.Storage, "configure-args.txt")));
             testCase.verifySubstring(args, "--skill-group matlab-core");
             testCase.verifyFalse(contains(args, "matlab-programming"), "A No group is not set up.");
+            testCase.verifySubstring(args, "--toolkit matlab-agentic-toolkit --toolkit simulink-agentic-toolkit");
             testCase.verifyTrue(any(info.tests(:, 2) == "Claude Code" & info.tests(:, 1) == "PASS"), out);
             testCase.verifySubstring(out, "Agents set up: Claude Code");
+        end
+
+        function otherToolkitsAreNotSetUp(testCase)
+            % The installer (v0.5.0 and later) also installs the Polyspace toolkit, and
+            % configure sets up every installed toolkit unless --toolkit names some.
+            SetupFlowTest.put(fullfile(testCase.Storage, "toolkits", "polyspace-agentic-toolkit", ...
+                "manifest.yaml"), "skill-groups:");
+            testCase.runSetup(strings(1, 0), "Install/Update");
+            testCase.verifyEqual(testCase.configuredToolkits(), ...
+                ["matlab-agentic-toolkit", "simulink-agentic-toolkit"]);
+        end
+
+        function missingToolkitIsNotNamed(testCase)
+            % configure stops with an error for a toolkit that is not installed.
+            testCase.runSetup(strings(1, 0), "Install/Update");
+            rmdir(fullfile(testCase.Storage, "toolkits", "simulink-agentic-toolkit"), "s");
+            evalc("agentSetup.internal.installer.configure(""matlab-core"", ""user"", """");");
+            testCase.verifyEqual(testCase.configuredToolkits(), "matlab-agentic-toolkit");
         end
 
         function agentFoldersGoFirst(testCase)

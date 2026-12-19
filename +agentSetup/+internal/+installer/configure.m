@@ -2,6 +2,8 @@ function out = configure(groups, scope, root)
 % Run the MathWorks installer's configure with these skill groups. It sets up every
 % supported agent it finds (Claude Code, Codex, GitHub Copilot) and replaces the
 % skills it manages with exactly this set (it always adds the required groups).
+% Only the MATLAB and Simulink toolkits are set up: without --toolkit, configure sets
+% up every installed toolkit, and since v0.5.0 install also installs Polyspace's.
 import agentSetup.internal.*
 import agentSetup.internal.util.*
 fprintf("\n  MathWorks Agentic Toolkit Installer: configure\n");
@@ -11,7 +13,8 @@ if exe == ""
     out = "WARN: installer not found";
     return
 end
-args = "configure --non-interactive" + strjoin(" --skill-group " + groups, "");
+args = "configure --non-interactive" + strjoin(" --toolkit " + toolkitsToSetUp(), "") + ...
+    strjoin(" --skill-group " + groups, "");
 if scope == "project", args = args + " --scope project --scope-path " + q(root); end
 printInfo("Running: agentic-toolkit-installer " + args);
 [st, txt] = installer.run(exe, args);   % with the agents' command folders on the PATH
@@ -35,4 +38,13 @@ else
     printOK("Set up by the installer: " + strjoin(names, ", ") + ".");
     out = strjoin(names, ", ");
 end
+end
+
+function kits = toolkitsToSetUp()
+% The MATLAB and Simulink toolkits that are installed: configure stops with an error
+% for one that is not. With neither found, both are named, so that configure reports
+% what is missing instead of setting up every toolkit.
+kits = ["matlab-agentic-toolkit", "simulink-agentic-toolkit"];
+installed = isfolder(fullfile(agentSetup.internal.catalog.toolkitsRoot(), kits));
+if any(installed), kits = kits(installed); end
 end

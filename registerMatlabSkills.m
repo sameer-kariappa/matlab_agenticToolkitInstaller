@@ -22,7 +22,8 @@ function varargout = registerMatlabSkills(opts)
 %        made in .agents/skills, .claude/skills and .cursor/skills. Only links that
 %        point into the toolkits, and copies marked .copied-by-setup, are removed.
 %     3  Claude Code, Codex and GitHub Copilot: runs the MathWorks Agentic Toolkit
-%        Installer's "configure" with the required groups plus your chosen groups. The
+%        Installer's "configure" for the MATLAB and Simulink toolkits only (not
+%        Polyspace), with the required groups plus your chosen groups. The
 %        installer sets up every one of these agents it finds on this computer: it
 %        copies the skills into ~/.claude/skills, ~/.codex/skills and
 %        ~/.copilot/skills (each marked .mathworks-managed) and registers the MATLAB

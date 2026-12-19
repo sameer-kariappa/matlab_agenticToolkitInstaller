@@ -25,8 +25,9 @@ to set up these toolkits for your agent, from MATLAB:
 > Cursor, Grok Build, and Devin, which the installer does not support yet, the same way the installer sets up
 > the others. When the installer supports them, the setup stays the same.
 >
-> For other agents, see the
-> [manual installation guide](https://github.com/sameer-kariappa/matlab_agenticToolkits_manualInstall).
+> For other agents, including Gemini CLI and Sourcegraph Amp, which the installer no longer configures, see the
+> [manual installation guide](https://github.com/sameer-kariappa/matlab_agenticToolkits_manualInstall) or
+> MathWorks' [Manual Coding Agent Setup](https://github.com/matlab/simulink-agentic-toolkit/blob/main/Manual-Coding-Agent-Setup.md).
 
 ## Table of Contents
 

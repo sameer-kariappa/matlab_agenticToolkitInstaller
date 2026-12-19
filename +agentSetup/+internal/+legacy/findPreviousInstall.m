@@ -21,8 +21,9 @@ for k = 1:numel(d)
     found(end+1, :) = ["Agent-driven setup MCP server", string(fullfile(d(k).folder, d(k).name))]; %#ok<AGROW>
 end
 
-% Add-ons from the old setup. (The current installer's toolbox is called
-% "MATLAB MCP Server Toolbox", so it does not match.)
+% Add-ons from the old setup. The installer does not remove these (since v0.5.0),
+% so removePreviousInstall does. (The current installer's toolboxes, such as
+% "MATLAB MCP Server Toolbox", do not match.)
 try
     addons = matlab.addons.installedAddons;
     old = ["MathWorks Agentic Toolkit Setup", "MATLAB MCP Core Server Toolbox"];
