@@ -8,10 +8,11 @@ import agentSetup.internal.*
 import agentSetup.internal.util.*
 wanted = strings(0, 3);
 kit = "";
+shorts = strjoin([catalog.allToolkits().short], "|");   % Polyspace groups count only when it is included
 for ln = splitlines(string(fileread(file))).'
     if ln == "## Change history", break; end
     if startsWith(ln, "## ")
-        kit = string(regexp(ln, "\((MATK|SATK)\)", "tokens", "once"));
+        kit = string(regexp(ln, "\((" + shorts + ")\)", "tokens", "once"));
         if isempty(kit), kit = ""; end
         continue
     end

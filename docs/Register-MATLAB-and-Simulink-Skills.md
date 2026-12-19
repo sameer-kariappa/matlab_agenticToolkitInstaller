@@ -52,7 +52,8 @@ first setup, they get neither until you choose a group.
 <img src="registerSkillsApp.png" alt="Skill group selection window opened by registerMatlabSkills" width="700">
 
 The window lists the skill groups of both toolkits in one scrolling list, with a heading for each toolkit and the
-skills in each group. It also shows the installed version of each toolkit.
+skills in each group. It also shows the installed version of each toolkit. If you included
+[Polyspace](Agents-and-MCP.md#polyspace), its skill groups are listed too.
 
 Enable only the skill groups relevant to your work. Agents trigger the right skills more reliably when fewer
 skills are loaded. For details about each skill group, see the skills catalogs for the

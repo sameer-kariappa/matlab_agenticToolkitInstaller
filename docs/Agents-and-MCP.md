@@ -6,6 +6,7 @@
 - [Codex and GitHub Copilot](#codex-and-github-copilot)
 - [Grok Build](#grok-build)
 - [Devin](#devin)
+- [Polyspace](#polyspace)
 - [Tool Timeout](#tool-timeout)
 - [How the MCP Server Entries Are Set Up](#how-the-mcp-server-entries-are-set-up)
 
@@ -99,6 +100,34 @@ This also stops Devin from loading your own skills, rules, and MCP servers from 
 documentation.
 
 To see what Devin loaded, run `devin mcp list` and `devin skills list` in a terminal, in your project folder.
+
+## Polyspace
+
+By default, these scripts set up MATLAB and Simulink only. To also set up the
+[Polyspace Agentic Toolkit](https://github.com/mathworks/polyspace-agentic-toolkit), run one of these commands:
+
+```matlab
+setupMatlabAgents(IncludePolyspace=true)
+registerMatlabSkills(IncludePolyspace=true)    % the toolkits are already installed
+```
+
+You need Polyspace as You Code, Bug Finder, Code Prover, or Polyspace Test, R2025a or later, on this computer. The
+first time, a window asks you to confirm. The script then looks for Polyspace and warns you if it is not found.
+Setup continues either way, but the Polyspace tools do not work until Polyspace is installed.
+
+Claude Code, Codex, and GitHub Copilot get a second MCP server, `polyspace`, and the Polyspace skills. Cursor, Grok
+Build, and Devin do not get them yet.
+
+| Skill group | Set up |
+|---|---|
+| `polyspace-core`, `polyspace-static-core` | Always, with Polyspace included |
+| `polyspace-as-you-code`, `polyspace-bug-finder`, `polyspace-code-prover`, `polyspace-test` | Your choice in the `registerMatlabSkills` window. The first time, the groups of the products found on this computer are chosen. |
+
+The Polyspace MCP server finds Polyspace by the `MW_MCP_SERVER_POLYSPACE_ROOT` environment variable, then on the
+PATH. If Polyspace is installed but in neither, the script warns you and shows the folder to add.
+
+Your choice is saved, so later runs keep Polyspace. To remove it from your agents, run
+`registerMatlabSkills(IncludePolyspace=false)`.
 
 ## Tool Timeout
 

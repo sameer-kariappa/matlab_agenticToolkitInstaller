@@ -22,8 +22,8 @@ function varargout = registerMatlabSkills(opts)
 %        made in .agents/skills, .claude/skills and .cursor/skills. Only links that
 %        point into the toolkits, and copies marked .copied-by-setup, are removed.
 %     3  Claude Code, Codex and GitHub Copilot: runs the MathWorks Agentic Toolkit
-%        Installer's "configure" for the MATLAB and Simulink toolkits only (not
-%        Polyspace), with the required groups plus your chosen groups. The
+%        Installer's "configure" for the MATLAB and Simulink toolkits (and Polyspace
+%        only with IncludePolyspace=true), with the required groups plus your chosen groups. The
 %        installer sets up every one of these agents it finds on this computer: it
 %        copies the skills into ~/.claude/skills, ~/.codex/skills and
 %        ~/.copilot/skills (each marked .mathworks-managed) and registers the MATLAB
@@ -100,6 +100,11 @@ function varargout = registerMatlabSkills(opts)
 %                         setupMatlabAgents) use them too; [] clears them. Without
 %                         it, only the usual install folders and the PATH are searched.
 %                         Default: the saved folders.
+%     IncludePolyspace    true: also set up the Polyspace Agentic Toolkit (MCP server and
+%                         skills) in Claude Code, Codex and GitHub Copilot. Asks first,
+%                         then warns when Polyspace is not found on this computer. Its
+%                         skill groups are added to the window. Saved for later runs.
+%                         false: remove it again. Default: the saved choice, or false.
 %
 %   See also SETUPMATLABAGENTS.
 
@@ -111,6 +116,7 @@ arguments
     opts.ReplaceSkillCopies (1,1) logical = true
     opts.ShowBanner (1,1) logical = true
     opts.AgentFolders (1,:) string {mustBeFolder} = agentSetup.internal.agentFolders()
+    opts.IncludePolyspace (1,1) logical = agentSetup.internal.polyspace.saved()
 end
 
 % Returns nothing unless an output is asked for (r = registerMatlabSkills(...)).
@@ -173,6 +179,13 @@ for k = 1:numel(agents)
     printKV(agents(k).Product, ternary(found(k), "found", "not found: skipped (install it, then run this again)"));
 end
 result = emptyResult(opts.Scope, agents, root);
+if polyspace.ask(opts.IncludePolyspace, useInstaller)
+    if opts.ShowBanner, polyspace.report(polyspace.findInstall()); end   % setupMatlabAgents did it in step 2
+    if ~polyspace.included()
+        printWarn("The Polyspace toolkit is not installed. Run setupMatlabAgents(IncludePolyspace=true): the");
+        printWarn("MathWorks installer (v0.5.0 or later) downloads it.");
+    end
+end
 
 % ---------------------------------------------------------------- choose
 chosen = skills.choose(Scope=opts.Scope, ProjectFolder=opts.ProjectFolder, Choose=opts.Choose, ...
@@ -225,6 +238,10 @@ if opts.Scope == "project"
     if isfile(lists(end)), extras = skills.readYesRows(lists(end), toolkitsRoot, setupName, true, true); end
     instGroups = unique([unique(core(:, 2), "stable").', extras(:, 2).'], "stable");
     agentWanted = skills.uniqueRows([core; extras]);
+end
+if any(agentWanted(:, 1) == "PATK")     % no Polyspace MCP server in these agents, so no skills
+    agentWanted(agentWanted(:, 1) == "PATK", :) = [];
+    printInfo("The Polyspace skills are set up in Claude Code, Codex and GitHub Copilot, not in " + names + ".");
 end
 
 % ---------------------------------------------------------------- 2 installer agents

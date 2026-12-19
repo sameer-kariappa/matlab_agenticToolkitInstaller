@@ -31,7 +31,7 @@ for k = 1:numel(kits)
     parts(end+1) = kt.short + ": " + strjoin(bits, ", "); %#ok<AGROW>
 
     details(end+1, 1) = kt.short + ternary(tagChanged, ": " + prevTag + " -> " + kt.tag, ...
-        ": " + kt.tag + " (same release)"); %#ok<AGROW>
+        ": " + kt.tag + ternary(isempty(oldKit), " (toolkit added)", " (same release)")); %#ok<AGROW>
     if ~isempty(newGroups), details(end+1, 1) = "- New groups: " + strjoin(newGroups, ", "); end %#ok<AGROW>
     if ~isempty(goneGroups), details(end+1, 1) = "- Removed groups: " + strjoin(goneGroups, ", "); end %#ok<AGROW>
     details = [details; erase(skills.perGroup("New skills", addedSkills), "`")]; %#ok<AGROW>

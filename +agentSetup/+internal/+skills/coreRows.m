@@ -1,12 +1,15 @@
 function rows = coreRows(toolkitsRoot)
 % The required groups, always set up as the installer does: model-based-design-core
 % when Simulink is set up. matlab-core is an ordinary choice (MATK-2026.12.a made it
-% optional). Rows are [kit, group, skill].
+% optional). With Polyspace, its two required groups. Rows are [kit, group, skill].
 import agentSetup.internal.*
 import agentSetup.internal.util.*
 rows = strings(0, 3);
 groups = strings(0, 2);
 if skills.useSimulink(), groups(end+1, :) = ["SATK", "model-based-design-core"]; end
+if polyspace.included()
+    groups = [groups; "PATK", "polyspace-core"; "PATK", "polyspace-static-core"];
+end
 for g = 1:size(groups, 1)
     files = dir(fullfile(toolkitsRoot, skills.kitRepo(groups(g, 1)), "skills-catalog", groups(g, 2), "*", "SKILL.md"));
     if isempty(files)

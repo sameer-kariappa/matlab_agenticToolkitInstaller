@@ -58,7 +58,8 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %             skill's name but no .mathworks-managed marker (which the installer
 %             will not replace) are moved to <agent>/skills-backup/<time>/.
 %     Step 2  System: MATLAB version, Simulink (version, licence), OS and version,
-%             and which agents are installed.
+%             and which agents are installed. With IncludePolyspace=true, also
+%             asks about Polyspace and looks for it.
 %     Step 3  Download the latest Agentic Toolkit Installer for this OS.
 %     Step 4  Install / update the toolkits:
 %             "install --non-interactive --skip-configure", then a Before -> After table.
@@ -122,6 +123,12 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %                         registerMatlabSkills) use them too; [] clears them. Without
 %                         it, only the usual install folders and the PATH are searched.
 %                         Default: the saved folders.
+%     IncludePolyspace    true = also set up the Polyspace Agentic Toolkit (MCP server and
+%                         skills) in Claude Code, Codex and GitHub Copilot. Asks first,
+%                         then warns when Polyspace is not found on this computer. Saved,
+%                         so later runs (and registerMatlabSkills) keep it; false removes
+%                         it again. Default: the saved choice, or false: MATLAB and
+%                         Simulink only.
 %
 %   See also REGISTERMATLABSKILLS.
 
@@ -135,6 +142,7 @@ arguments
     opts.DisableTelemetry (1,1) logical = false
     opts.AskRegisterSkills (1,1) logical = true
     opts.AgentFolders (1,:) string {mustBeFolder} = agentSetup.internal.agentFolders()
+    opts.IncludePolyspace (1,1) logical = agentSetup.internal.polyspace.saved()
 end
 import agentSetup.internal.*
 import agentSetup.internal.util.*
@@ -308,6 +316,10 @@ end
 if ~isfolder(s.mlRoot)
     error("setupMatlabAgents:badRoot", "MatlabRoot does not exist: %s", s.mlRoot);
 end
+s.polyspace = "";                      % what was found, when Polyspace is included
+if polyspace.ask(s.opts.IncludePolyspace, s.useInstaller)
+    s.polyspace = polyspace.report(polyspace.findInstall());
+end
 printOK("System checked.");
 s.summary(end+1, :) = ["2 System", s.targetRel + ternary(s.hasSimulink, " + Simulink", " (no Simulink)") + ", " + s.plat.label];
 end
@@ -469,6 +481,7 @@ end
 
 function s = registerSkills(s)
 % Step 6: registerMatlabSkills with the saved choices, for all projects.
+import agentSetup.internal.*
 import agentSetup.internal.util.*
 printStep(6, "Register the skills");
 printInfo("The required groups plus your saved choices (change them with registerMatlabSkills).");
@@ -489,6 +502,13 @@ for k = 1:numel(s.agents)
     a = s.agents(k);
     s.summary(end+1, :) = ["6 " + a.Name + " skills", ternary(s.where(k) == "", "skipped (" + a.Product + " not found)", ...
         sprintf("%d copied to %s/skills", reg.(a.Key).copied, a.homeFolderText()))];
+end
+if s.polyspace ~= ""
+    if ~polyspace.included()
+        printWarn("The installer did not install the Polyspace toolkit, so it is not set up.");
+        s.polyspace = "WARN: the Polyspace toolkit is not installed";
+    end
+    s.summary(end+1, :) = ["6 Polyspace", s.polyspace];
 end
 s.reg = reg;
 end
@@ -537,6 +557,9 @@ if s.useInstaller
             tests(end+1, :) = [ternary(connected, "PASS", "WARN"), "Claude Code MCP connects", regInfo.status];
         end
     end
+end
+if s.polyspace ~= ""
+    tests(end+1, :) = [ternary(startsWith(s.polyspace, "WARN"), "WARN", "PASS"), "Polyspace", erase(s.polyspace, "WARN: ")];
 end
 rehash toolboxcache
 hasShare = exist("shareMATLABSession", "file") > 0;

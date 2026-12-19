@@ -9,7 +9,7 @@ if toolkitsRoot == "" || ~isfolder(root)
 end
 kit.tag = ternary(kit.installed == "", "(unknown)", kit.installed);
 kit.date = "";                         % not in the installed files
-kit.url = "https://github.com/matlab/" + kit.repo + "/releases";
+kit.url = "https://github.com/" + kit.org + "/" + kit.repo + "/releases";
 kit.groups = catalog.parseManifest(fileread(fullfile(root, "manifest.yaml")));
 files = dir(fullfile(root, "skills-catalog", "*", "*", "SKILL.md"));
 skills = strings(numel(files), 2);

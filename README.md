@@ -109,6 +109,19 @@ The folders are saved, so `registerMatlabSkills` and later runs use them too. To
 `setupMatlabAgents(AgentFolders=[])`. Ask your IT team before you set up agents that a portal manages. See
 [Troubleshooting](docs/Troubleshooting.md).
 
+### If You Also Use Polyspace
+
+Setup covers MATLAB and Simulink. To also set up the
+[Polyspace Agentic Toolkit](https://github.com/mathworks/polyspace-agentic-toolkit) in Claude Code, Codex, and
+GitHub Copilot, run:
+
+```matlab
+setupMatlabAgents(IncludePolyspace=true)
+```
+
+Setup asks you to confirm, then warns you if it does not find Polyspace (R2025a or later) on this computer. See
+[Polyspace](docs/Agents-and-MCP.md#polyspace).
+
 ### Restart MATLAB and Check the Setup
 
 After `setupMatlabAgents` finishes, restart MATLAB. The installer adds toolboxes to MATLAB, and they are on
