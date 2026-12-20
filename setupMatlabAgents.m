@@ -339,7 +339,9 @@ if ~opts.SkipInstall
     end
     cmd = sprintf('install --non-interactive --skip-configure --matlab-root=%s', q(s.mlRoot));
     if opts.DisableTelemetry, cmd = cmd + " --disable-telemetry"; end
-    printInfo("Running the installer (this can take a few minutes; its output follows):");
+    fprintf("\n  MathWorks Agentic Toolkit Installer: install\n");
+    printInfo("Running: agentic-toolkit-installer " + cmd);
+    printInfo("This can take a few minutes; the installer's output follows:");
     fprintf("\n");
     [st, out] = installer.run(s.installer, cmd, true);
     fprintf("\n");

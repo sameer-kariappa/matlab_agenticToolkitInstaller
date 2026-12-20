@@ -21,8 +21,11 @@ if exist("setupAgenticToolkit", "file")
     end
 end
 
-% 2. The old add-ons. (The current installer's toolbox is "MATLAB MCP Server
-%    Toolbox", which is not touched.)
+% 2. The old add-ons. Only this does it: since v0.5.0 the installer's own migration
+%    no longer uninstalls MATLAB add-ons. (The current installer's toolboxes, such as
+%    "MATLAB MCP Server Toolbox" and the MATLAB/Simulink Agentic Toolkits, are not
+%    touched, nor is the leftover "MATLAB Agentic Toolkit: MATLAB Core Tools" from the
+%    MATK rename: that one belongs to the current installer.)
 try
     addons = matlab.addons.installedAddons;
     for name = ["MathWorks Agentic Toolkit Setup", "MATLAB MCP Core Server Toolbox"]
