@@ -46,7 +46,7 @@ MATLAB Core (`matlab-core`) is an ordinary choice. If it was set up before, it s
 
 Without Simulink, choose at least one skill group. When no group is chosen at all, `registerMatlabSkills`
 does not run the installer's `configure`, because `configure` would add the Model-Based Design Core skills
-anyway. Claude Code, Codex, and GitHub Copilot then keep their current skills and MATLAB MCP server entry; on a
+anyway. Claude Code, Codex, GitHub Copilot, and OpenCode then keep their current skills and MATLAB MCP server entry; on a
 first setup, they get neither until you choose a group.
 
 <img src="registerSkillsApp.png" alt="Skill group selection window opened by registerMatlabSkills" width="700">
@@ -89,6 +89,7 @@ symbolic-link permissions, and each agent loads each skill only once.
 | Claude Code | `~/.claude/skills` | `<project>/.claude/skills` | Agentic Toolkit Installer | `.mathworks-managed` |
 | Codex | `~/.codex/skills` | `<project>/.codex/skills` | Agentic Toolkit Installer | `.mathworks-managed` |
 | GitHub Copilot | `~/.copilot/skills` | `<project>/.github/skills` | Agentic Toolkit Installer | `.mathworks-managed` |
+| OpenCode (v2: CLI or desktop app) | `~/.config/opencode/skills` | `<project>/.opencode/skills` | Agentic Toolkit Installer | `.mathworks-managed` |
 | Cursor | `~/.cursor/skills` | `<project>/.cursor/skills` | This repository, until the installer supports Cursor | `.mathworks-managed` |
 | Grok Build CLI | `~/.grok/skills` | `<project>/.grok/skills` | This repository, until the installer supports Grok Build | `.mathworks-managed` |
 | Devin CLI and Devin Desktop | `~/.config/devin/skills` (Windows: `%APPDATA%\devin\skills`) | `<project>/.devin/skills` | This repository, until the installer supports Devin | `.mathworks-managed` |
@@ -99,7 +100,8 @@ itself, and `registerMatlabSkills` stops copying skills for Cursor. You do not n
 Grok Build and Devin copies are made the same way.
 
 Grok Build also loads skills from `~/.claude/skills`, `~/.cursor/skills`, and `~/.agents/skills`, but it loads
-each skill name only once, so the skills do not appear twice.
+each skill name only once, so the skills do not appear twice. OpenCode also loads `~/.claude/skills` and
+`~/.agents/skills`, and it too keeps one copy of each skill.
 
 Devin also loads skills from Claude Code's, Cursor's, Codex's, and GitHub Copilot's skills folders, and lists
 each copy, so the skills can appear more than once. To turn that off, see

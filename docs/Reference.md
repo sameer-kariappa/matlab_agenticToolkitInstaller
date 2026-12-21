@@ -11,8 +11,8 @@
 
 `setupMatlabAgents`:
 
-1. Shows the installed and latest versions of the toolkits, looks for a previous installation, and asks you to
-   confirm the install or update. When you confirm, it removes the previous installation first. For details,
+1. Shows the installed and latest versions of the toolkits (the Polyspace toolkit too, with
+   `IncludePolyspace=true`), looks for a previous installation, and asks you to confirm the install or update. When you confirm, it removes the previous installation first. For details,
    see [Upgrade from a Previous Installation](Update-and-Uninstall.md#upgrade-from-a-previous-installation).
 2. Downloads the Agentic Toolkit Installer and installs the MATLAB Agentic Toolkit, the Simulink Agentic
    Toolkit, and the MATLAB MCP Server.
@@ -23,7 +23,7 @@
    [How the MCP Server Entries Are Set Up](Agents-and-MCP.md#how-the-mcp-server-entries-are-set-up).
 4. Sets up the skills: the required skill group (Model-Based Design Core, when Simulink is installed) plus any
    groups you chose earlier. It runs the installer's `configure`, which sets up the skills
-   and the MATLAB MCP Server for every Claude Code, Codex, and GitHub Copilot installation it finds, and copies
+   and the MATLAB MCP Server for every Claude Code, Codex, GitHub Copilot, and OpenCode installation it finds, and copies
    the same skills for Cursor, Grok Build, and Devin when they are installed. For details, see
    [Register MATLAB and Simulink Skills](Register-MATLAB-and-Simulink-Skills.md#where-skills-go).
 5. Runs checks, prints a summary, and asks whether to register your user-level skills now. If you agree, it runs
@@ -76,7 +76,7 @@ setupMatlabAgents("Devin", Name=Value)       % the same
 ```
 
 `"Cursor"`, `"GrokBuild"`, and `"Devin"` do the same thing: they skip the installer's agents (Claude Code,
-Codex, GitHub Copilot) and set up Cursor, Grok Build, and Devin, each one that is installed on this computer.
+Codex, GitHub Copilot, OpenCode) and set up Cursor, Grok Build, and Devin, each one that is installed on this computer.
 
 Older calls, such as `setupMatlabAgents("Claude")` or `setupMatlabAgents(["Cursor", "Claude"])`, still work and
 set up all agents.

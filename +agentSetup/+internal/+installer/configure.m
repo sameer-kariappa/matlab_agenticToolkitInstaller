@@ -1,6 +1,6 @@
 function out = configure(groups, scope, root)
 % Run the MathWorks installer's configure with these skill groups. It sets up every
-% supported agent it finds (Claude Code, Codex, GitHub Copilot) and replaces the
+% supported agent it finds (Claude Code, Codex, GitHub Copilot, OpenCode) and replaces the
 % skills it manages with exactly this set (it always adds the required groups).
 % Only the MATLAB and Simulink toolkits are set up, and Polyspace's when the user
 % included it: without --toolkit, configure sets up every installed toolkit, and since
@@ -27,9 +27,9 @@ names = regexp(txt, "Configuring ([^\r\n]+?)\s*\.\.\.\s*done", "tokens");
 names = string(cellfun(@(c) regexprep(c{1}, "\s*\([^)]*\)$", ""), names, "UniformOutput", false));
 if isempty(names) && (st == 0 || contains(txt, "No supported agents", "IgnoreCase", true))
     % Not an error: for example a computer with only Cursor.
-    printInfo("The installer found no Claude Code, Codex or GitHub Copilot command on this computer,");
+    printInfo("The installer found no Claude Code, Codex, GitHub Copilot or OpenCode command on this computer,");
     printInfo("so it set up none of them (Cursor is set up below). If one is installed, check that its");
-    printInfo("command (claude, codex, copilot) runs in a terminal, then run this again. If its");
+    printInfo("command (claude, codex, copilot, opencode) runs in a terminal, then run this again. If its");
     printInfo("command is in a folder that is not on the PATH, give it with AgentFolders.");
     out = "no supported agents found";
 elseif st ~= 0

@@ -16,8 +16,8 @@ else
     L(end+1) = "";
     L(end+1) = "These are the agent skill groups in the MATLAB Agentic Toolkit (MATK) and the Simulink Agentic Toolkit (SATK),";
     L(end+1) = "with the skills in each group. Set **Use** to `Yes` for the groups you want, then run `registerMatlabSkills`";
-    L(end+1) = "to set up every skill of each Yes group for all projects and all your coding agents: Claude Code, Codex and";
-    L(end+1) = "GitHub Copilot through the MathWorks installer (`~/.claude/skills`, `~/.codex/skills`, `~/.copilot/skills`),";
+    L(end+1) = "to set up every skill of each Yes group for all projects and all your coding agents: Claude Code, Codex,";
+    L(end+1) = "GitHub Copilot and OpenCode through the MathWorks installer (`~/.claude/skills`, `~/.codex/skills`, `~/.copilot/skills` and OpenCode's),";
     L(end+1) = "and Cursor as copies in `~/.cursor/skills`.";
     L(end+1) = "";
     L(end+1) = "This is your main list. A project can add groups on top of it with its own list in `<project>/.agents/`.";

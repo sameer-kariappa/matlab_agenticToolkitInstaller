@@ -101,6 +101,28 @@ classdef AgentFoldersTest < matlab.unittest.TestCase
             end
         end
 
+        function openCodeIsFoundThere(testCase)
+            % OpenCode v2's install script adds an opencode2 alias next to opencode.
+            agentSetup.internal.agentFolders(testCase.Folder);
+            for cmd = ["opencode2", "opencode"]
+                file = fullfile(testCase.Folder, cmd + ternary(ispc, ".cmd", ""));
+                agentSetup.internal.util.writeText(file, "");
+                testCase.verifyEqual(agentSetup.internal.installer.openCodeCli(), string(file), cmd);
+            end
+        end
+
+        function openCodeFolderIsAddedToThePath(testCase)
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture("HOME", testCase.Folder));
+            if ispc
+                testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture("USERPROFILE", testCase.Folder));
+            end
+            bin = fullfile(testCase.Folder, ".opencode", "bin");
+            mkdir(bin);
+            added = agentSetup.internal.installer.commandFolders("");
+            testCase.verifyTrue(any(arrayfun(@(f) agentSetup.internal.util.samePath(f, bin), added)), ...
+                strjoin(added, newline));
+        end
+
         function unknownFolderIsRejected(testCase)
             testCase.verifyError(@() setupMatlabAgents(AgentFolders=fullfile(testCase.Folder, "gone")), ...
                 "MATLAB:validators:mustBeFolder");

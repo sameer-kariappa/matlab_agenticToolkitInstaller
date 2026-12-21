@@ -41,19 +41,31 @@
   [Skills that appear more than once](Agents-and-MCP.md#skills-that-appear-more-than-once).
 - On Windows and Linux, setup finds Devin by its `devin` command only. If only Devin Desktop is installed,
   install the Devin CLI too, or give its folder with `AgentFolders`.
-- The installer's `configure` sets up every supported agent it finds (Claude Code, Codex, GitHub Copilot). It
-  cannot be limited to one of them.
+- The installer's `configure` sets up every supported agent it finds (Claude Code, Codex, GitHub Copilot,
+  OpenCode). It cannot be limited to one of them.
 - By default, only the MATLAB and Simulink toolkits are set up in your agents. The installer (v0.5.0 and later)
   downloads the Polyspace Agentic Toolkit to its storage folder for everyone, but `setupMatlabAgents` and
   `registerMatlabSkills` set it up only with `IncludePolyspace=true`. Otherwise, if Polyspace was set up in your
-  agents earlier, they remove it. See [Polyspace](Agents-and-MCP.md#polyspace).
+  agents earlier, they remove its skills from every agent, and its MCP server from Cursor, Grok Build, and Devin.
+  Claude Code, Codex, GitHub Copilot, and OpenCode keep the `polyspace` MCP server entry: once the installer has
+  registered it, its `configure` adds it back every time it runs (installer v0.5.0), and the installer has no
+  command to remove one server. To remove it, run the installer's
+  [`uninstall`](https://github.com/matlab/agentic-toolkit-installer#uninstall) command and then
+  `setupMatlabAgents` again. See [Polyspace](Agents-and-MCP.md#polyspace).
 - Checking for the latest releases uses the GitHub API, which allows 60 unauthenticated requests per hour.
-  Each check uses 4 requests. If a check fails, `registerMatlabSkills` uses the installed toolkits instead.
+  Each check uses 4 requests, or 5 with `IncludePolyspace=true`. If a check fails, `registerMatlabSkills` uses the installed toolkits instead.
 - MCP servers are registered at user scope only, as in the Agentic Toolkit Installer.
 - The installer's `configure` always adds the Model-Based Design Core skills, even without Simulink. So when
-  no skill group is chosen at all, `registerMatlabSkills` does not run it, and Claude Code, Codex, and GitHub
-  Copilot keep their current skills and MCP server entry. See
+  no skill group is chosen at all, `registerMatlabSkills` does not run it, and Claude Code, Codex, GitHub
+  Copilot, and OpenCode keep their current skills and MCP server entry. See
   [Register MATLAB and Simulink Skills](Register-MATLAB-and-Simulink-Skills.md#choose-skill-groups-for-all-projects).
+- After an update to MATK-2026.12.b or later, MATLAB can list two MATLAB Agentic Toolkit toolboxes: "MATLAB
+  Agentic Toolkit" and the earlier "MATLAB Agentic Toolkit: MATLAB Core Tools". MathWorks renamed the toolkit's
+  MATLAB package, and the installer leaves the old one in place. They work the same, so you can ignore it. To
+  keep only the new one, run the installer's
+  [`uninstall`](https://github.com/matlab/agentic-toolkit-installer#uninstall) command and then
+  `setupMatlabAgents` again. `setupMatlabAgents` does not remove the old toolbox itself, because it belongs to
+  the current installer.
 - `setupMatlabAgents` cannot set MATLAB MCP Server arguments such as `--matlab-display-mode`, because the
   installer has no non-interactive option for them yet.
 - The Agentic Toolkit Installer cannot remove a previous installation when it runs non-interactively, and

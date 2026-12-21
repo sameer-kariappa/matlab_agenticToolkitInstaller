@@ -19,7 +19,7 @@ if info.release ~= "" && info.release < "R2025a"
     printWarn("The Polyspace tools need R2025a or later, so they might not work with this release.");
 elseif ~info.visible && installerAgents
     txt = "WARN: " + txt + ", but not on the PATH";
-    printWarn("It is not on the PATH, so the Polyspace tools in Claude Code, Codex and GitHub Copilot");
+    printWarn("It is not on the PATH, so the Polyspace tools in Claude Code, Codex, GitHub Copilot and OpenCode");
     printWarn("will not find it. Do one of these, then restart the agents:");
     printInfo("  - Add this folder to your system PATH: " + fullfile(info.root, "polyspace", "bin"));
     printInfo("  - Set the environment variable MW_MCP_SERVER_POLYSPACE_ROOT to: " + info.root);

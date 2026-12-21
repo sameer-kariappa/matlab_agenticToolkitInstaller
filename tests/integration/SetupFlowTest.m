@@ -209,6 +209,8 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             testCase.verifySubstring(args, "--toolkit matlab-agentic-toolkit --toolkit simulink-agentic-toolkit");
             testCase.verifyTrue(any(info.tests(:, 2) == "Claude Code" & info.tests(:, 1) == "PASS"), out);
             testCase.verifySubstring(out, "Agents set up: Claude Code");
+            testCase.verifyFalse(contains(out, "Polyspace Agentic Toolkit"), ...
+                "Without IncludePolyspace the version tables leave Polyspace out.");
         end
 
         function otherToolkitsAreNotSetUp(testCase)
@@ -235,6 +237,9 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             [info, out] = testCase.runSetup(strings(1, 0), ["Install/Update", "Include Polyspace"], ...
                 "IncludePolyspace", true);
             testCase.verifyEqual(testCase.configuredToolkits(), [kits, "polyspace-agentic-toolkit"]);
+            % Both version tables (installed vs latest, before vs after) have a row for
+            % it; a row is the name padded to its column, unlike "... Toolkit (PATK)".
+            testCase.verifyNumElements(regexp(out, "\n  Polyspace Agentic Toolkit   "), 2, out);
             args = string(fileread(fullfile(testCase.Storage, "configure-args.txt")));
             testCase.verifySubstring(args, "--skill-group polyspace-bug-finder", "The product found is set to Yes.");
             testCase.verifyFalse(contains(args, "polyspace-code-prover"), "Code Prover is not installed.");

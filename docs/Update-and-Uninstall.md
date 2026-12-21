@@ -92,7 +92,7 @@ For details, see
 ## Uninstall
 
 1. To remove the toolkits, MATLAB toolboxes, installer data, and the installer's agent configurations (Claude
-   Code, Codex, GitHub Copilot), run the Agentic Toolkit Installer
+   Code, Codex, GitHub Copilot, OpenCode), run the Agentic Toolkit Installer
    [`uninstall`](https://github.com/matlab/agentic-toolkit-installer#uninstall) command:
    ```bash
    # Linux/macOS

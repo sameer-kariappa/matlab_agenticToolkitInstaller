@@ -1,4 +1,4 @@
-# MATLAB and Simulink Agentic Toolkits for Cursor, Claude Code, Codex, GitHub Copilot, Grok Build, and Devin
+# MATLAB and Simulink Agentic Toolkits for Cursor, Claude Code, Codex, GitHub Copilot, OpenCode, Grok Build, and Devin
 
 ![Install, choose skills, share MATLAB, then connect your agent](docs/workflow.svg)
 
@@ -8,8 +8,9 @@ Run MATLAB&reg; and Simulink&reg; with these AI coding agents:
 2. [Claude Code](https://claude.com/product/claude-code), including the Code tab in the Claude desktop app
 3. [OpenAI Codex](https://openai.com/codex/)
 4. [GitHub Copilot](https://github.com/features/copilot) (Copilot CLI and Copilot in Visual Studio Code)
-5. [Grok Build](https://github.com/xai-org/grok-build) (xAI's `grok` CLI)
-6. [Devin](https://devin.ai) (Devin CLI and Devin Desktop)
+5. [OpenCode](https://opencode.ai) (OpenCode v2: CLI and desktop app)
+6. [Grok Build](https://github.com/xai-org/grok-build) (xAI's `grok` CLI)
+7. [Devin](https://devin.ai) (Devin CLI and Devin Desktop)
 
 This repository uses the MathWorks [Agentic Toolkit Installer](https://github.com/matlab/agentic-toolkit-installer)
 to set up these toolkits for your agent, from MATLAB:
@@ -21,7 +22,7 @@ to set up these toolkits for your agent, from MATLAB:
 > [!NOTE]
 > The preferred way to install and configure the toolkits is MathWorks' own installer and configurator,
 > [github.com/matlab/agentic-toolkit-installer](https://github.com/matlab/agentic-toolkit-installer).
-> This repository runs that installer from MATLAB for Claude Code, Codex, and GitHub Copilot, and sets up
+> This repository runs that installer from MATLAB for Claude Code, Codex, GitHub Copilot, and OpenCode, and sets up
 > Cursor, Grok Build, and Devin, which the installer does not support yet, the same way the installer sets up
 > the others. When the installer supports them, the setup stays the same.
 >
@@ -49,6 +50,7 @@ to set up these toolkits for your agent, from MATLAB:
   - [Claude Code](https://claude.com/product/claude-code), or the Code tab in the Claude desktop app
   - [OpenAI Codex](https://openai.com/codex/)
   - [GitHub Copilot](https://github.com/features/copilot) CLI, or Copilot in Visual Studio Code
+  - [OpenCode](https://opencode.ai) v2: the CLI (`opencode`) or the desktop app. OpenCode v1 is not supported.
   - [Grok Build](https://github.com/xai-org/grok-build) CLI (`grok`)
   - [Devin](https://devin.ai) CLI 3000.3 or later (`devin`), or Devin Desktop
 - Supported platforms:
@@ -87,7 +89,7 @@ looking for agents in other folders, see [`setupMatlabAgents` options](docs/Refe
 2. Checks your MATLAB release and Simulink.
 3. Downloads the MathWorks Agentic Toolkit Installer, and installs the MATLAB Agentic Toolkit, the Simulink
    Agentic Toolkit, and the MATLAB MCP Server.
-4. Adds the MATLAB MCP Server to Claude Code, Codex, GitHub Copilot, Cursor, Grok Build, and Devin, set up the
+4. Adds the MATLAB MCP Server to Claude Code, Codex, GitHub Copilot, OpenCode, Cursor, Grok Build, and Devin, set up the
    same way for every agent.
 5. Registers the MATLAB and Simulink skills for every agent, then asks whether to register your user-level
    skills now: these apply to all projects you work on on this computer. See [Register MATLAB and Simulink Skills](docs/Register-MATLAB-and-Simulink-Skills.md).
@@ -202,7 +204,7 @@ To update these scripts, to upgrade from an older installation, or to uninstall,
 | Topic | Contents |
 |---|---|
 | [Register MATLAB and Simulink Skills](docs/Register-MATLAB-and-Simulink-Skills.md) | Register skills with `registerMatlabSkills`, choose skill groups for all projects or one project, and where skills go |
-| [Agents and the MATLAB MCP Server](docs/Agents-and-MCP.md) | Connect to a MATLAB session, Codex and GitHub Copilot settings, and tool timeouts |
+| [Agents and the MATLAB MCP Server](docs/Agents-and-MCP.md) | Connect to a MATLAB session, Codex, GitHub Copilot and OpenCode settings, and tool timeouts |
 | [Update and Uninstall](docs/Update-and-Uninstall.md) | Update the toolkits and these scripts, upgrade from a previous installation, and uninstall |
 | [Reference](docs/Reference.md) | How setup works, where the toolkits are installed, options, and files |
 | [Troubleshooting](docs/Troubleshooting.md) | Common problems, and known issues and limitations |

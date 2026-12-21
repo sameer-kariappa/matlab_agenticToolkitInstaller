@@ -2,7 +2,7 @@
 %
 % The MathWorks installer downloads the Polyspace toolkit for everyone and never checks
 % for Polyspace. These scripts set it up only when the user asks for it: the installer's
-% configure in its agents (Claude Code, Codex, GitHub Copilot), syncServer and the skill
+% configure in its agents (Claude Code, Codex, GitHub Copilot, OpenCode), syncServer and the skill
 % copies in the others (agent.list).
 %
 % Functions
