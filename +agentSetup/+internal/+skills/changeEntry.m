@@ -37,6 +37,9 @@ for k = 1:numel(kits)
     if tagChanged
         E(end+1, 1) = sprintf("#### %s: %s -> %s%s", kt.short, prevTag, kt.tag, skills.releasedText(kt)); %#ok<AGROW>
         headline(end+1) = kt.tag; %#ok<AGROW>
+    elseif isempty(oldKit)
+        E(end+1, 1) = sprintf("#### %s: %s (toolkit added)", kt.short, kt.tag); %#ok<AGROW>
+        headline(end+1) = kt.tag; %#ok<AGROW>
     else
         E(end+1, 1) = sprintf("#### %s: %s (skills changed within the release)", kt.short, kt.tag); %#ok<AGROW>
         headline(end+1) = kt.short + " skill changes"; %#ok<AGROW>

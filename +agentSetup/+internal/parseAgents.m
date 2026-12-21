@@ -1,6 +1,6 @@
 function [mode, explicitInstallerAgent] = parseAgents(agents)
-% What to set up. No agents given (the default), "all", or any of Claude, Codex or
-% Copilot: mode "all", that is every agent the MathWorks installer finds, plus the
+% What to set up. No agents given (the default), "all", or any of Claude, Codex,
+% Copilot or OpenCode: mode "all", that is every agent the MathWorks installer finds, plus the
 % agents these scripts set up themselves (agentSetup.internal.agent.list: Cursor,
 % Grok Build). Only those agents (their Arg or Aliases, any case): mode "Cursor",
 % that is those agents only, each one found. The mode is saved as "Cursor" (the
@@ -8,7 +8,7 @@ function [mode, explicitInstallerAgent] = parseAgents(agents)
 import agentSetup.internal.*
 import agentSetup.internal.util.*
 ours = agent.list();
-installerAgents = ["Claude", "Codex", "Copilot"];
+installerAgents = ["Claude", "Codex", "Copilot", "OpenCode"];
 spellings = ["Claude Code", "GitHub Copilot"; "Claude", "Copilot"];   % other spelling; argument
 for a = ours
     spellings = [spellings, [a.Aliases; repmat(a.Arg, 1, numel(a.Aliases))]]; %#ok<AGROW>

@@ -42,6 +42,9 @@ classdef SetupFlowTest < matlab.unittest.TestCase
                 if ispref(group), saved = getpref(group); end
                 testCase.addTeardown(@SetupFlowTest.restorePrefs, group, saved);
             end
+            if ispref("MatlabAgenticToolkits", "IncludePolyspace")      % start without Polyspace
+                rmpref("MatlabAgenticToolkits", "IncludePolyspace");
+            end
             testCase.addTeardown(@() agentSetup.internal.util.autoAnswers("set", strings(1, 0)));
         end
 
@@ -131,6 +134,24 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             kits = string(regexp(args, "(?<=--toolkit )\S+", "match"));
         end
 
+        function root = addPolyspace(testCase)
+            % The Polyspace toolkit in the storage folder, and a fake Polyspace with
+            % Bug Finder only, where the MCP server looks first.
+            kit = fullfile(testCase.Storage, "toolkits", "polyspace-agentic-toolkit");
+            names = ["polyspace-core", "polyspace-static-core", "polyspace-bug-finder", "polyspace-code-prover"];
+            lines = "skill-groups:";
+            for k = 1:numel(names)
+                lines = [lines, "  - name: " + names(k)]; %#ok<AGROW>
+                if k <= 2, lines(end+1) = "    required: true"; end %#ok<AGROW>
+                SetupFlowTest.put(fullfile(kit, "skills-catalog", names(k), "demo-" + names(k), "SKILL.md"), "name: x");
+            end
+            SetupFlowTest.put(fullfile(kit, "manifest.yaml"), join(lines, newline));
+            root = string(fullfile(testCase.Home, "Polyspace", "R2026a"));
+            SetupFlowTest.put(fullfile(root, "polyspace", "bin", "polyspace-bug-finder"), "");
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture( ...
+                "MW_MCP_SERVER_POLYSPACE_ROOT", root));
+        end
+
         function n = copies(testCase, folder)
             n = numel(agentSetup.internal.skills.markedFolders(fullfile(testCase.Home, folder, "skills"), ...
                 agentSetup.internal.skills.marker()));
@@ -188,6 +209,8 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             testCase.verifySubstring(args, "--toolkit matlab-agentic-toolkit --toolkit simulink-agentic-toolkit");
             testCase.verifyTrue(any(info.tests(:, 2) == "Claude Code" & info.tests(:, 1) == "PASS"), out);
             testCase.verifySubstring(out, "Agents set up: Claude Code");
+            testCase.verifyFalse(contains(out, "Polyspace Agentic Toolkit"), ...
+                "Without IncludePolyspace the version tables leave Polyspace out.");
         end
 
         function otherToolkitsAreNotSetUp(testCase)
@@ -206,6 +229,63 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             rmdir(fullfile(testCase.Storage, "toolkits", "simulink-agentic-toolkit"), "s");
             evalc("agentSetup.internal.installer.configure(""matlab-core"", ""user"", """");");
             testCase.verifyEqual(testCase.configuredToolkits(), "matlab-agentic-toolkit");
+        end
+
+        function polyspaceIsIncludedOnRequest(testCase)
+            root = testCase.addPolyspace();
+            kits = ["matlab-agentic-toolkit", "simulink-agentic-toolkit"];
+            [info, out] = testCase.runSetup(strings(1, 0), ["Install/Update", "Include Polyspace"], ...
+                "IncludePolyspace", true);
+            testCase.verifyEqual(testCase.configuredToolkits(), [kits, "polyspace-agentic-toolkit"]);
+            % Both version tables (installed vs latest, before vs after) have a row for
+            % it; a row is the name padded to its column, unlike "... Toolkit (PATK)".
+            testCase.verifyNumElements(regexp(out, "\n  Polyspace Agentic Toolkit   "), 2, out);
+            args = string(fileread(fullfile(testCase.Storage, "configure-args.txt")));
+            testCase.verifySubstring(args, "--skill-group polyspace-bug-finder", "The product found is set to Yes.");
+            testCase.verifyFalse(contains(args, "polyspace-code-prover"), "Code Prover is not installed.");
+            testCase.verifyTrue(any(info.tests(:, 2) == "Polyspace" & info.tests(:, 1) == "PASS"), out);
+            % Grok Build (set up here, not by the installer) gets the skills and the server.
+            config = fullfile(testCase.Home, ".grok", "config.toml");
+            grokSkills = fullfile(testCase.Home, ".grok", "skills", "demo-polyspace-" + ["core", "static-core", "bug-finder"]);
+            testCase.verifyTrue(all(isfolder(grokSkills)), out);
+            testCase.verifySubstring(fileread(config), "args = ['--polyspace-root=" + root + "']");
+            testCase.verifyTrue(any(info.tests(:, 2) == "Grok Build Polyspace MCP" & info.tests(:, 1) == "PASS"), out);
+            testCase.verifyEmpty(info.tests(info.tests(:, 1) == "FAIL", :), out);
+
+            % Saved: a later run keeps it without asking, and a No in the list stays No.
+            list = fullfile(testCase.Home, ".agents", "chosenMatlabSkills.md");
+            txt = string(fileread(list));
+            SetupFlowTest.put(list, regexprep(txt, "(\*\*polyspace-bug-finder\*\*[^\n]*)Yes", "$1No"));
+            evalc("registerMatlabSkills(Scope=""user"", Choose=false);");
+            testCase.verifyEqual(testCase.configuredToolkits(), [kits, "polyspace-agentic-toolkit"]);
+            args = string(fileread(fullfile(testCase.Storage, "configure-args.txt")));
+            testCase.verifyFalse(contains(args, "--skill-group polyspace-bug-finder"));
+
+            % false removes it, from the list too.
+            evalc("registerMatlabSkills(Scope=""user"", Choose=false, IncludePolyspace=false);");
+            testCase.verifyEqual(testCase.configuredToolkits(), kits);
+            args = string(fileread(fullfile(testCase.Storage, "configure-args.txt")));
+            testCase.verifyFalse(contains(args, "--skill-group polyspace"));
+            testCase.verifyFalse(contains(fileread(list), "(PATK)"));
+            testCase.verifyFalse(any(isfolder(grokSkills)));
+            testCase.verifyFalse(contains(fileread(config), "polyspace"));
+            testCase.verifySubstring(fileread(config), "[mcp_servers.matlab]", "The MATLAB server stays.");
+        end
+
+        function skippedPolyspaceIsNotSetUp(testCase)
+            testCase.addPolyspace();
+            [~, out] = testCase.runSetup(strings(1, 0), ["Install/Update", "Skip Polyspace"], "IncludePolyspace", true);
+            testCase.verifySubstring(out, "Polyspace skipped");
+            testCase.verifyEqual(testCase.configuredToolkits(), ["matlab-agentic-toolkit", "simulink-agentic-toolkit"]);
+            testCase.verifyFalse(agentSetup.internal.polyspace.saved());
+        end
+
+        function polyspaceWithoutTheInstallerAgents(testCase)
+            testCase.addPolyspace();
+            [info, out] = testCase.runSetup("Cursor", ["Install/Update", "Include Polyspace"], "IncludePolyspace", true);
+            testCase.verifyFalse(isfile(fullfile(testCase.Storage, "configure-args.txt")));
+            testCase.verifySubstring(fileread(fullfile(testCase.Home, ".grok", "config.toml")), "[mcp_servers.polyspace]");
+            testCase.verifyEmpty(info.tests(info.tests(:, 1) == "FAIL", :), out);
         end
 
         function agentFoldersGoFirst(testCase)

@@ -21,12 +21,12 @@ function varargout = registerMatlabSkills(opts)
 %     2  Removes the skill links (and copies) that older versions of these scripts
 %        made in .agents/skills, .claude/skills and .cursor/skills. Only links that
 %        point into the toolkits, and copies marked .copied-by-setup, are removed.
-%     3  Claude Code, Codex and GitHub Copilot: runs the MathWorks Agentic Toolkit
-%        Installer's "configure" for the MATLAB and Simulink toolkits only (not
-%        Polyspace), with the required groups plus your chosen groups. The
+%     3  Claude Code, Codex, GitHub Copilot and OpenCode: runs the MathWorks Agentic Toolkit
+%        Installer's "configure" for the MATLAB and Simulink toolkits (and Polyspace
+%        only with IncludePolyspace=true), with the required groups plus your chosen groups. The
 %        installer sets up every one of these agents it finds on this computer: it
-%        copies the skills into ~/.claude/skills, ~/.codex/skills and
-%        ~/.copilot/skills (each marked .mathworks-managed) and registers the MATLAB
+%        copies the skills into ~/.claude/skills, ~/.codex/skills,
+%        ~/.copilot/skills and OpenCode's skills folder (each marked .mathworks-managed) and registers the MATLAB
 %        MCP server. Agents you install later are set up the next time this runs.
 %        When no skill group is chosen at all (no Simulink and nothing ticked),
 %        configure is not run: it would add model-based-design-core anyway. Those
@@ -100,6 +100,11 @@ function varargout = registerMatlabSkills(opts)
 %                         setupMatlabAgents) use them too; [] clears them. Without
 %                         it, only the usual install folders and the PATH are searched.
 %                         Default: the saved folders.
+%     IncludePolyspace    true: also set up the Polyspace Agentic Toolkit (MCP server and
+%                         skills) in every agent. Asks first, then warns when Polyspace
+%                         is not found on this computer. Its skill groups are added to
+%                         the window. Saved for later runs. false: remove it again.
+%                         Default: the saved choice, or false.
 %
 %   See also SETUPMATLABAGENTS.
 
@@ -111,6 +116,7 @@ arguments
     opts.ReplaceSkillCopies (1,1) logical = true
     opts.ShowBanner (1,1) logical = true
     opts.AgentFolders (1,:) string {mustBeFolder} = agentSetup.internal.agentFolders()
+    opts.IncludePolyspace (1,1) logical = agentSetup.internal.polyspace.saved()
 end
 
 % Returns nothing unless an output is asked for (r = registerMatlabSkills(...)).
@@ -167,12 +173,23 @@ if ~isempty(agentFolders())
     printKV("Agent folders", strjoin(agentFolders(), pathsep) + "  (AgentFolders: searched first)");
 end
 printKV("Agents", ternary(useInstaller, ...
-    "every agent found: Claude Code, Codex, GitHub Copilot (via the MathWorks installer), " + names, ...
+    "every agent found: Claude Code, Codex, GitHub Copilot, OpenCode (via the MathWorks installer), " + names, ...
     names + " only (as set up by setupMatlabAgents(""" + strjoin([agents.Arg], """) or (""") + """))"));
 for k = 1:numel(agents)
     printKV(agents(k).Product, ternary(found(k), "found", "not found: skipped (install it, then run this again)"));
 end
 result = emptyResult(opts.Scope, agents, root);
+hadPolyspace = polyspace.saved();
+polyspaceInfo = polyspace.findInstall();
+if polyspace.ask(opts.IncludePolyspace)
+    if opts.ShowBanner, polyspace.report(polyspaceInfo, useInstaller); end   % setupMatlabAgents did it in step 2
+    if ~polyspace.included()
+        printWarn("The Polyspace toolkit is not installed. Run setupMatlabAgents(IncludePolyspace=true): the");
+        printWarn("MathWorks installer (v0.5.0 or later) downloads it.");
+    end
+elseif hadPolyspace && opts.Scope == "project"
+    printInfo("Polyspace is turned off. To remove it for all projects too, run registerMatlabSkills(Scope=""user"").");
+end
 
 % ---------------------------------------------------------------- choose
 chosen = skills.choose(Scope=opts.Scope, ProjectFolder=opts.ProjectFolder, Choose=opts.Choose, ...
@@ -233,7 +250,7 @@ if useInstaller && isempty(instGroups)
     % (model-based-design-core), even without Simulink. So it is not run at all.
     fprintf("\n  MathWorks Agentic Toolkit Installer: configure\n");
     printWarn("No skill groups chosen: the installer's configure was not run, because it would add");
-    printWarn("the Model-Based Design Core skills anyway. Claude Code, Codex and GitHub Copilot keep");
+    printWarn("the Model-Based Design Core skills anyway. Claude Code, Codex, GitHub Copilot and OpenCode keep");
     printWarn("their current skills and MATLAB MCP server entry (none, on a first setup). Choose at");
     printWarn("least one skill group with registerMatlabSkills to set them up.");
     result.installer = "not run: no skill groups chosen";
@@ -255,6 +272,7 @@ for k = 1:numel(agents)
     elseif found(k)
         result.(a.Key) = skills.syncMarkedCopies(a.skillsFolder(root), agentWanted, toolkitsRoot, oldMarkers, ...
             opts.ReplaceSkillCopies, a.Name);
+        polyspace.syncServer(a, home, polyspaceInfo, opts.Scope == "user");
     else
         fprintf("\n  %s\n", a.Name);
         printInfo(a.Product + " not found: skipped, the same way the installer skips agents it does not find.");

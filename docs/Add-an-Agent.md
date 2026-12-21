@@ -43,9 +43,10 @@ supports an agent, its `configure` sets it up: remove the agent's class from
 
    - `locate`: where the agent is installed, or `""`. Look in the folder its
      installer uses, then on the PATH (`agentSetup.internal.util.findOnPath`).
-   - `setServer` and `checkServer`: add and test the `"matlab"` MCP server entry.
+   - `setServer`, `checkServer` and `removeServer`: add, test and remove an MCP
+     server entry (`"matlab"`, and `"polyspace"` with `IncludePolyspace=true`).
      For a JSON file with an `mcpServers` object (like Cursor), call
-     `agentSetup.internal.json.setServer` and `checkServer`. For a TOML file with
+     `agentSetup.internal.json.setServer`, `checkServer` and `removeServer`. For a TOML file with
      `[mcp_servers.<name>]` tables (like Grok Build), call the `toml` ones. Other
      formats need a new writer that keeps the user's other entries and saves a
      backup first (`agentSetup.internal.util.backupFile`).

@@ -5,6 +5,7 @@ function [choices, oldSkills, old] = readChoices(file)
 %              old.items  "MATK/group/skill" for every skill (global groups included)
 %              old.tags   map "MATK" -> release tag in the old release table
 % Also reads the older one-row-per-skill format: only its group rows are kept.
+import agentSetup.internal.*
 import agentSetup.internal.skills.*
 import agentSetup.internal.util.*
 choices = containers.Map();
@@ -12,13 +13,15 @@ oldSkills = strings(1, 0);
 old = struct("items", strings(1, 0), "tags", containers.Map());
 if ~isfile(file), return; end
 kit = "";
+kitNames = [catalog.allToolkits().short];     % Polyspace groups count only when it is included
+shorts = strjoin(kitNames, "|");
 isGlobal = false;
 for ln = splitlines(string(fileread(file))).'
     if ln == "## Change history", break; end    % the history holds no choices
-    tagTok = regexp(ln, "\((MATK|SATK)\)\s*\|\s*\[([^\]]+)\]", "tokens", "once");   % release table row
+    tagTok = regexp(ln, "\((" + shorts + ")\)\s*\|\s*\[([^\]]+)\]", "tokens", "once");   % release table row
     if ~isempty(tagTok), old.tags(char(tagTok(1))) = tagTok(2); continue; end
     if startsWith(ln, "## ")
-        kit = string(regexp(ln, "\((MATK|SATK)\)", "tokens", "once"));
+        kit = string(regexp(ln, "\((" + shorts + ")\)", "tokens", "once"));
         if isempty(kit), kit = ""; end
         isGlobal = contains(ln, "Global");
         continue
@@ -28,6 +31,7 @@ for ln = splitlines(string(fileread(file))).'
     if numel(cells) < 3 || startsWith(cells(1), "-") || any(cells(1) == ["Group", "Toolkit"]), continue; end
     rowKit = kit;
     if isGlobal, rowKit = cells(1); end
+    if ~any(rowKit == kitNames), continue; end
     skillCell = regexprep(erase(cells(end-1), ["*", "`"]), "\(all skills[^)]*\)", "");   % old format group row
     skills = strtrim(split(skillCell, ","));
     skills = skills(skills ~= "");

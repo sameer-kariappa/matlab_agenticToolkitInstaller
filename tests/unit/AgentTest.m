@@ -102,6 +102,20 @@ classdef AgentTest < matlab.unittest.TestCase
             testCase.verifyFalse(AgentObj.checkServer(file, "matlab", server), "Now points elsewhere.");
         end
 
+        function oneServerIsRemovedOthersStay(testCase, AgentObj)
+            % As for Polyspace: a second server, here without arguments.
+            file = AgentObj.mcpFile(testCase.Home);
+            AgentObj.setServer(file, "matlab", "/x/matlab", ["--a", "b"]);
+            testCase.verifyEqual(AgentObj.setServer(file, "polyspace", "/x/polyspace", strings(1, 0)), "added");
+            testCase.verifyEqual(AgentObj.setServer(file, "polyspace", "/x/polyspace", strings(1, 0)), "already");
+            [ok, msg] = AgentObj.removeServer(file, "polyspace");
+            testCase.verifyTrue(ok, msg);
+            testCase.verifySubstring(msg, "Backup");
+            testCase.verifyFalse(AgentObj.checkServer(file, "polyspace", "/x/polyspace"));
+            testCase.verifyTrue(AgentObj.checkServer(file, "matlab", "/x/matlab"));
+            testCase.verifyEqual(AgentObj.setServer(file, "matlab", "/x/matlab", ["--a", "b"]), "already", "Unchanged.");
+        end
+
         function manualEntryRuns(testCase, AgentObj)
             % Printed when setServer fails; must not error.
             testCase.verifyWarningFree(@() AgentObj.printManualEntry("f", "matlab", "/x/server", ["--a", "b"]));

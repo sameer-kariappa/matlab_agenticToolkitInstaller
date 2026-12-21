@@ -39,6 +39,10 @@ classdef GrokBuild < agentSetup.internal.agent.Agent
             [result, msg] = agentSetup.internal.toml.setServer(file, name, server, serverArgs);
         end
 
+        function [ok, msg] = removeServer(~, file, name)
+            [ok, msg] = agentSetup.internal.toml.removeServer(file, name);
+        end
+
         function [ok, detail] = checkServer(~, file, name, server)
             [ok, detail] = agentSetup.internal.toml.checkServer(file, name, server);
         end

@@ -10,10 +10,11 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %   info = setupMatlabAgents(...)
 %
 %   By default every coding agent is set up, so you can use any of them:
-%     Claude Code, Codex, GitHub Copilot  by the MathWorks Agentic Toolkit Installer
-%                 ("configure"): every one of these it finds on this computer gets
-%                 the skills (copied into ~/.claude/skills, ~/.codex/skills,
-%                 ~/.copilot/skills, marked .mathworks-managed) and the MCP server.
+%     Claude Code, Codex, GitHub Copilot, OpenCode  by the MathWorks Agentic
+%                 Toolkit Installer ("configure"): every one of these it finds on this
+%                 computer gets the skills (copied into ~/.claude/skills,
+%                 ~/.codex/skills, ~/.copilot/skills and OpenCode's skills folder,
+%                 marked .mathworks-managed) and the MCP server.
 %                 Agents you install later are set up when you run this again.
 %     Cursor      not supported by the installer yet, so set up here, the same way:
 %                 when Cursor is found on this computer, the skills are copied into
@@ -44,7 +45,8 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %   Installer and Toolkits"): download the installer again and rerun "install
 %   --skip-configure". The toolkits are replaced in place; nothing is uninstalled.
 %
-%     Step 1  Existing toolkits: show installed vs latest versions and what will be
+%     Step 1  Existing toolkits: show installed vs latest versions (with
+%             IncludePolyspace=true, the Polyspace toolkit's too) and what will be
 %             replaced, then ask once: Install/Update or Cancel. Also looks for a
 %             previous installation (setupAgenticToolkit or the earlier
 %             agent-driven setup) and checks startup.m for lines from an old manual
@@ -58,7 +60,8 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %             skill's name but no .mathworks-managed marker (which the installer
 %             will not replace) are moved to <agent>/skills-backup/<time>/.
 %     Step 2  System: MATLAB version, Simulink (version, licence), OS and version,
-%             and which agents are installed.
+%             and which agents are installed. With IncludePolyspace=true, also
+%             asks about Polyspace and looks for it.
 %     Step 3  Download the latest Agentic Toolkit Installer for this OS.
 %     Step 4  Install / update the toolkits:
 %             "install --non-interactive --skip-configure", then a Before -> After table.
@@ -83,7 +86,7 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %     Step 6  Register the skills: runs REGISTERMATLABSKILLS with your saved choices
 %             (the required group model-based-design-core when Simulink is installed,
 %             plus the groups you chose). It runs the installer's
-%             "configure" for Claude Code, Codex and GitHub Copilot and copies the
+%             "configure" for Claude Code, Codex, GitHub Copilot and OpenCode and copies the
 %             same skills for Cursor, Grok Build and Devin. Every run deletes the marked copies and copies
 %             them again, so do not edit them. Folders without a marker are left alone.
 %     Step 7  Run tests: the toolkits, Cursor's, Grok Build's and Devin's skills and MCP entries (when
@@ -122,6 +125,11 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %                         registerMatlabSkills) use them too; [] clears them. Without
 %                         it, only the usual install folders and the PATH are searched.
 %                         Default: the saved folders.
+%     IncludePolyspace    true = also set up the Polyspace Agentic Toolkit (MCP server and
+%                         skills) in every agent. Asks first, then warns when Polyspace
+%                         is not found on this computer. Saved, so later runs (and
+%                         registerMatlabSkills) keep it; false removes it again.
+%                         Default: the saved choice, or false: MATLAB and Simulink only.
 %
 %   See also REGISTERMATLABSKILLS.
 
@@ -135,6 +143,7 @@ arguments
     opts.DisableTelemetry (1,1) logical = false
     opts.AskRegisterSkills (1,1) logical = true
     opts.AgentFolders (1,:) string {mustBeFolder} = agentSetup.internal.agentFolders()
+    opts.IncludePolyspace (1,1) logical = agentSetup.internal.polyspace.saved()
 end
 import agentSetup.internal.*
 import agentSetup.internal.util.*
@@ -193,14 +202,19 @@ import agentSetup.internal.util.*
 printStep(1, "Existing toolkits");
 s.components = struct( ...
     "name", {"MATLAB Agentic Toolkit", "Simulink Agentic Toolkit", "MATLAB MCP Server", "Agentic Toolkit Installer"}, ...
-    "repo", {"matlab-agentic-toolkit", "simulink-agentic-toolkit", "matlab-mcp-server", "agentic-toolkit-installer"});
+    "repo", {"matlab-agentic-toolkit", "simulink-agentic-toolkit", "matlab-mcp-server", "agentic-toolkit-installer"}, ...
+    "org",  "matlab");
+if s.opts.IncludePolyspace   % the installer installs it too; list it when it is set up
+    s.components(end+1) = struct("name", "Polyspace Agentic Toolkit", ...
+        "repo", "polyspace-agentic-toolkit", "org", "mathworks");
+end
 found = installer.agentsFound(s.plat);
 if s.useInstaller
     printKV("Agents to set up", "every agent found on this computer");
-    printKV("Installer agents found", ternary(isempty(found), "none (Claude Code, Codex, GitHub Copilot)", strjoin(found, ", ")));
+    printKV("Installer agents found", ternary(isempty(found), "none (Claude Code, Codex, GitHub Copilot, OpenCode)", strjoin(found, ", ")));
     if s.explicitInstallerAgent
         printInfo("The MathWorks installer sets up every supported agent it finds (Claude Code, Codex,");
-        printInfo("GitHub Copilot), not only the one you named. " + strjoin([s.agents.Name], " and ") + ...
+        printInfo("GitHub Copilot, OpenCode), not only the one you named. " + strjoin([s.agents.Name], " and ") + ...
             " are set up too when installed.");
     end
 else
@@ -213,7 +227,7 @@ s.mwSkills = legacy.mathworksSkillNames(s.plat, s.before.storage);   % to spot u
 s.previous = legacy.findPreviousInstall(s.plat, s.mwSkills);
 legacy.reportPreviousInstall(s.previous);
 printInfo("Checking GitHub for the latest releases ...");
-latest = installer.latestReleases([s.components.repo]);
+latest = installer.latestReleases([s.components.org] + "/" + [s.components.repo]);
 fprintf("\n  %-27s %-16s %-16s %s\n", "Component", "Installed", "Latest", "Action");
 fprintf("  %s\n", repmat('-', 1, 76));
 nChanges = 0;
@@ -304,9 +318,14 @@ if s.useInstaller
     printKV("Claude Code", ternary(s.claudeExe == "", "not found", s.claudeExe));
     printKV("Codex", ternary(findCommand("codex") == "", "not found", findCommand("codex")));
     printKV("GitHub Copilot CLI", ternary(findCommand("copilot") == "", "not found", findCommand("copilot")));
+    printKV("OpenCode", ternary(installer.openCodeCli() == "", "not found", installer.openCodeCli()));
 end
 if ~isfolder(s.mlRoot)
     error("setupMatlabAgents:badRoot", "MatlabRoot does not exist: %s", s.mlRoot);
+end
+s.polyspace = "";                      % what was found, when Polyspace is included
+if polyspace.ask(s.opts.IncludePolyspace)
+    s.polyspace = polyspace.report(polyspace.findInstall(), s.useInstaller);
 end
 printOK("System checked.");
 s.summary(end+1, :) = ["2 System", s.targetRel + ternary(s.hasSimulink, " + Simulink", " (no Simulink)") + ", " + s.plat.label];
@@ -381,7 +400,7 @@ if s.after.storage == ""
 end
 fprintf("\n  %-27s %-16s %s\n", "Component", "Before", "After");
 fprintf("  %s\n", repmat('-', 1, 60));
-for c = s.components(1:3)
+for c = s.components([s.components.repo] ~= "agentic-toolkit-installer")
     was = versionOf(s.before.versions, c.repo);
     now_ = versionOf(s.after.versions, c.repo);
     fprintf("  %-27s %-16s %s%s\n", c.name, ternary(was == "", "-", was), ternary(now_ == "", "-", now_), ...
@@ -405,7 +424,9 @@ if ~isfile(p.mcpServer) || ~isfolder(p.matlabTK)
 end
 s.useSimulink = s.hasSimulink && isfile(p.toolsJson) && isfolder(p.simulinkTK);
 if s.plat.isMac   % Gatekeeper must not block the server when an agent starts it
-    [~, ~] = system(sprintf('xattr -d com.apple.quarantine %s 2>/dev/null', q(p.mcpServer)));
+    for f = [string(p.mcpServer), fullfile(storage, "bin", "polyspace-mcp-server")]
+        [~, ~] = system(sprintf('xattr -d com.apple.quarantine %s 2>/dev/null', q(f)));
+    end
 end
 
 % Remember everything for registerMatlabSkills.
@@ -462,13 +483,14 @@ for k = 1:numel(s.agents)
     end
 end
 if s.useInstaller
-    fprintf("\n  Claude Code, Codex, GitHub Copilot\n");
+    fprintf("\n  Claude Code, Codex, GitHub Copilot, OpenCode\n");
     printInfo("Set up by the MathWorks installer's configure in step 6, together with the skills.");
 end
 end
 
 function s = registerSkills(s)
 % Step 6: registerMatlabSkills with the saved choices, for all projects.
+import agentSetup.internal.*
 import agentSetup.internal.util.*
 printStep(6, "Register the skills");
 printInfo("The required groups plus your saved choices (change them with registerMatlabSkills).");
@@ -489,6 +511,13 @@ for k = 1:numel(s.agents)
     a = s.agents(k);
     s.summary(end+1, :) = ["6 " + a.Name + " skills", ternary(s.where(k) == "", "skipped (" + a.Product + " not found)", ...
         sprintf("%d copied to %s/skills", reg.(a.Key).copied, a.homeFolderText()))];
+end
+if s.polyspace ~= ""
+    if ~polyspace.included()
+        printWarn("The installer did not install the Polyspace toolkit, so it is not set up.");
+        s.polyspace = "WARN: the Polyspace toolkit is not installed";
+    end
+    s.summary(end+1, :) = ["6 Polyspace", s.polyspace];
 end
 s.reg = reg;
 end
@@ -519,12 +548,16 @@ for k = 1:numel(s.agents)
         sprintf("%d of %d in %s/skills", nMarked, nWanted, a.homeFolderText())); %#ok<AGROW>
     [ok, detail] = a.checkServer(a.mcpFile(s.plat.home), "matlab", p.mcpServer);
     tests(end+1, :) = testRow(ok, a.Name + " MCP in " + a.McpFileName, detail); %#ok<AGROW>
+    if polyspace.included()
+        [ok, detail] = a.checkServer(a.mcpFile(s.plat.home), "polyspace", polyspace.serverFile());
+        tests(end+1, :) = testRow(ok, a.Name + " Polyspace MCP", detail); %#ok<AGROW>
+    end
 end
 s.configured = strings(0, 2);
 if s.useInstaller
     s.configured = installer.agentStatus(s.installer);
     if isempty(s.configured)
-        tests(end+1, :) = ["WARN", "Installer agents", "none set up (no Claude Code, Codex or GitHub Copilot found)"];
+        tests(end+1, :) = ["WARN", "Installer agents", "none set up (no Claude Code, Codex, GitHub Copilot or OpenCode found)"];
     end
     for k = 1:size(s.configured, 1)
         tests(end+1, :) = [ternary(contains(s.configured(k, 2), "MCP configured"), "PASS", "WARN"), ...
@@ -537,6 +570,9 @@ if s.useInstaller
             tests(end+1, :) = [ternary(connected, "PASS", "WARN"), "Claude Code MCP connects", regInfo.status];
         end
     end
+end
+if s.polyspace ~= ""
+    tests(end+1, :) = [ternary(startsWith(s.polyspace, "WARN"), "WARN", "PASS"), "Polyspace", erase(s.polyspace, "WARN: ")];
 end
 rehash toolboxcache
 hasShare = exist("shareMATLABSession", "file") > 0;

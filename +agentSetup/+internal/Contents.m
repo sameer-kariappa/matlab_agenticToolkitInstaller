@@ -9,6 +9,7 @@
 %   installer - The MathWorks Agentic Toolkit Installer: download, status, what it
 %               installed and set up (state.yaml), configure, and Claude Code's MCP check.
 %   catalog   - The toolkits' skill groups and skills, installed or on GitHub.
+%   polyspace - The opt-in Polyspace toolkit (IncludePolyspace): the pop-up and the check.
 %   skills    - The skills lists (chosenMatlabSkills.md), the skill group window
 %               (choose, chooseGroups) and the skill copies made for the agents
 %               in agent.list.

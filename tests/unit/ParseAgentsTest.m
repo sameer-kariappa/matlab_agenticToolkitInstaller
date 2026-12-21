@@ -4,7 +4,7 @@ classdef ParseAgentsTest < matlab.unittest.TestCase
 
     properties (TestParameter)
         AllAgents = {strings(1, 0), "all", "Claude", "Codex", "Copilot", "Claude Code", ...
-            "GitHub Copilot", ["Cursor", "Claude"], ["GrokBuild", "Codex"]}
+            "GitHub Copilot", "OpenCode", "opencode", ["Cursor", "Claude"], ["GrokBuild", "Codex"]}
         CursorAndGrok = {"Cursor", "cursor", "GrokBuild", "grokbuild", "Grok Build", "Grok", ["Cursor", "GrokBuild"]}
     end
 
@@ -20,7 +20,7 @@ classdef ParseAgentsTest < matlab.unittest.TestCase
             [mode, named] = agentSetup.internal.parseAgents(AllAgents);
             testCase.verifyEqual(mode, "all");
             testCase.verifyEqual(named, any(ismember(lower(AllAgents), ...
-                ["claude", "codex", "copilot", "claude code", "github copilot"])));
+                ["claude", "codex", "copilot", "opencode", "claude code", "github copilot"])));
         end
 
         function cursorAndGrokBuildOnly(testCase, CursorAndGrok)

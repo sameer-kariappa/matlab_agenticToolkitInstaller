@@ -11,7 +11,7 @@ function info = choose(opts)
 %   the first time.
 %
 %     1  Reads the Yes/No choices already in the list and the skills it lists.
-%     2  Reads each toolkit (MATK, SATK): installed (Source="local"; GitHub only when
+%     2  Reads each toolkit (MATK, SATK, and PATK when Polyspace is included): installed (Source="local"; GitHub only when
 %        its local files are missing) or the latest release (Source="github").
 %     3  With Source="github" only: if a toolkit is missing or out of date, offers to
 %        run setupMatlabAgents instead (info.ranSetup).
@@ -63,16 +63,14 @@ end
 info = struct("saved", false, "ranSetup", false, "list", skillsFile, "mainList", mainFile, "releases", []);
 
 fprintf("\n%s\n  %s\n%s\n", repmat('-', 1, 78), ternary(isProject, ...
-    "Choose extra skill groups for project " + projectName, "Choose your MATK / SATK skill groups"), ...
+    "Choose extra skill groups for project " + projectName, ...
+    "Choose your " + strjoin([catalog.allToolkits().short], " / ") + " skill groups"), ...
     repmat('-', 1, 78));
 printKV("Skills list", skillsFile + ternary(isProject, " (builds on the main list)", ""));
 if isProject, printKV("Main list", mainFile); end
 printKV("Source", opts.Source);
 
-kits = struct( ...
-    "short", {"MATK", "SATK"}, ...
-    "name",  {"MATLAB Agentic Toolkit", "Simulink Agentic Toolkit"}, ...
-    "repo",  {"matlab-agentic-toolkit", "simulink-agentic-toolkit"});
+kits = catalog.allToolkits();
 
 %% ---------------------------------------------------------------- 1. Current choices
 printStep(1, "Read the current choices");
@@ -98,6 +96,12 @@ else
     nYesOld = sum(strcmpi(string(values(choices)), "yes"));
     printOK(sprintf("Read %d group choice%s (%d set to Yes%s).", choices.Count, plural(choices.Count), nYesOld, ...
         ternary(isProject, " as extras", "")));
+end
+if polyspace.included() && ~isProject  % first time: Yes for the Polyspace products found here
+    for g = polyspace.findInstall().groups
+        key = skills.choiceKey("PATK", g);
+        if ~isKey(choices, key), choices(key) = "Yes"; end
+    end
 end
 
 %% ---------------------------------------------------------------- 2. Releases + skills

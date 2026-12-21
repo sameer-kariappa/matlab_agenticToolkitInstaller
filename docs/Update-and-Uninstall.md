@@ -92,7 +92,7 @@ For details, see
 ## Uninstall
 
 1. To remove the toolkits, MATLAB toolboxes, installer data, and the installer's agent configurations (Claude
-   Code, Codex, GitHub Copilot), run the Agentic Toolkit Installer
+   Code, Codex, GitHub Copilot, OpenCode), run the Agentic Toolkit Installer
    [`uninstall`](https://github.com/matlab/agentic-toolkit-installer#uninstall) command:
    ```bash
    # Linux/macOS
@@ -113,6 +113,7 @@ For details, see
    `.mathworks-managed` file from `~/.config/devin/skills` and the `.devin/skills` folder of any project. On
    Windows, these are in `%APPDATA%\devin`. If you added `read_config_from` to `~/.config/devin/config.json`,
    remove it to load your other agents' skills again.
+   If you included Polyspace, also delete the `polyspace` entry from the file in steps 3, 5, and 6.
 7. In MATLAB, run `rmpref("MatlabAgenticToolkits")`.
 8. Delete `~/.matlab-agentic-setup/`, `~/.agents/chosenMatlabSkills.md`, and your folder for these scripts. If
    you added that folder to the MATLAB path, remove it with `rmpath("<your folder>")`.
