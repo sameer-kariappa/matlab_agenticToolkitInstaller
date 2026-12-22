@@ -2,15 +2,14 @@ function out = configure(groups, scope, root)
 % Run the MathWorks installer's configure with these skill groups. It sets up every
 % supported agent it finds (Claude Code, Codex, GitHub Copilot, OpenCode) and replaces the
 % skills it manages with exactly this set (it always adds the required groups).
-% Only the MATLAB and Simulink toolkits are set up, and Polyspace's when the user
-% included it: without --toolkit, configure sets up every installed toolkit, and since
-% v0.5.0 install also installs Polyspace's.
+% The toolkits are always named: without --toolkit, configure sets up every installed one,
+% and install installs all of them. The installer does not use its saved choices here.
 import agentSetup.internal.*
 import agentSetup.internal.util.*
 fprintf("\n  MathWorks Agentic Toolkit Installer: configure\n");
 exe = installer.locate();
 if exe == ""
-    printWarn("The Agentic Toolkit Installer was not found. Run setupMatlabAgents first.");
+    printWarn("The Agentic Toolkit Installer was not found. Run agenticMATLAB_setup first.");
     out = "WARN: installer not found";
     return
 end
@@ -32,21 +31,27 @@ if isempty(names) && (st == 0 || contains(txt, "No supported agents", "IgnoreCas
     printInfo("command (claude, codex, copilot, opencode) runs in a terminal, then run this again. If its");
     printInfo("command is in a folder that is not on the PATH, give it with AgentFolders.");
     out = "no supported agents found";
+    ok = false;
 elseif st ~= 0
     printWarn(sprintf("The installer's configure exited with code %d. See its output above.", st));
     out = "WARN: configure failed";
+    ok = false;
 else
     printOK("Set up by the installer: " + strjoin(names, ", ") + ".");
     out = strjoin(names, ", ");
+    ok = true;
+end
+if scope == "user"                     % see installer.recordIsCurrent
+    setpref("MatlabAgenticToolkits", "ConfigureFailed", ~ok);
 end
 end
 
 function kits = toolkitsToSetUp()
-% The toolkits to set up (catalog.allToolkits) that are installed: configure stops with
+% The toolkits of this run (toolkit.list) that are installed: configure stops with
 % an error for one that is not. With none found, all are named, so that configure reports
 % what is missing instead of setting up every toolkit.
 import agentSetup.internal.*
-kits = [catalog.allToolkits().repo];
+kits = [toolkit.list().repo];
 installed = isfolder(fullfile(catalog.toolkitsRoot(), kits));
 if any(installed), kits = kits(installed); end
 end

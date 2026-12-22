@@ -1,4 +1,4 @@
-# Agents and the MATLAB MCP Server
+# Agents and MCP Servers
 
 [Back to the README](../README.md)
 
@@ -29,7 +29,7 @@ recently ran this command. You can also add this command to your
 
 ## Codex, GitHub Copilot, and OpenCode
 
-`setupMatlabAgents()` sets up Codex, GitHub Copilot, and OpenCode (v2) through the Agentic Toolkit Installer
+`agenticMATLAB_setup` sets up Codex, GitHub Copilot, and OpenCode (v2) through the Agentic Toolkit Installer
 (v0.5.0 or later for OpenCode), the same way as Claude Code. For OpenCode, either the CLI or the OpenCode desktop app
 is enough: the installer writes the MCP server entry in `~/.config/opencode/opencode.json` and the skills in
 `~/.config/opencode/skills`. You can also run the installer yourself in a terminal (`agentic-toolkit-installer install`); see
@@ -48,10 +48,10 @@ in the MATLAB Agentic Toolkit.
 
 ## Grok Build
 
-`setupMatlabAgents()` sets up xAI's [Grok Build](https://github.com/xai-org/grok-build) CLI (`grok`) when it finds
+`agenticMATLAB_setup` sets up xAI's [Grok Build](https://github.com/xai-org/grok-build) CLI (`grok`) when it finds
 it in `~/.grok/bin` or on the system path, the same way as Cursor. To set up only Cursor, Grok Build, and Devin,
-without the installer's agents, run `setupMatlabAgents("GrokBuild")`, `setupMatlabAgents("Cursor")`, or
-`setupMatlabAgents("Devin")`: each sets up every one of the three that is installed.
+without the installer's agents, run `agenticMATLAB_setup(toolkits,Agents="GrokBuild")`. `Agents="Cursor"` and
+`Agents="Devin"` do the same: each sets up every one of the three that is installed.
 
 - The MATLAB MCP Server as a `[mcp_servers.matlab]` table in `~/.grok/config.toml`. The rest of the file is
   kept, and a backup is saved first.
@@ -67,7 +67,7 @@ A `grok` command from the unrelated npm package `@vibe-kit/grok-cli` is not dete
 
 ## Devin
 
-`setupMatlabAgents()` sets up [Devin](https://devin.ai) the same way as Cursor, when it finds the Devin CLI
+`agenticMATLAB_setup` sets up [Devin](https://devin.ai) the same way as Cursor, when it finds the Devin CLI
 (`devin`, version 3000.3 or later) or Devin Desktop. Devin Desktop runs its own copy of the Devin agent, which
 reads the same files as the CLI, so both get the same setup:
 
@@ -105,25 +105,26 @@ To see what Devin loaded, run `devin mcp list` and `devin skills list` in a term
 
 ## Polyspace
 
-By default, these scripts set up MATLAB and Simulink only. To also set up the
-[Polyspace Agentic Toolkit](https://github.com/mathworks/polyspace-agentic-toolkit), run one of these commands:
+To set up the [Polyspace Agentic Toolkit](https://github.com/mathworks/polyspace-agentic-toolkit), include `"patk"`
+in the toolkits, or select Polyspace in the window:
 
 ```matlab
-setupMatlabAgents(IncludePolyspace=true)
-registerMatlabSkills(IncludePolyspace=true)    % the toolkits are already installed
+agenticMATLAB_setup("patk")     % Polyspace only
+agenticMATLAB_setup("all")      % MATLAB, Simulink, and Polyspace
 ```
 
-You need Polyspace as You Code, Bug Finder, Code Prover, or Polyspace Test, R2025a or later, on this computer. The
-first time, a window asks you to confirm. The script then looks for Polyspace and warns you if it is not found.
-Setup continues either way, but the Polyspace tools do not work until Polyspace is installed.
+You need Polyspace as You Code, Bug Finder, Code Prover, or Polyspace Test, R2025a or later, on this computer.
+Setup looks for Polyspace and warns you if it is not found. It continues either way, but the Polyspace tools do
+not work until Polyspace is installed.
 
-Every agent gets a second MCP server, `polyspace`, and the Polyspace skills. As for MATLAB, the installer sets up Claude
+Every agent gets the MCP server `polyspace` and the Polyspace skills. With Polyspace only, the agents do not get
+the `matlab` server. As for MATLAB, the installer sets up Claude
 Code, Codex, GitHub Copilot, and OpenCode, and these scripts set up Cursor, Grok Build, and Devin.
 
 | Skill group | Set up |
 |---|---|
-| `polyspace-core`, `polyspace-static-core` | Always, with Polyspace included |
-| `polyspace-as-you-code`, `polyspace-bug-finder`, `polyspace-code-prover`, `polyspace-test` | Your choice in the `registerMatlabSkills` window. The first time, the groups of the products found on this computer are chosen. |
+| `polyspace-core`, `polyspace-static-core` | Always, with Polyspace set up |
+| `polyspace-as-you-code`, `polyspace-bug-finder`, `polyspace-code-prover`, `polyspace-test` | Your choice in the `agenticMATLAB_registerSkills` window. The first time, the groups of the products found on this computer are chosen. |
 
 How the Polyspace MCP server finds Polyspace:
 
@@ -133,11 +134,9 @@ How the Polyspace MCP server finds Polyspace:
   `MW_MCP_SERVER_POLYSPACE_ROOT` environment variable, then the PATH. If Polyspace is installed but in neither, the
   script warns you and shows the folder to add.
 
-Your choice is saved, so later runs keep Polyspace. To remove it from your agents, run
-`registerMatlabSkills(IncludePolyspace=false)`. This removes the Polyspace skills from every agent, and the
-`polyspace` MCP server from Cursor, Grok Build, and Devin. Claude Code, Codex, GitHub Copilot, and OpenCode keep
-the `polyspace` server entry, because the installer adds it back each time it configures them; see
-[Known Issues](Troubleshooting.md#known-issues-and-limitations).
+To remove Polyspace from your agents, run setup again without it, or, if you do not want to update the toolkits,
+run for example `agenticMATLAB_registerSkills(Toolkits=["matk","satk"])`. This removes the Polyspace skills and the
+`polyspace` MCP server from every agent.
 
 ## Tool Timeout
 
@@ -146,13 +145,13 @@ agents. If your agent has a tool timeout setting for MCP servers, increase it, f
 
 ## How the MCP Server Entries Are Set Up
 
-Every agent gets the same `matlab` MCP server entry:
+With the MATLAB or Simulink toolkit, every agent gets the same `matlab` MCP server entry:
 
 - For Claude Code, Codex, GitHub Copilot, and OpenCode, the Agentic Toolkit Installer's `configure` writes the entry.
-  `configure` runs every time `setupMatlabAgents` or `registerMatlabSkills` sets up skills, and it replaces the
+  `configure` runs every time `agenticMATLAB_setup` or `agenticMATLAB_registerSkills` sets up skills, and it replaces the
   `matlab` entry each time. Changes you make to that entry by hand are lost.
-- For Cursor, Grok Build, and Devin, `setupMatlabAgents` builds the entry the same way, from the installer's `state.yaml`: the MATLAB MCP
-  Server, its tool files (`tools.json`), any server arguments recorded there, and `--disable-telemetry` when you
+- For Cursor, Grok Build, and Devin, `agenticMATLAB_setup` builds the entry the same way, from the installer's `state.yaml`: the MATLAB MCP
+  Server, the tool files (`tools.json`) of your toolkits, any server arguments recorded there, and `--disable-telemetry` when you
   turned telemetry off.
 
 The entries do not include `--matlab-root`. Your agent connects to the MATLAB session you share with
@@ -160,6 +159,6 @@ The entries do not include `--matlab-root`. Your agent connects to the MATLAB se
 finds on the system path.
 
 The MATLAB MCP Server has more arguments, such as `--matlab-display-mode` and `--matlab-session-mode`. The
-installer asks for them only when you run it interactively in a terminal; `setupMatlabAgents` runs it
+installer asks for them only when you run it interactively in a terminal; `agenticMATLAB_setup` runs it
 non-interactively, so the server uses their defaults: MATLAB opens with its desktop, and the server connects to a
 shared session, or starts a new one if none is shared.

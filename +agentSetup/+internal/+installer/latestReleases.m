@@ -4,7 +4,7 @@ function latest = latestReleases(repos)
 import agentSetup.internal.util.*
 latest = containers.Map();
 o = weboptions("ContentType", "json", "Timeout", 15, ...
-    "HeaderFields", {'User-Agent', 'MATLAB-setupMatlabAgents'; 'Accept', 'application/vnd.github+json'});
+    "HeaderFields", {'User-Agent', 'MATLAB-agenticMATLAB_setup'; 'Accept', 'application/vnd.github+json'});
 for r = string(repos)
     if ~contains(r, "/"), r = "matlab/" + r; end %#ok<FXSET> the full name to ask for
     name = extractAfter(r, "/");

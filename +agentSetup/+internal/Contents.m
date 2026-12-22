@@ -1,4 +1,4 @@
-% Internal code of setupMatlabAgents and registerMatlabSkills
+% Internal code of agenticMATLAB_setup and agenticMATLAB_registerSkills
 %
 % Not meant to be called directly: these can change between versions.
 %
@@ -9,7 +9,8 @@
 %   installer - The MathWorks Agentic Toolkit Installer: download, status, what it
 %               installed and set up (state.yaml), configure, and Claude Code's MCP check.
 %   catalog   - The toolkits' skill groups and skills, installed or on GitHub.
-%   polyspace - The opt-in Polyspace toolkit (IncludePolyspace): the pop-up and the check.
+%   toolkit   - The toolkits to set up: the argument, the window, the remembered choice.
+%   polyspace - The Polyspace toolkit: the check for Polyspace, and its MCP server.
 %   skills    - The skills lists (chosenMatlabSkills.md), the skill group window
 %               (choose, chooseGroups) and the skill copies made for the agents
 %               in agent.list.
@@ -17,14 +18,15 @@
 %   json      - The MCP server entry in JSON configuration files (Cursor).
 %   toml      - The MCP server table in TOML configuration files (Grok Build).
 %   yaml      - A minimal reader for the installer's state.yaml.
+%   logs      - The log file of each run (~/.matlab-agentic-setup/logs).
 %   legacy    - Installations made before the current setup. Removable: see
 %               help agentSetup.internal.legacy.
 %   util      - Output, questions (askChoice; tests answer with autoAnswers), paths.
 %
 % Functions
 %   agentFolders - Extra folders searched for the agents' commands (AgentFolders).
-%   parseAgents  - What setupMatlabAgents(agents) sets up.
-%   savedMode    - "all" or "Cursor": the mode setupMatlabAgents last ran in.
-%   savedPref    - A path saved by an earlier setupMatlabAgents run.
+%   parseAgents  - What the Agents option of agenticMATLAB_setup sets up.
+%   savedMode    - "all" or "Cursor": the mode agenticMATLAB_setup last ran in.
+%   savedPref    - A path saved by an earlier agenticMATLAB_setup run.
 %
 % Tests: tests/runAgentSetupTests.

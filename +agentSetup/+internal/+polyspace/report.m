@@ -8,7 +8,7 @@ if info.root == ""
     txt = "WARN: Polyspace not found on this computer";
     printWarn("Polyspace was not found on this computer. Its tools and skills are still set up in your");
     printWarn("agents, but they will not work until a Polyspace product (R2025a or later) is installed.");
-    printInfo("To leave Polyspace out, use IncludePolyspace=false.");
+    printInfo("To leave Polyspace out, run setup again without ""patk"".");
     return
 end
 txt = "found at " + info.root;

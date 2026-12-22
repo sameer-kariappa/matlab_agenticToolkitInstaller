@@ -4,7 +4,8 @@ function [st, out] = run(exe, args, echo)
 % Start menu often has only a basic PATH, and agents a company portal manages may
 % not be on it at all, so the AgentFolders and the folders these agents usually
 % install their commands into are added in front for this run. With echo, the
-% output is shown as it comes.
+% output is shown as it comes. While a log is being saved, the detailed log that the
+% installer itself writes for install and configure goes next to it (logs/installer).
 arguments
     exe (1,1) string
     args (1,1) string
@@ -18,10 +19,20 @@ if ~isempty(added)
     setenv("PATH", strjoin([added, string(oldPath)], pathsep));
 end
 restorePath = onCleanup(@() setenv("PATH", oldPath));
+if logs.activeFile() ~= "" && startsWith(args, ["install", "configure"]) && takesLogFolder(exe, extractBefore(args + " ", " "))
+    args = args + " --log-folder " + q(fullfile(logs.folder(), "installer"));
+end
 cmd = char(q(exe) + " " + args);
 if echo
     [st, out] = system(cmd, "-echo");
 else
     [st, out] = system(cmd);
 end
+end
+
+function tf = takesLogFolder(exe, command)
+% Older installers may not have --log-folder and would stop with an error.
+import agentSetup.internal.util.*
+[st, out] = system(char(q(exe) + " " + command + " --help"));
+tf = st == 0 && contains(out, "--log-folder");
 end

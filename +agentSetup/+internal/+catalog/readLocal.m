@@ -4,8 +4,8 @@ import agentSetup.internal.*
 import agentSetup.internal.util.*
 root = fullfile(toolkitsRoot, kit.repo);
 if toolkitsRoot == "" || ~isfolder(root)
-    error("registerMatlabSkills:noLocal", ...
-        "No internet and no installed %s found. Run setupMatlabAgents first.", kit.short);
+    error("agenticMATLAB_registerSkills:noLocal", ...
+        "No internet and no installed %s found. Run agenticMATLAB_setup first.", kit.short);
 end
 kit.tag = ternary(kit.installed == "", "(unknown)", kit.installed);
 kit.date = "";                         % not in the installed files

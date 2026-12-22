@@ -8,7 +8,7 @@ function [choices, saved] = chooseGroups(kits, choices, old, base, win)
 import agentSetup.internal.*
 import agentSetup.internal.util.*
 fig = uifigure("Name", win.title, ...
-    "Tag", "registerMatlabSkills.chooser", "Position", [100 100 860 720]);
+    "Tag", "agenticMATLAB_registerSkills.chooser", "Position", [100 100 860 720]);
 movegui(fig, "center");
 fig.CloseRequestFcn = @(f, ~) finish(f, "cancel");
 
@@ -52,6 +52,7 @@ grid = uigridlayout(main, [numel(heights), 3], "RowHeight", heights, ...
     "ColumnWidth", {22, 18, "1x"}, "RowSpacing", 3, "Scrollable", "on", "Tag", "groupList");
 
 boxes = struct("kit", {}, "group", {}, "cb", {});
+shared = skills.sharedGroups(kits);              % ticked together, see skills.linkShared
 row = 0;
 for k = 1:numel(kits)
     kt = kits(k);
@@ -75,10 +76,13 @@ for k = 1:numel(kits)
             label = label + "   required: always included";
         elseif fromMain
             label = label + "   from your main list (all projects)";
+        elseif any(g.name == shared)
+            others = kits(arrayfun(@(o) o.short ~= kt.short && any([o.groups.name] == g.name), kits));
+            label = label + "   also in " + strjoin([others.short], " and ") + ": ticked together";
         end
         cb = uicheckbox(grid, "Text", label, "FontWeight", "bold", ...
             "Value", locked || skills.getChoice(choices, kt.short, g.name) == "Yes", ...
-            "Enable", ternary(locked, "off", "on"));
+            "Enable", ternary(locked, "off", "on"), "ValueChangedFcn", @(src, ~) tickShared(g.name, src.Value));
         cb.Layout.Row = row + 1;
         cb.Layout.Column = [2 3];             % indented under the toolkit heading
         skillsLabel = uilabel(grid, "Text", strjoin(members, ", "), "WordWrap", "on", ...
@@ -99,6 +103,10 @@ uilabel(bar, "Text", "");
 uibutton(bar, "Text", "Cancel", "ButtonPushedFcn", @(~, ~) finish(fig, "cancel"));
 uibutton(bar, "Text", "Register these skills", "FontWeight", "bold", "Tag", "save", ...
     "ButtonPushedFcn", @(~, ~) finish(fig, "save"));
+
+    function tickShared(name, value)
+        for box = boxes([boxes.group] == name), box.cb.Value = value; end
+    end
 
     function setAll(value)
         for box = boxes, box.cb.Value = value; end

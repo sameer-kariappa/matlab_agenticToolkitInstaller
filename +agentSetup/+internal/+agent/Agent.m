@@ -1,7 +1,7 @@
 classdef (Abstract) Agent < matlab.mixin.Heterogeneous
     % A coding agent that these scripts set up themselves, because the MathWorks
     % installer does not: how to find it, its MCP server entry and its skills folder.
-    % setupMatlabAgents and registerMatlabSkills loop over agentSetup.internal.agent.list.
+    % agenticMATLAB_setup and agenticMATLAB_registerSkills loop over agentSetup.internal.agent.list.
     %
     % To add an agent: copy GrokBuild.m to a new class in this folder, fill in its
     % constant properties and methods, and add it to list.m. Nothing in the scripts
@@ -10,7 +10,7 @@ classdef (Abstract) Agent < matlab.mixin.Heterogeneous
     properties (Abstract, Constant)
         Name         % its name in the output: "Grok Build"
         Product      % what is looked for, in "not found" messages: "Grok Build CLI"
-        Arg          % its setupMatlabAgents argument: "GrokBuild"
+        Arg          % its agenticMATLAB_setup argument: "GrokBuild"
         Aliases      % other accepted spellings of Arg: ["Grok Build", "Grok"]
         Key          % its field in the results of the scripts: "grok"
         Folder       % its folder in the home folder (and in projects): ".grok"

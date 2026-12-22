@@ -3,12 +3,12 @@ function results = runAgentSetupTests(folder)
 %
 %   runAgentSetupTests()                % every test: tests/unit and tests/integration
 %   runAgentSetupTests("unit")          % one subfolder of tests (fast)
-%   runAgentSetupTests("integration")   % setupMatlabAgents with a fake installer
+%   runAgentSetupTests("integration")   % agenticMATLAB_setup with a fake installer
 %   results = runAgentSetupTests(...)
 %
 %   The tests never change your real setup: files are written in temporary
 %   folders under a fake home folder, and the MatlabAgenticToolkits preferences
-%   that setupMatlabAgents saves are restored afterwards. The integration tests
+%   that agenticMATLAB_setup saves are restored afterwards. The integration tests
 %   need macOS or Linux and ask GitHub for the latest releases.
 %
 %   Incomplete tests were skipped on purpose: they do not apply on this computer

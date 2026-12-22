@@ -1,5 +1,6 @@
 function printPreviousInstallHelp(installer, mlRoot, plat, mode, opts)
 % Step 4 stopped: the installer will not remove a previous installation unattended.
+import agentSetup.internal.*
 import agentSetup.internal.util.*
 cmd = q(installer) + " install --skip-configure --matlab-root=" + q(mlRoot);
 if opts.DisableTelemetry, cmd = cmd + " --disable-telemetry"; end
@@ -11,7 +12,8 @@ elseif plat.isMac
 else
     terminal = "a terminal";
 end
-rerun = "setupMatlabAgents(" + ternary(mode == "Cursor", """Cursor"", ", "") + "SkipInstall=true";
+rerun = "agenticMATLAB_setup([""" + strjoin(toolkit.chosen(), """,""") + """], " + ...
+    ternary(mode == "Cursor", "Agents=""Cursor"", ", "") + "SkipInstall=true";
 if mlRoot ~= string(matlabroot), rerun = rerun + ", MatlabRoot=""" + mlRoot + """"; end
 rerun = rerun + ")";
 guide = "https://github.com/matlab/simulink-agentic-toolkit/blob/main/Migrate-from-Previous-Installation.md";

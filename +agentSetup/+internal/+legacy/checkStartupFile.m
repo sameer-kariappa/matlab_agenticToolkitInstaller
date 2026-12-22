@@ -29,7 +29,7 @@ for k = 1:numel(files)
         continue
     end
     bak = backupFile(f);
-    lines(hit) = "% [disabled by setupMatlabAgents] " + lines(hit);
+    lines(hit) = "% [disabled by agenticMATLAB_setup] " + lines(hit);
     writelines(lines, f);
     printOK("Commented them out. Backup: " + bak);
 end
