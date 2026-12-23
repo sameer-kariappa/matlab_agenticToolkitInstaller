@@ -13,6 +13,7 @@ arguments
 end
 import agentSetup.internal.*
 import agentSetup.internal.util.*
+restoreTerminal = installer.plainTerminal(); %#ok<NASGU> until this function ends
 oldPath = getenv("PATH");
 added = installer.commandFolders(oldPath);
 if ~isempty(added)
@@ -27,6 +28,18 @@ if echo
     [st, out] = system(cmd, "-echo");
 else
     [st, out] = system(cmd);
+end
+if startsWith(args, ["install", "configure"]), keepWarnings(out); end
+end
+
+function keepWarnings(out)
+% The installer's own warnings ("⚠ Failed to install toolkits for R2026b"), for the list at
+% the end: it can print one and still finish without an error.
+import agentSetup.internal.*
+import agentSetup.internal.util.*
+mark = string(char(9888));
+for ln = strtrim(splitlines(stripTerminalCodes(out))).'
+    if startsWith(ln, mark), logs.warnings("add", "The installer says: " + strtrim(erase(ln, mark))); end
 end
 end
 

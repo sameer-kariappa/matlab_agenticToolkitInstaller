@@ -137,13 +137,27 @@ end
 
 % Returns nothing unless an output is asked for (r = agenticMATLAB_registerSkills(...)).
 stopLog = agentSetup.internal.logs.start("agenticMATLAB_registerSkills");   % [] when setup runs this
+stopWarnings = agentSetup.internal.logs.collectWarnings();   % [] too: setup shows them all at its end
 try
     result = registerSkills(opts);
+    if ~isempty(stopWarnings) && result.chosen, printEnd(result); end
 catch err
+    if ~isempty(stopWarnings) && ~isempty(agentSetup.internal.logs.warnings()), agentSetup.internal.logs.printWarnings(); end
     if ~isempty(stopLog), agentSetup.internal.logs.addError(err); end
     rethrow(err);
 end
 if nargout > 0, varargout{1} = result; end
+end
+
+function printEnd(result)
+% Last: how each agent ended up, and every warning of the run.
+import agentSetup.internal.*
+import agentSetup.internal.util.*
+line = repmat('=', 1, 78);
+fprintf("\n%s\n  Result\n%s\n", line, line);
+agent.printResults(agent.results(result, savedMode() == "all"));
+logs.printWarnings();
+fprintf("%s\n\n", line);
 end
 
 function result = registerSkills(opts)
@@ -169,7 +183,7 @@ setupName = "agenticMATLAB_setup";
 if opts.Scope == ""
     opts.Scope = askScope(opts.ProjectFolder, opts.Choose);
     if opts.Scope == ""
-        printWarn("Cancelled: nothing was registered or removed.");
+        printInfo("Cancelled: nothing was registered or removed.");
         result = emptyResult("", agent.list(), "");
         return
     end
@@ -202,7 +216,7 @@ printKV("Agents", ternary(useInstaller, ...
     "every agent found: Claude Code, Codex, GitHub Copilot, OpenCode (via the MathWorks installer), " + names, ...
     names + " only (as set up by agenticMATLAB_setup with Agents=""Cursor"")"));
 for k = 1:numel(agents)
-    printKV(agents(k).Product, ternary(found(k), "found", "not found: skipped (install it, then run this again)"));
+    printKV(agents(k).Product, ternary(found(k), "found", "not found: skipped"));
 end
 result = emptyResult(opts.Scope, agents, root);
 polyspaceInfo = polyspace.findInstall();
@@ -222,11 +236,9 @@ if chosen.ranSetup
     printInfo("skills when it finishes; otherwise run this again.");
     return
 elseif ~chosen.saved
-    printWarn("Cancelled in the skills window: nothing was registered or removed.");
+    printInfo("Cancelled in the skills window: nothing was registered or removed.");
     return
 end
-result.chosen = true;
-
 fprintf("\n%s\n  Register the skills: %s\n%s\n", repmat('-', 1, 78), where, repmat('-', 1, 78));
 toolkitsRoot = catalog.toolkitsRoot();
 if toolkitsRoot == ""
@@ -234,6 +246,7 @@ if toolkitsRoot == ""
     return
 end
 printKV("Installed toolkits", toolkitsRoot);
+result.chosen = true;
 
 % ---------------------------------------------------------------- what to set up
 fprintf("\n");

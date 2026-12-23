@@ -159,8 +159,7 @@ if any(needSetup) && ~useLocal
             problems(end+1) = kits(k).short + " " + kits(k).tag + " is out (installed: " + kits(k).installed + ")."; %#ok<AGROW>
         end
     end
-    printWarn(strjoin(problems, " "));
-    printWarn("Run " + setupName + " to install or update them.");
+    printWarn([strjoin(problems, " "), "Run " + setupName + " to install or update them."]);
     if opts.Choose
         question = strjoin(problems, newline) + newline + newline + ...
             "Run " + setupName + " now? It installs the toolkits, then offers to " + ...

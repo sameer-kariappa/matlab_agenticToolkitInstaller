@@ -86,6 +86,33 @@ classdef LogsTest < matlab.unittest.TestCase
             testCase.verifyEqual(logs.activeFile(), "");
         end
 
+        function warningsAreKeptForTheEnd(testCase)
+            import agentSetup.internal.*
+            evalc("util.printWarn(""before the run"");");
+            stop = logs.collectWarnings(); %#ok<NASGU> the list ends when it is cleared
+            testCase.verifyEmpty(logs.collectWarnings(), "One list for nested runs.");
+            testCase.verifySubstring(evalc("logs.printWarnings();"), "No warnings.");
+            logs.warnings("step", "Step 1");
+            evalc("util.printWarn([""two"", ""lines""]);");
+            logs.warnings("step", "Step 2");
+            evalc("util.printWarn(""two lines"");");
+            logs.warnings("step", "");
+            evalc("util.printWarn(""100% other"");");
+            testCase.verifyEqual(logs.warnings(), ["Step 1: two lines", "100% other"]);
+            testCase.verifySubstring(evalc("logs.printWarnings();"), "Warnings (2)");
+            clear stop
+            testCase.verifyEmpty(logs.warnings());
+        end
+
+        function installerRunsWithoutTerminalQuestions(testCase)
+            testCase.applyFixture(matlab.unittest.fixtures.EnvironmentVariableFixture("TERM", "xterm"));
+            exe = testCase.fakeInstaller("tool", "echo ""v1.2-$TERM""");
+            testCase.verifyEqual(agentSetup.internal.installer.programVersion(exe), "v1.2-dumb");
+            [~, out] = agentSetup.internal.installer.run(exe, "status");
+            testCase.verifySubstring(string(out), "v1.2-dumb");
+            testCase.verifyEqual(string(getenv("TERM")), "xterm", "Put back.");
+        end
+
         function olderInstallerIsKept(testCase)
             exe = testCase.fakeInstaller("tool", "echo tool v0.4.1");
             new = testCase.fakeInstaller("new-tool", "echo tool v0.5.0");

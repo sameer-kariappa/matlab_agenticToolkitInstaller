@@ -33,6 +33,18 @@ classdef AgentFoldersTest < matlab.unittest.TestCase
         end
     end
 
+    methods
+        function useHome(testCase)
+            import matlab.unittest.fixtures.*
+            testCase.applyFixture(EnvironmentVariableFixture(ternary(ispc, "USERPROFILE", "HOME"), testCase.Folder));
+        end
+
+        function w = whereIs(~, name)
+            a = agentSetup.internal.installer.supportedAgents(agentSetup.internal.platform.detect());
+            w = string(a([a.name] == name).where);
+        end
+    end
+
     methods (Static)
         function restore(saved)
             if ispref("MatlabAgenticToolkits", "AgentFolders")
@@ -121,6 +133,52 @@ classdef AgentFoldersTest < matlab.unittest.TestCase
             added = agentSetup.internal.installer.commandFolders("");
             testCase.verifyTrue(any(arrayfun(@(f) agentSetup.internal.util.samePath(f, bin), added)), ...
                 strjoin(added, newline));
+        end
+
+        function usualFoldersAreSearchedToo(testCase)
+            % Not on the PATH, for example in a MATLAB started from the Dock.
+            testCase.useHome();
+            bin = fullfile(testCase.Folder, ".local", "bin");
+            mkdir(bin);
+            file = fullfile(bin, testCase.Command + ternary(ispc, ".cmd", ""));
+            agentSetup.internal.util.writeText(file, "");
+            testCase.verifyEqual(agentSetup.internal.util.findCommand(testCase.Command), string(file));
+        end
+
+        function installerAgentsAreFoundAsTheInstallerDoes(testCase)
+            testCase.useHome();
+            where = @(name) testCase.whereIs(name);
+            for f = [".claude", ".codex", ".copilot"]
+                mkdir(fullfile(testCase.Folder, f));
+            end
+            for name = ["Claude Code", "Codex"]     % a folder alone does not count
+                testCase.verifyFalse(startsWith(where(name), testCase.Folder), name);
+            end
+            testCase.verifyEqual(where("OpenCode"), "");
+            mkdir(fullfile(testCase.Folder, ".config", "opencode"));
+            testCase.verifyNotEqual(where("OpenCode"), "", "Its settings folder counts.");
+            if ismac && agentSetup.internal.util.findCommand("copilot") == ""
+                testCase.verifyEqual(where("GitHub Copilot"), "");
+                mkdir(fullfile(testCase.Folder, "Library", "Application Support", "Code", "User"));
+                testCase.verifyNotEqual(where("GitHub Copilot"), "", "VS Code counts.");
+            end
+        end
+
+        function noAgentFoundSaysWhatToDo(testCase)
+            stop = agentSetup.internal.logs.collectWarnings(); %#ok<NASGU>
+            rows = ["Claude Code", "Not found", ""; "Cursor", "Not found", ""];
+            agentSetup.internal.toolkit.chosen(["matk", "satk"]);
+            out = evalc("ok = agentSetup.internal.agent.printResults(rows);");
+            testCase.verifyFalse(ok);
+            testCase.verifySubstring(out, "No coding agent was found");
+            testCase.verifySubstring(out, "company portal");
+            testCase.verifySubstring(out, "agenticMATLAB_setup([""matk"",""satk""],AgentFolders=""<folder>"")");
+            testCase.verifyNumElements(agentSetup.internal.logs.warnings(), 1);
+            rows(1, 2) = "Set up"; %#ok<NASGU> used in evalc
+            out = evalc("ok = agentSetup.internal.agent.printResults(rows);");
+            testCase.verifyTrue(ok);
+            testCase.verifyFalse(contains(out, "[WARN]"), "Some agents missing is normal.");
+            testCase.verifySubstring(out, "AgentFolders");
         end
 
         function unknownFolderIsRejected(testCase)

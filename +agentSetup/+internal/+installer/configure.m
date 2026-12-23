@@ -27,14 +27,13 @@ names = string(cellfun(@(c) regexprep(c{1}, "\s*\([^)]*\)$", ""), names, "Unifor
 if isempty(names) && (st == 0 || contains(txt, "No supported agents", "IgnoreCase", true))
     % Not an error: for example a computer with only Cursor.
     printInfo("The installer found no Claude Code, Codex, GitHub Copilot or OpenCode command on this computer,");
-    printInfo("so it set up none of them (Cursor is set up below). If one is installed, check that its");
-    printInfo("command (claude, codex, copilot, opencode) runs in a terminal, then run this again. If its");
-    printInfo("command is in a folder that is not on the PATH, give it with AgentFolders.");
+    printInfo("so it set up none of them. See the end of this run if you have one of them.");
     out = "no supported agents found";
     ok = false;
 elseif st ~= 0
     printWarn(sprintf("The installer's configure exited with code %d. See its output above.", st));
     out = "WARN: configure failed";
+    if ~isempty(names), out = out + " after " + strjoin(names, ", "); end
     ok = false;
 else
     printOK("Set up by the installer: " + strjoin(names, ", ") + ".");

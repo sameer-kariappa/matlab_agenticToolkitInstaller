@@ -28,6 +28,17 @@
    details, see [Register Skills](Register-MATLAB-and-Simulink-Skills.md#where-skills-go).
 5. Runs checks, prints a summary, and asks whether to register your user-level skills now. If you agree, it runs
    `agenticMATLAB_registerSkills(Scope="user")`.
+6. Ends with the result: every agent as `Set up`, `Failed` (found, but something is missing), `Not found`, or
+   `Left out` (the installer's agents, with `Agents="Cursor"`), the next steps, and every warning of the run with the
+   step it came from. `agenticMATLAB_registerSkills` ends the same way.
+
+Setup looks for the installer's agents the way the installer does (tested with v0.5.0):
+
+| Agent | Found by |
+|---|---|
+| Claude Code, Codex | The `claude` or `codex` command |
+| GitHub Copilot | The `copilot` command, or the user folder of VS Code or VS Code Insiders |
+| OpenCode | Its settings folder, `~/.config/opencode`. If you just installed OpenCode, start it once first |
 
 Every agent is set up only if it is installed on this computer. The installer skips the agents it does not
 find, and `agenticMATLAB_setup` does the same for Cursor, Grok Build, and Devin. If you install an agent later, run `agenticMATLAB_setup`
@@ -78,7 +89,7 @@ These scripts keep their own files in `~/.matlab-agentic-setup` (Windows: `%USER
 
 A log file contains everything the run shows in the Command Window, and the error if it stopped with one. The run
 prints the path of its log file at the start and at the end, and `info = agenticMATLAB_setup(___)` returns it as
-`info.logFile`. Log files contain folder paths, which usually include your user name: check them before you share them.
+`info.logFile`. The result table is in `info.agents`, and the warnings are in `info.warnings`. Log files contain folder paths, which usually include your user name: check them before you share them.
 
 Nothing in `logs` or `archive` is deleted automatically. Each archived installer is about 25 MB. You can delete these
 files at any time.

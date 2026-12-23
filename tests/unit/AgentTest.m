@@ -123,7 +123,7 @@ classdef AgentTest < matlab.unittest.TestCase
 
         function grokFoundInItsBinFolder(testCase)
             g = agentSetup.internal.agent.GrokBuild;
-            testCase.assumeEqual(agentSetup.internal.util.findOnPath("grok"), "", "A real grok command is on the PATH, which hides the fake one.");
+            testCase.assumeEqual(agentSetup.internal.util.findCommand("grok"), "", "A real grok command is on the PATH, which hides the fake one.");
             testCase.verifyEqual(g.locate(), "");
             exe = fullfile(testCase.Home, ".grok", "bin", agentSetup.internal.util.ternary(ispc, "grok.exe", "grok"));
             mkdir(fileparts(exe));
@@ -169,7 +169,7 @@ classdef AgentTest < matlab.unittest.TestCase
         function devinDesktopOnlyFoundInApp(testCase)
             % Devin Desktop alone: its own copy of the agent, inside the app.
             testCase.assumeTrue(ismac, "Tests where Devin Desktop is installed on macOS (~/Applications).");
-            testCase.assumeEqual(agentSetup.internal.util.findOnPath("devin"), "", "A devin command is on the PATH, which is looked at first.");
+            testCase.assumeEqual(agentSetup.internal.util.findCommand("devin"), "", "A devin command is on the PATH, which is looked at first.");
             testCase.assumeFalse(isfolder("/Applications/Devin.app"), "Devin Desktop is installed in /Applications on this Mac, which is looked at first: ~/Applications cannot be tested.");
             testCase.assumeEmpty(agentSetup.internal.agentFolders(), "AgentFolders are set, which are looked at first.");
             d = agentSetup.internal.agent.Devin;

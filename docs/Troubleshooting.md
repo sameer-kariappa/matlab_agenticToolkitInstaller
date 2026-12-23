@@ -8,7 +8,7 @@
 ## Common Problems
 
 Every run saves what it shows in the Command Window in `~/.matlab-agentic-setup/logs`. See
-[Log Files and Older Installers](Reference.md#log-files-and-older-installers).
+[Log Files and Older Installers](Reference.md#log-files-and-older-installers). The warnings are listed again at the end.
 
 | Problem | Solution |
 |---|---|
@@ -33,6 +33,7 @@ Every run saves what it shows in the Command Window in `~/.matlab-agentic-setup/
 | On Linux, MATLAB code runs but no MATLAB desktop or figure windows appear | The agent does not pass the `DISPLAY` environment variable to the MATLAB MCP server. Add `DISPLAY` to the environment of the `matlab` MCP server entry, as your agent's MCP settings allow, then restart the agent. |
 | The installer says a skill folder "already exists and is not managed by MathWorks" | A folder with the same name as a MATLAB skill, but without the `.mathworks-managed` marker, is in that agent's skills folder. Run `agenticMATLAB_setup` again: it moves such folders to `skills-backup`. Or move or rename the folder yourself. |
 | The agent's Polyspace tools say "Polyspace is not installed or could not be found" | The Polyspace MCP server looks in the `MW_MCP_SERVER_POLYSPACE_ROOT` environment variable, then on the PATH. Set one of them, then restart the agent. In Cursor, Grok Build, or Devin, run `agenticMATLAB_registerSkills` again instead: it writes the Polyspace folder into their settings. See [Polyspace](Agents-and-MCP.md#polyspace). |
+| OpenCode is installed, but "Not found" | The installer looks for its settings folder, `~/.config/opencode`, which OpenCode makes when it starts. Start OpenCode once, then run setup again. |
 | Setup cannot download the installer | Check your internet connection and proxy, then run setup again. Or download the installer for your system from the [Agentic Toolkit Installer releases](https://github.com/matlab/agentic-toolkit-installer/releases) and run `agenticMATLAB_setup(toolkits,InstallerPath="<downloaded file>")`. |
 
 ## Known Issues and Limitations

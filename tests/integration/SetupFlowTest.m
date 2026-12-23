@@ -149,8 +149,8 @@ classdef SetupFlowTest < matlab.unittest.TestCase
 
         function installerSaved(testCase, toolkits, matkGroups)
             % What the MathWorks installer saves when someone runs its configure: its
-            % record in state.yaml. Claude Code is "installed" (~/.claude).
-            if ~isfolder(fullfile(testCase.Home, ".claude")), mkdir(fullfile(testCase.Home, ".claude")); end
+            % record in state.yaml. Claude Code is "installed" (its command).
+            SetupFlowTest.put(fullfile(testCase.Home, ".local", "bin", "claude"), "");
             file = fullfile(testCase.Storage, "state.yaml");
             txt = extractBefore(string(fileread(file)) + "agentic-registrations:", "agentic-registrations:");
             pad = string(repmat(' ', 1, 16));
@@ -210,7 +210,8 @@ classdef SetupFlowTest < matlab.unittest.TestCase
                 testCase.verifyEqual(testCase.copies(".cursor"), numel(expected));
             end
             testCase.verifyEmpty(info.tests(info.tests(:, 1) == "FAIL", :), out);
-            testCase.verifySubstring(out, "Agents set up:");
+            testCase.verifyEqual(info.agents(info.agents(:, 1) == "Grok Build", 2:3), ["Set up", "matlab MCP server, 3 skills"]);
+            testCase.verifyTrue(all(info.agents(1:4, 2) == "Left out"));
         end
 
         function rerunChangesNothing(testCase)
@@ -230,7 +231,8 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             testCase.verifyFalse(contains(testCase.configureArgs(), "matlab-programming"), "A No group is not set up.");
             testCase.verifySubstring(testCase.configureArgs(), "--toolkit matlab-agentic-toolkit --toolkit simulink-agentic-toolkit");
             testCase.verifyTrue(any(info.tests(:, 2) == "Claude Code" & info.tests(:, 1) == "PASS"), out);
-            testCase.verifySubstring(out, "Agents set up: Claude Code");
+            testCase.verifyEqual(info.agents(info.agents(:, 1) == "Claude Code", 2:3), ["Set up", "MCP configured, 2 active skill groups"]);
+            testCase.verifySize(info.agents, [7 3], "Every agent has a row.");
             testCase.verifyFalse(contains(out, "Polyspace"), "Polyspace is not mentioned unless it is chosen.");
         end
 
@@ -490,6 +492,43 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             evalc("agenticMATLAB_registerSkills(Scope=""user"", Choose=false, ShowBanner=false);");
             p = strtrim(string(fileread(fullfile(testCase.Storage, "configure-path.txt"))));
             testCase.verifyTrue(startsWith(p, portal + pathsep), "register PATH: " + p);
+        end
+
+        function brokenAgentIsNotCalledSetUp(testCase)
+            portal = string(fullfile(testCase.Home, "portal"));
+            SetupFlowTest.put(fullfile(portal, "cursor"), "");
+            SetupFlowTest.put(fullfile(testCase.Home, ".cursor", "mcp.json"), "{ broken");
+            [info, out] = testCase.runSetup("matk", "Install/Update", "Agents", "Cursor", "AgentFolders", portal);
+            cursor = info.agents(info.agents(:, 1) == "Cursor", :);
+            testCase.verifyEqual(cursor(2), "Failed");
+            testCase.verifySubstring(cursor(3), "mcp.json");
+            testCase.verifyTrue(any(startsWith(info.warnings, "Step 5: ") & contains(info.warnings, "not valid JSON")), out);
+            testCase.verifySubstring(extractAfter(out, "Next steps"), "Cursor was not set up completely", "Repeated at the end.");
+        end
+
+        function failedConfigureIsInTheResult(testCase)
+            testCase.installerSaved("matlab-agentic-toolkit", "matlab-core");
+            SetupFlowTest.put(testCase.Installer, replace(string(fileread(testCase.Installer)), ...
+                "echo 'Configuring Claude Code ... done'", "echo 'Something went wrong'; exit 1"));
+            info = testCase.runSetup("matk", "Install/Update");
+            testCase.verifyEqual(info.agents(info.agents(:, 1) == "Claude Code", 2), "Failed", ...
+                "status still lists it from an earlier run.");
+        end
+
+        function installerWarningsAreRepeated(testCase)
+            % The installer can print a warning and still finish without an error.
+            SetupFlowTest.put(testCase.Installer, replace(string(fileread(testCase.Installer)), ...
+                "echo 'Installing toolkits for R2026b'", "echo 'Installing toolkits for R2026b'; echo '" + char(9888) + " Failed to install toolkits'"));
+            info = testCase.runSetup("matk", "Install/Update");
+            testCase.verifyTrue(any(info.warnings == "Step 4: The installer says: Failed to install toolkits"), strjoin(info.warnings, newline));
+        end
+
+        function skillsStepShowsTheResultOnce(testCase)
+            [~, out] = testCase.runSetup("matk", ["Install/Update", "Register now"], "AskRegisterSkills", true);
+            testCase.verifyEqual(count(out, "  Result" + newline), 1, "The outer run shows it.");
+            out = evalc("agenticMATLAB_registerSkills(Scope=""user"", Choose=false);");
+            testCase.verifyEqual(count(out, "  Result" + newline), 1);
+            testCase.verifySubstring(out, "No warnings.");
         end
 
         function cancelChangesNothing(testCase)

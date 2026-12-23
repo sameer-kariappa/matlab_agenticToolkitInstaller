@@ -6,8 +6,8 @@ function txt = report(info, installerAgents)
 import agentSetup.internal.util.*
 if info.root == ""
     txt = "WARN: Polyspace not found on this computer";
-    printWarn("Polyspace was not found on this computer. Its tools and skills are still set up in your");
-    printWarn("agents, but they will not work until a Polyspace product (R2025a or later) is installed.");
+    printWarn(["Polyspace was not found on this computer. Its tools and skills are still set up in your", ...
+        "agents, but they will not work until a Polyspace product (R2025a or later) is installed."]);
     printInfo("To leave Polyspace out, run setup again without ""patk"".");
     return
 end
@@ -19,8 +19,8 @@ if info.release ~= "" && info.release < "R2025a"
     printWarn("The Polyspace tools need R2025a or later, so they might not work with this release.");
 elseif ~info.visible && installerAgents
     txt = "WARN: " + txt + ", but not on the PATH";
-    printWarn("It is not on the PATH, so the Polyspace tools in Claude Code, Codex, GitHub Copilot and OpenCode");
-    printWarn("will not find it. Do one of these, then restart the agents:");
+    printWarn(["Polyspace is not on the PATH, so the Polyspace tools in Claude Code, Codex, GitHub Copilot and OpenCode", ...
+        "will not find it. Add its folder to the PATH or set MW_MCP_SERVER_POLYSPACE_ROOT, then restart the agents:"]);
     printInfo("  - Add this folder to your system PATH: " + fullfile(info.root, "polyspace", "bin"));
     printInfo("  - Set the environment variable MW_MCP_SERVER_POLYSPACE_ROOT to: " + info.root);
 end

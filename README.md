@@ -143,15 +143,18 @@ these values, or as an array of them:
    MCP Server for Polyspace.
 5. Registers the skills of your toolkits for every agent, then asks whether to choose your user-level
    skills now: these apply to all projects you work on on this computer. See [Register Skills](docs/Register-MATLAB-and-Simulink-Skills.md).
-6. Runs tests and prints a summary.
+6. Runs tests, then ends with one table of all seven agents (set up, failed, or not found) and a list of every warning
+   from the run.
 
 For each step in detail, see [How Setup Works](docs/Reference.md#how-setup-works).
 
 ### If Your Agents Are Not on the System PATH
 
-Setup finds an agent by its command (`claude`, `codex`, `copilot`, `cursor`, `grok`, or `devin`) in the folders the
-agents usually install into and on the system PATH. Some companies manage their agents through a portal and
-keep these commands off the PATH. In that case, give the folder that contains the command:
+If setup shows an agent you have as "Not found", this is the likely reason. Setup finds most agents by their command
+(`claude`, `codex`, `copilot`, `cursor`, `grok`, or `devin`) in the folders the agents usually install into and on the
+system PATH. Some companies manage their agents through a portal and
+keep these commands off the PATH. In that case, give the folder that contains the command. To find it, run
+`where claude` (Windows) or `which claude` (macOS and Linux) in the terminal where the agent works:
 
 ```matlab
 agenticMATLAB_setup("matk",AgentFolders="C:\Users\<you>\<portal folder>\bin")

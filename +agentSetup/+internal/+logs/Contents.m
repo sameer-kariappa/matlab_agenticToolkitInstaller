@@ -5,3 +5,6 @@
 %   addError   - Add the error that stopped the run
 %   clean      - Command Window output as plain text
 %   folder     - Where the log files are
+%   collectWarnings - Keep the warnings of a run, until the returned object is cleared
+%   warnings        - The warnings kept so far
+%   printWarnings   - Repeat them at the end of the run
