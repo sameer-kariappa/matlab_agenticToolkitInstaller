@@ -2,13 +2,23 @@
 
 [Back to the README](../README.md)
 
+- [Which Log to Look At](#which-log-to-look-at)
 - [Common Problems](#common-problems)
 - [Known Issues and Limitations](#known-issues-and-limitations)
 
-## Common Problems
+## Which Log to Look At
 
-Every run saves what it shows in the Command Window in `~/.matlab-agentic-setup/logs`. See
-[Log Files and Older Installers](Reference.md#log-files-and-older-installers). The warnings are listed again at the end.
+1. Start with the newest file in `~/.matlab-agentic-setup/logs`. It contains everything the run showed in the
+   Command Window, with the warnings listed again at the end.
+2. If the MathWorks installer itself failed, for example while downloading or installing a toolkit, look in
+   `~/.matlab-agentic-setup/logs/mathworks-installer-logs`. Open the files with about the same date and time as the
+   run: one run can create several.
+
+On Windows, the folder is `%USERPROFILE%\.matlab-agentic-setup\logs`. Logs contain folder paths, which usually
+include your user name: check them before you share them. For more, see
+[Log Files and Older Installers](Reference.md#log-files-and-older-installers).
+
+## Common Problems
 
 | Problem | Solution |
 |---|---|
@@ -22,7 +32,7 @@ Every run saves what it shows in the Command Window in `~/.matlab-agentic-setup/
 | `setupMatlabAgents` prints that it has a new name | The functions were renamed in v0.5.0. See [Old Function Names](Reference.md#old-function-names). |
 | Skills from an update are missing | Run `agenticMATLAB_registerSkills` again, and run `agenticMATLAB_registerSkills(Scope="project")` in projects with project-scope skill groups. |
 | An agent has no MATLAB skills or MCP server | Check that the toolkit is one you chose: run `agenticMATLAB_setup` and look at the window. Only installed agents are set up. If you installed the agent after setup, run `agenticMATLAB_registerSkills(Choose=false)` or `agenticMATLAB_setup` again. If it is installed, check that its command (`claude`, `codex`, `copilot`, `cursor`, `grok`, or `devin`) runs in a terminal. If the command is not on the PATH, see the next row. |
-| Setup reports an agent as "not found", but it is installed and works through your company's portal (for example a managed AI developer portal) | The agent's command is not on the system PATH, so neither setup nor the MathWorks installer can find it. Find the folder that contains the command (`claude`, `codex`, `copilot`, `cursor`, `grok`, or `devin`; on Windows `.exe` or `.cmd`), and run `agenticMATLAB_setup(toolkits,AgentFolders="<that folder>")`. The folder is saved for later runs. If the portal starts the agent under a different command name, or manages the agent's settings itself, `AgentFolders` cannot help: ask your IT team to add the MATLAB MCP server and skills through the portal. Ask your IT team before you set up an agent that a portal manages. |
+| Setup reports an agent as "not found", but it is installed and works through your company's portal (for example DevAI) | The agent's command is not on the system PATH, so neither setup nor the MathWorks installer can find it. Find the folder that contains the command (`claude`, `codex`, `copilot`, `cursor`, `grok`, or `devin`; on Windows `.exe` or `.cmd`), and run `agenticMATLAB_setup(toolkits,AgentFolders="<that folder>")`. The folder is saved for later runs. If you already saved a folder, give both, because a new value replaces the saved ones: `AgentFolders=["<saved folder>","<that folder>"]`. If the portal starts the agent under a different command name, or manages the agent's settings itself, `AgentFolders` cannot help: ask your IT team to add the MATLAB MCP server and skills through the portal. Ask your IT team before you set up an agent that a portal manages. |
 | macOS blocks the MATLAB MCP Server | Gatekeeper quarantine. Setup clears it; if it comes back, run `xattr -d com.apple.quarantine "<storage folder>/bin/matlab-mcp-server"`. See [Where the Toolkits Are Installed](Reference.md#where-the-toolkits-are-installed). |
 | Tool calls time out | Increase the MCP tool timeout in your agent's settings. See [Tool Timeout](Agents-and-MCP.md#tool-timeout). |
 | The agent lists the `matlab` server twice | The server is registered at more than one scope, or an entry from a previous installation remains. Keep one `matlab` entry. |

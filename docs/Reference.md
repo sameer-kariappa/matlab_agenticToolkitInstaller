@@ -26,10 +26,11 @@
    and the MCP servers for every Claude Code, Codex, GitHub Copilot, and OpenCode installation it finds, and copies
    the same skills (and adds the Polyspace MCP Server) for Cursor, Grok Build, and Devin when they are installed. For
    details, see [Register Skills](Register-MATLAB-and-Simulink-Skills.md#where-skills-go).
-5. Runs checks, prints a summary, and asks whether to register your user-level skills now. If you agree, it runs
-   `agenticMATLAB_registerSkills(Scope="user")`.
+5. Runs checks, prints a summary, and asks whether to choose skills for all your projects now, or to review the ones you
+   have. If you agree, it runs `agenticMATLAB_registerSkills(Scope="user")`. It does not ask if no agent was set up,
+   or without the MATLAB desktop.
 6. Ends with the result: every agent as `Set up`, `Failed` (found, but something is missing), `Not found`, or
-   `Left out` (the installer's agents, with `Agents="Cursor"`), the next steps, and every warning of the run with the
+   `Left out` (the installer's agents, with `Agents="Cursor"`), the registered skills, the next steps, and every warning of the run with the
    step it came from. `agenticMATLAB_registerSkills` ends the same way.
 
 Setup looks for the installer's agents the way the installer does (tested with v0.5.0):
@@ -85,7 +86,7 @@ These scripts keep their own files in `~/.matlab-agentic-setup` (Windows: `%USER
 | `agentic-toolkit-installer` (`.exe` on Windows) | The Agentic Toolkit Installer that setup downloaded last |
 | `archive/` | Older versions of the installer, for example `agentic-toolkit-installer-v0.4.1`. When setup downloads a new version, the one it replaces is kept here. |
 | `logs/` | One log file for each run of `agenticMATLAB_setup` or `agenticMATLAB_registerSkills`, for example `2026-12-22_141530_agenticMATLAB_setup.log` |
-| `logs/installer/` | The detailed logs that the installer itself writes for `install` and `configure` |
+| `logs/mathworks-installer-logs/` | The detailed logs that the MathWorks installer itself writes for `install` and `configure`. One run can create several. Look here if the installer failed: see [Which Log to Look At](Troubleshooting.md#which-log-to-look-at) |
 
 A log file contains everything the run shows in the Command Window, and the error if it stopped with one. The run
 prints the path of its log file at the start and at the end, and `info = agenticMATLAB_setup(___)` returns it as
@@ -121,13 +122,13 @@ What each toolkit sets up in your agents:
 |--------|---------|-------------|
 | `Agents` | `"all"` | Agents to set up. `"all"`: every supported agent on this computer. `"Cursor"`, `"GrokBuild"`, or `"Devin"`: skip the installer's agents (Claude Code, Codex, GitHub Copilot, OpenCode) and set up Cursor, Grok Build, and Devin, each one that is installed. The three values do the same. Naming one of the installer's agents sets up all agents, because the installer cannot be limited to one. |
 | `MatlabRoot` | Current MATLAB (`matlabroot`) | MATLAB installation that gets the toolboxes. Must be R2023a or later. Passed to the installer as `--matlab-root`. |
-| `DisableTelemetry` | `false` | To disable anonymized data collection, set this option to `true`. Passed to the installer as `--disable-telemetry`. For details, see [Data Collection](../README.md#data-collection). |
+| `DisableTelemetry` | `false` | To stop sending usage information to MathWorks, set this option to `true`. Passed to the installer as `--disable-telemetry`. For details, see [Data Collection](../README.md#data-collection). |
 | `InstallerPath` | Latest release | Use an installer you already downloaded instead of downloading the latest release. |
 | `SkipInstall` | `false` | To skip the install and only recheck the agents, skill groups, and tests, set this option to `true`. |
 | `ReplaceSkillCopies` | `true` | When a folder in `~/.cursor/skills` has the same name as a MATLAB skill but no marker file, move it to `~/.cursor/skills-backup/` and copy the skill. When `false`, the folder is left alone and that skill is not copied. |
 | `FixStartup` | `true` | Offer to comment out old Simulink Agentic Toolkit setup lines in `startup.m`. A backup is saved first. |
-| `AskRegisterSkills` | `true` | At the end of setup, ask whether to register user-level skills now. |
-| `AgentFolders` | Saved folders, or none | Extra folders that contain the agents' commands (`claude`, `codex`, `copilot`, `cursor`, `grok`, `devin`), for agents that are not on the system PATH. They are searched first, and added to the front of the PATH that the MathWorks installer runs with. Saved for later runs and `agenticMATLAB_registerSkills`. `[]` clears them. Without this option, setup searches only the usual install folders and the PATH. |
+| `AskRegisterSkills` | `true` | At the end of setup, ask whether to choose skills for all your projects now. With `false`, setup still shows which skills are registered, but does not warn you if there are none. |
+| `AgentFolders` | Saved folders, or none | Extra folders that contain the agents' commands (`claude`, `codex`, `copilot`, `cursor`, `grok`, `devin`), for agents that are not on the system PATH. They are searched first, and added to the front of the PATH that the MathWorks installer runs with. Saved for later runs and `agenticMATLAB_registerSkills`. A new value replaces the saved folders, and `[]` clears them. Without this option, setup searches only the usual install folders and the PATH. |
 
 For example:
 

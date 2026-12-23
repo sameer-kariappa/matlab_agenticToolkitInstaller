@@ -128,7 +128,8 @@ these values, or as an array of them:
 - Each agent gets only what your toolkits need. If you leave out a toolkit you set up earlier, it is removed from
   your agents.
 - Each run is also saved in a [log file](docs/Reference.md#log-files-and-older-installers), next to the installer in
-  `~/.matlab-agentic-setup`. Older versions of the installer are kept there too.
+  `~/.matlab-agentic-setup`. The installer's own logs and older versions of the installer are kept there too. See
+  [Which Log to Look At](docs/Troubleshooting.md#which-log-to-look-at).
 - In a script or with `matlab -batch`, specify `toolkits`: there is no window, so leaving it out is an error.
 
 ### What Setup Does
@@ -141,8 +142,9 @@ these values, or as an array of them:
 4. Adds the MCP servers that your toolkits need to Claude Code, Codex, GitHub Copilot, OpenCode, Cursor, Grok Build,
    and Devin, set up the same way for every agent: the MATLAB MCP Server for MATLAB and Simulink, and the Polyspace
    MCP Server for Polyspace.
-5. Registers the skills of your toolkits for every agent, then asks whether to choose your user-level
-   skills now: these apply to all projects you work on on this computer. See [Register Skills](docs/Register-MATLAB-and-Simulink-Skills.md).
+5. Registers the required skills of your toolkits, and any you chose before, for every agent. At the end, setup explains what skills are and asks
+   whether to choose the ones that fit your work now, for all your projects on this computer. If you choose **Later**,
+   setup reminds you how to do it. See [Register Skills](docs/Register-MATLAB-and-Simulink-Skills.md).
 6. Runs tests, then ends with one table of all seven agents (set up, failed, or not found) and a list of every warning
    from the run.
 
@@ -152,15 +154,16 @@ For each step in detail, see [How Setup Works](docs/Reference.md#how-setup-works
 
 If setup shows an agent you have as "Not found", this is the likely reason. Setup finds most agents by their command
 (`claude`, `codex`, `copilot`, `cursor`, `grok`, or `devin`) in the folders the agents usually install into and on the
-system PATH. Some companies manage their agents through a portal and
-keep these commands off the PATH. In that case, give the folder that contains the command. To find it, run
+system PATH. Some companies manage their agents through a portal such as
+DevAI and keep these commands off the PATH. In that case, give the folder that contains the command. To find it, run
 `where claude` (Windows) or `which claude` (macOS and Linux) in the terminal where the agent works:
 
 ```matlab
-agenticMATLAB_setup("matk",AgentFolders="C:\Users\<you>\<portal folder>\bin")
+agenticMATLAB_setup("matk",AgentFolders="C:\Users\<you>\DevAI\bin")
 ```
 
-The folders are saved, so `agenticMATLAB_registerSkills` and later runs use them too. To clear them, run
+The folder in this example is not a fixed location: ask your IT team or administrator for yours. The folders are
+saved, so `agenticMATLAB_registerSkills` and later runs use them too. A new value replaces them. To clear them, run
 `agenticMATLAB_setup(toolkits,AgentFolders=[])`. Ask your IT team before you set up agents that a portal manages. See
 [Troubleshooting](docs/Troubleshooting.md).
 
@@ -259,11 +262,12 @@ To update these scripts, to upgrade from an older installation, or to uninstall,
 
 ## Data Collection
 
-The Agentic Toolkit Installer and the MATLAB MCP Server may collect fully anonymized usage information and
-send it to MathWorks. This data collection is on by default. To opt out, run
-`agenticMATLAB_setup(toolkits,DisableTelemetry=true)`. For details, see
-[Data Collection](https://github.com/matlab/agentic-toolkit-installer#data-collection) in the Agentic Toolkit
-Installer documentation.
+By default, the MathWorks products that setup installs send information about their use to MathWorks. To opt out, run
+`agenticMATLAB_setup(toolkits,DisableTelemetry=true)`. For what each product sends, see its documentation:
+
+- MATLAB MCP Server: [Telemetry](https://github.com/matlab/matlab-mcp-server#telemetry)
+- Agentic Toolkit Installer: [Data Collection](https://github.com/matlab/agentic-toolkit-installer#data-collection)
+- Polyspace MCP Server: [Data Collection](https://github.com/mathworks/polyspace-agentic-toolkit#data-collection)
 
 ## Security Considerations
 

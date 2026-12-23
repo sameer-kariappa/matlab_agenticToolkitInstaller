@@ -32,7 +32,7 @@ for k = 1:3
         "Value", any(ticked == kits(k).key), "Tag", kits(k).key, "ValueChangedFcn", @(~, ~) update());
     boxes(k).Layout.Row = 2 * k - 1;
     boxes(k).Layout.Column = [1 2];
-    note = uilabel(g, "Text", notes(k), "WordWrap", "on", "FontColor", [0.4 0.4 0.4]);
+    note = uilabel(g, "Text", notes(k), "WordWrap", "on", "FontColor", [0.5 0.5 0.5]);
     note.Layout.Row = 2 * k;
     note.Layout.Column = 2;
 end

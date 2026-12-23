@@ -58,7 +58,7 @@ for k = 1:numel(kits)
     kt = kits(k);
     groups = sections{k};
     if k > 1, row = row + 1; end
-    heading = uilabel(grid, "Text", kt.short + ": " + kt.name, "FontWeight", "bold", ...
+    heading = uilabel(grid, "Text", kt.name + " (" + kt.short + ")", "FontWeight", "bold", ...
         "FontSize", 20, "Tag", "heading." + kt.short);
     heading.Layout.Row = row + 1;
     heading.Layout.Column = [1 3];
@@ -86,7 +86,7 @@ for k = 1:numel(kits)
         cb.Layout.Row = row + 1;
         cb.Layout.Column = [2 3];             % indented under the toolkit heading
         skillsLabel = uilabel(grid, "Text", strjoin(members, ", "), "WordWrap", "on", ...
-            "FontColor", [0.4 0.4 0.4]);
+            "FontColor", [0.5 0.5 0.5]);
         skillsLabel.Layout.Row = row + 2;
         skillsLabel.Layout.Column = 3;        % indented under the checkbox
         row = row + 2;

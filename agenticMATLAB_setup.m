@@ -106,7 +106,7 @@ function setupInfo = agenticMATLAB_setup(toolkits, opts)
 %             them again, so do not edit them. Folders without a marker are left alone.
 %     Step 7  Run tests: the toolkits, Cursor's, Grok Build's and Devin's skills and MCP entries (when
 %             found), and each agent the installer set up.
-%     Then    A summary, and an offer to register user-level skills now
+%     Then    A summary, and a question about registering skills for all your projects
 %             (AGENTICMATLAB_REGISTERSKILLS with Scope="user": choose the skill groups).
 %
 %   What the Command Window shows is also saved, one file per run, in
@@ -138,7 +138,7 @@ function setupInfo = agenticMATLAB_setup(toolkits, opts)
 %     FixStartup          true = offer to comment out old SATK lines in startup.m.
 %                         false = only report them. Default: true.
 %     DisableTelemetry    Pass --disable-telemetry to the installer. Default: false.
-%     AskRegisterSkills   true = at the end, ask whether to register user-level skills.
+%     AskRegisterSkills   true = at the end, ask whether to register skills for all projects.
 %                         Default: true.
 %     AgentFolders        Extra folders that hold the agents' commands (claude, codex,
 %                         copilot, cursor, grok, devin), for agents that are not on the
@@ -663,23 +663,36 @@ for k = 1:size(s.summary, 1)
     fprintf("  %-26s %s\n", s.summary(k, 1), s.summary(k, 2));
 end
 logs.warnings("step", "");
-if s.opts.AskRegisterSkills
-    reg = askToRegisterSkills();
-    if ~isempty(reg) && reg.chosen, s.reg = reg; end     % the groups chosen just now
+s.results = agent.results(s.reg, s.useInstaller);
+choseNow = false;
+if s.opts.AskRegisterSkills && any(s.results(:, 2) == "Set up")
+    reg = askToRegisterSkills(s.reg, s.results);
+    if ~isempty(reg) && reg.chosen                       % the groups chosen just now
+        choseNow = true;
+        s.reg = reg;
+        s.results = agent.results(s.reg, s.useInstaller);
+    end
 end
 
 fprintf("\n%s\n  Result\n%s\n", line, line);
 fprintf("  Toolkits set up: %s.\n", s.products);
-s.results = agent.results(s.reg, s.useInstaller);
-anySetUp = agent.printResults(s.results);
+anySetUp = any(s.results(:, 2) == "Set up");
+needsSkills = false;
+if anySetUp, needsSkills = printSkills(skills.registered(s.reg.skills), choseNow, s.opts.AskRegisterSkills); end
+agent.printResults(s.results);
 fprintf("\n  Next steps\n");
-fprintf("    1. Restart MATLAB%s.\n", ternary(s.useSimulink, ", then run satk_doctor", ""));
+products = listText([toolkit.list().product]);
+next = "Restart MATLAB" + ternary(s.useSimulink, ", then run satk_doctor", "") + ".";
 if anySetUp
-    fprintf("    2. Restart your coding agent.\n");
-    fprintf("    3. Try working with %s from your agent.\n", s.products);
+    next = [next, "Restart your coding agent.", "Try working with " + products + " from your agent."];
 else
-    fprintf("    2. No agent is ready yet: see above, then run setup again.\n");
+    next = [next, "No agent is ready yet: see above, then run setup again."];
 end
+if needsSkills
+    next = ["Register skills, to get the most from your agents with " + products + ":" + newline + ...
+        "         agenticMATLAB_registerSkills" + ternary(usejava("desktop"), "", "(SkillGroups=[""<group>"",""<group>""])"), next];
+end
+for k = 1:numel(next), fprintf("    %d. %s\n", k, next(k)); end
 logs.printWarnings();
 fprintf("%s\n\n", line);
 end
@@ -715,18 +728,39 @@ function v = versionOf(map, repo)
 if isKey(map, char(repo)), v = string(map(char(repo))); else, v = ""; end
 end
 
-function reg = askToRegisterSkills()
-% Offer to register user-level skills now: choose the skill groups, then set them up
-% for all projects. [] when that was not done.
+function needsSkills = printSkills(have, choseNow, asked)
+% The line about the registered skills, and a warning when the user was asked and still
+% has none, or only the ones a toolkit always brings.
 import agentSetup.internal.*
 import agentSetup.internal.util.*
-reg = [];
-question = "Register user-level skills now?" + newline + newline + ...
-    "User-level skills apply to all projects you work on on this computer.";
-if askChoice("Register user-level skills", question, ["Register now", "Later"], "Register now") ~= "Register now"
-    printInfo("You can do this later by calling agenticMATLAB_registerSkills.");
-    return
+needsSkills = have.kind ~= "chosen";
+later = " run agenticMATLAB_registerSkills.";
+switch have.kind
+    case "none"
+        fprintf("  Skills: none registered.\n");
+        txt = "No skills were registered. Your agents can use " + listText([toolkit.list().product]) + ...
+            ", but without the MathWorks skills that guide them. To register skills," + later;
+    case "basic"
+        basic = "basic " + listText(have.basicFor) + " skills";
+        fprintf("  Skills: %s only.\n", basic);
+        txt = "Only the " + basic + " were registered. To add the skills that fit your work," + later;
+    otherwise
+        fprintf("  Skills: %d group%s, %d skill%s%s.\n", have.nGroups, plural(have.nGroups), ...
+            have.nSkills, plural(have.nSkills), ternary(choseNow, "", " (not changed)"));
 end
+if needsSkills && asked, logs.warnings("add", txt); end
+end
+
+function reg = askToRegisterSkills(reg, rows)
+% Offer to register user-level skills now: choose the skill groups, then set them up
+% for all projects. [] when that was not done. reg: what step 6 registered; rows:
+% from agent.results.
+import agentSetup.internal.*
+import agentSetup.internal.util.*
+q = skills.questionText(skills.registered(reg.skills), rows(rows(:, 2) == "Set up", 1).', ...
+    rows(rows(:, 2) == "Failed", 1).');
+reg = [];
+if ~skills.askNow(q), return; end
 try
     reg = agenticMATLAB_registerSkills(Scope="user", Toolkits=toolkit.chosen());
 catch err

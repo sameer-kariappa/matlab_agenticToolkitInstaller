@@ -12,8 +12,8 @@
 %   toolkit   - The toolkits to set up: the argument, the window, the remembered choice.
 %   polyspace - The Polyspace toolkit: the check for Polyspace, and its MCP server.
 %   skills    - The skills lists (chosenMatlabSkills.md), the skill group window
-%               (choose, chooseGroups) and the skill copies made for the agents
-%               in agent.list.
+%               (choose, chooseGroups), the question at the end of setup (questionText,
+%               askNow) and the skill copies made for the agents in agent.list.
 %   platform  - Operating system and the MATLAB release of MatlabRoot.
 %   json      - The MCP server entry in JSON configuration files (Cursor).
 %   toml      - The MCP server table in TOML configuration files (Grok Build).

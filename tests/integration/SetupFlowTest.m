@@ -468,7 +468,7 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             SetupFlowTest.put(testCase.Installer, replace(string(fileread(testCase.Installer)), ...
                 ["echo 'Installing", "echo 'Configuring"], "echo '--log-folder'; " + ["echo 'Installing", "echo 'Configuring"]));
             testCase.runSetup("matk", "Install/Update");
-            folder = fullfile(testCase.Home, ".matlab-agentic-setup", "logs", "installer");
+            folder = fullfile(testCase.Home, ".matlab-agentic-setup", "logs", "mathworks-installer-logs");
             testCase.verifySubstring(testCase.configureArgs(), "--log-folder " + folder);
             testCase.verifySubstring(string(fileread(fullfile(testCase.Storage, "install-args.txt"))), "--log-folder " + folder);
         end
@@ -524,11 +524,47 @@ classdef SetupFlowTest < matlab.unittest.TestCase
         end
 
         function skillsStepShowsTheResultOnce(testCase)
-            [~, out] = testCase.runSetup("matk", ["Install/Update", "Register now"], "AskRegisterSkills", true);
+            [~, out] = testCase.runSetup("matk", ["Install/Update", "Review skills"], "AskRegisterSkills", true);
             testCase.verifyEqual(count(out, "  Result" + newline), 1, "The outer run shows it.");
             out = evalc("agenticMATLAB_registerSkills(Scope=""user"", Choose=false);");
             testCase.verifyEqual(count(out, "  Result" + newline), 1);
             testCase.verifySubstring(out, "No warnings.");
+        end
+
+        function laterWithoutSkillsWarns(testCase)
+            delete(fullfile(testCase.Home, ".agents", "chosenMatlabSkills.md"));
+            [info, out] = testCase.runSetup("matk", ["Install/Update", "Later"], "AskRegisterSkills", true);
+            result = extractAfter(out, "  Result" + newline);
+            testCase.verifySubstring(result, "Skills: none registered.");
+            testCase.verifySubstring(result, "1. Register skills, to get the most from your agents with MATLAB:");
+            testCase.verifySubstring(result, "2. Restart MATLAB");
+            testCase.verifyTrue(any(startsWith(info.warnings, "No skills were registered.")), strjoin(info.warnings, newline));
+        end
+
+        function laterWithBasicSkillsWarns(testCase)
+            delete(fullfile(testCase.Home, ".agents", "chosenMatlabSkills.md"));
+            [info, out] = testCase.runSetup(["matk", "satk"], ["Install/Update", "Later"], "AskRegisterSkills", true);
+            testCase.verifySubstring(out, "Skills: basic Simulink skills only.");
+            testCase.verifyTrue(any(startsWith(info.warnings, "Only the basic Simulink skills were registered.")), ...
+                strjoin(info.warnings, newline));
+            testCase.verifyFalse(any(startsWith(info.warnings, "No skills")));
+        end
+
+        function keepingSkillsDoesNotWarn(testCase)
+            [info, out] = testCase.runSetup("matk", ["Install/Update", "Keep my skills"], "AskRegisterSkills", true);
+            testCase.verifySubstring(out, "Skills: 1 group, 2 skills (not changed).");
+            testCase.verifyFalse(any(contains(info.warnings, "registered")), strjoin(info.warnings, newline));
+            testCase.verifyFalse(contains(out, "1. Register skills"));
+        end
+
+        function notAskedDoesNotWarn(testCase)
+            % AskRegisterSkills=false: still shown, but it was the user's own decision.
+            delete(fullfile(testCase.Home, ".agents", "chosenMatlabSkills.md"));
+            [info, out] = testCase.runSetup("matk", "Install/Update");
+            testCase.verifySubstring(out, "Skills: none registered.");
+            testCase.verifySubstring(out, "1. Register skills");
+            testCase.verifyFalse(any(contains(info.warnings, "skills were registered")));
+            testCase.verifyFalse(contains(out, "[ ?? ] Register skills"));
         end
 
         function cancelChangesNothing(testCase)

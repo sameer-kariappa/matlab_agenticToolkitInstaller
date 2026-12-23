@@ -5,7 +5,8 @@ function [st, out] = run(exe, args, echo)
 % not be on it at all, so the AgentFolders and the folders these agents usually
 % install their commands into are added in front for this run. With echo, the
 % output is shown as it comes. While a log is being saved, the detailed log that the
-% installer itself writes for install and configure goes next to it (logs/installer).
+% installer itself writes for install and configure goes next to it
+% (logs/mathworks-installer-logs).
 arguments
     exe (1,1) string
     args (1,1) string
@@ -21,7 +22,7 @@ if ~isempty(added)
 end
 restorePath = onCleanup(@() setenv("PATH", oldPath));
 if logs.activeFile() ~= "" && startsWith(args, ["install", "configure"]) && takesLogFolder(exe, extractBefore(args + " ", " "))
-    args = args + " --log-folder " + q(fullfile(logs.folder(), "installer"));
+    args = args + " --log-folder " + q(fullfile(logs.folder(), "mathworks-installer-logs"));
 end
 cmd = char(q(exe) + " " + args);
 if echo

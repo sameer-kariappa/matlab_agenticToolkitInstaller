@@ -9,9 +9,21 @@
 
 ## Register the Skills
 
-`agenticMATLAB_setup` registers the skills for you as part of the initial setup: it sets up your saved skill
-groups for every agent it finds and, at the end, asks whether to register your user-level skills now. User-level
-skills apply to all projects you work on on this computer.
+Skills are instructions from MathWorks that show your agent how to do specific tasks well, such as writing tests or
+building Simulink models. Your agent can use MATLAB and Simulink without them, but skills help it get better results.
+
+`agenticMATLAB_setup` registers the required skill groups of your toolkits, and any groups you chose before, for every
+agent it finds. At the end, it asks whether to choose the skills that fit your work now:
+
+<img src="registerSkillsQuestion.png" alt="Window at the end of setup that explains what skills are, with the buttons Later and Choose skills" width="560">
+
+- **Choose skills** opens the window described in
+  [Choose Skill Groups for All Projects](#choose-skill-groups-for-all-projects).
+- **Later** leaves your skills as they are. If you have no skills yet, or only the required ones, setup ends with a
+  reminder to run `agenticMATLAB_registerSkills`.
+
+If you chose skill groups before, the window asks whether to review them instead, with the buttons **Keep my skills**
+and **Review skills**. These skills are at user level: they apply to all projects on this computer.
 
 To change your skill groups at any time, run `agenticMATLAB_registerSkills`. Run it from the folder where you
 extracted this repository, or add that folder to the MATLAB path first (see
@@ -47,7 +59,7 @@ computer. If you install an agent later, run it again.
 ## Choose Skill Groups for All Projects
 
 In the window that opens, select the skill groups to enable at **user scope**, which makes them available in
-all projects, then click **Register these skills**. `agenticMATLAB_registerSkills` sets up the chosen groups, plus the
+all projects, then click **Register these skills**. If you are not sure where to start with MATLAB, select `matlab-core`. `agenticMATLAB_registerSkills` sets up the chosen groups, plus the
 required groups, for every agent. To change your choices later, run `agenticMATLAB_registerSkills` again.
 
 As in the Agentic Toolkit Installer, the groups a toolkit marks as required are always set up and cannot be cleared

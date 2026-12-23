@@ -46,6 +46,24 @@ classdef AgentFoldersTest < matlab.unittest.TestCase
     end
 
     methods (Static)
+        function [out, ok] = resultText(toolkits, rows)
+            % What agent.printResults shows for [agent, state] rows.
+            agentSetup.internal.toolkit.chosen(toolkits);
+            rows(:, 3) = ""; %#ok<NASGU> used in evalc
+            [out, ok] = evalc("agentSetup.internal.agent.printResults(rows)");
+            out = string(out);
+        end
+
+        function f = example()
+            if ispc
+                f = "C:\Users\<you>\DevAI\bin";
+            elseif ismac
+                f = "/Users/<you>/DevAI/bin";
+            else
+                f = "/home/<you>/DevAI/bin";
+            end
+        end
+
         function restore(saved)
             if ispref("MatlabAgenticToolkits", "AgentFolders")
                 rmpref("MatlabAgenticToolkits", "AgentFolders");
@@ -166,19 +184,65 @@ classdef AgentFoldersTest < matlab.unittest.TestCase
 
         function noAgentFoundSaysWhatToDo(testCase)
             stop = agentSetup.internal.logs.collectWarnings(); %#ok<NASGU>
-            rows = ["Claude Code", "Not found", ""; "Cursor", "Not found", ""];
-            agentSetup.internal.toolkit.chosen(["matk", "satk"]);
-            out = evalc("ok = agentSetup.internal.agent.printResults(rows);");
+            [out, ok] = AgentFoldersTest.resultText(["matk", "satk"], ["Claude Code", "Not found"; "Cursor", "Not found"]);
             testCase.verifyFalse(ok);
             testCase.verifySubstring(out, "No coding agent was found");
-            testCase.verifySubstring(out, "company portal");
+            testCase.verifySubstring(out, "company portal such as DevAI");
+            testCase.verifySubstring(out, AgentFoldersTest.example());
             testCase.verifySubstring(out, "agenticMATLAB_setup([""matk"",""satk""],AgentFolders=""<folder>"")");
             testCase.verifyNumElements(agentSetup.internal.logs.warnings(), 1);
-            rows(1, 2) = "Set up"; %#ok<NASGU> used in evalc
-            out = evalc("ok = agentSetup.internal.agent.printResults(rows);");
+        end
+
+        function noteListsOnlyTheMissingAgents(testCase)
+            stop = agentSetup.internal.logs.collectWarnings(); %#ok<NASGU>
+            [out, ok] = AgentFoldersTest.resultText("matk", ["Claude Code", "Set up"; "Codex", "Not found"; ...
+                "GitHub Copilot", "Left out"; "Cursor", "Failed"; "Grok Build", "Not found"]);
             testCase.verifyTrue(ok);
+            testCase.verifySubstring(out, "Not found: Codex, Grok Build" + newline);
             testCase.verifyFalse(contains(out, "[WARN]"), "Some agents missing is normal.");
+            testCase.verifyFalse(contains(out, "OpenCode"));
+            testCase.verifyFalse(any(contains(agentSetup.internal.logs.warnings(), "Codex")));
+        end
+
+        function noteRepeatsTheToolkits(testCase)
+            rows = ["Claude Code", "Set up"; "Codex", "Not found"];
+            testCase.verifySubstring(AgentFoldersTest.resultText("matk", rows), ...
+                "agenticMATLAB_setup(""matk"",AgentFolders=""<folder>"")");
+            testCase.verifySubstring(AgentFoldersTest.resultText(["matk", "satk", "patk"], rows), ...
+                "agenticMATLAB_setup([""matk"",""satk"",""patk""],AgentFolders=""<folder>"")");
+        end
+
+        function noteHasAnExampleForThisSystem(testCase)
+            out = AgentFoldersTest.resultText("matk", ["Claude Code", "Set up"; "Codex", "Not found"]);
+            testCase.verifySubstring(out, "for example " + AgentFoldersTest.example() + ",");
+        end
+
+        function noteKeepsTheSavedFolders(testCase)
+            % A new AgentFolders value replaces the saved ones.
+            agentSetup.internal.agentFolders(testCase.Folder);
+            call = "AgentFolders=[""" + testCase.Folder + """,""<folder>""])";
+            testCase.verifySubstring(AgentFoldersTest.resultText("matk", ["Claude Code", "Set up"; "Codex", "Not found"]), call);
+            testCase.verifySubstring(AgentFoldersTest.resultText("matk", ["Claude Code", "Not found"]), call);
+        end
+
+        function noteForOpenCodeHasNoFolder(testCase)
+            out = AgentFoldersTest.resultText("matk", ["Claude Code", "Set up"; "OpenCode", "Not found"]);
+            testCase.verifySubstring(out, "Have OpenCode? Start it once");
+            testCase.verifyFalse(contains(out, "AgentFolders"));
+            testCase.verifyFalse(contains(out, "Not found:"));
+        end
+
+        function noteForOpenCodeAndOthers(testCase)
+            out = AgentFoldersTest.resultText("matk", ["Claude Code", "Set up"; "Codex", "Not found"; ...
+                "OpenCode", "Not found"; "Devin", "Not found"]);
+            testCase.verifySubstring(out, "Not found: Codex, Devin" + newline);
             testCase.verifySubstring(out, "AgentFolders");
+            testCase.verifySubstring(out, "Have OpenCode? Start it once");
+        end
+
+        function noNoteWhenNothingIsMissing(testCase)
+            out = AgentFoldersTest.resultText("matk", ["Claude Code", "Set up"; "Codex", "Left out"]);
+            testCase.verifyFalse(contains(out, ["Not found", "AgentFolders", "OpenCode"]));
         end
 
         function unknownFolderIsRejected(testCase)
