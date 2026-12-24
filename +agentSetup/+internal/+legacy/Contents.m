@@ -9,8 +9,7 @@
 %     marked .copied-by-setup (cleanUpOldSetup), copies marked
 %     .matlab-customInstaller-managed (oldSkillMarker), and the old skills lists
 %     claudeMatlabSkills.md / cursorMatlabSkills.md (mergeOldLists).
-%   - The toolkit choice as preferences (includedPolyspace, forgetToolkitPrefs). The old
-%     function names are setupMatlabAgents.m and registerMatlabSkills.m.
+%   - The toolkit choice as preferences (includedPolyspace, forgetToolkitPrefs).
 %
 % To drop this support, delete this folder and the calls to legacy.* in
 % agenticMATLAB_setup.m, agenticMATLAB_registerSkills.m and +skills/choose.m (search for

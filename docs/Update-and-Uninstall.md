@@ -22,6 +22,8 @@ To update these scripts, download the
 [latest release](https://github.com/sameer-kariappa/matlab_agenticToolkitInstaller/releases/latest), which
 lists what changed, and extract it into your folder for these scripts, replacing the files there.
 If you update from v0.4.2 or earlier, the functions have [new names](Reference.md#old-function-names).
+Delete the old files, `setupMatlabAgents.m` and `registerMatlabSkills.m`, from your folder: extracting the new version
+does not remove them, and they no longer work.
 The scripts need the `+agentSetup` folder that comes with them: keep it in the same folder. (Only that
 folder goes on the MATLAB path; MATLAB finds `+agentSetup` through it.)
 

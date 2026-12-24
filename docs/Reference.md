@@ -170,8 +170,7 @@ use the window or `SkillGroups`: changes you make in the file can be lost.
 
 ### Old Function Names
 
-`setupMatlabAgents` and `registerMatlabSkills`, the names before v0.5.0, still work and will be removed in a later
-version.
+The functions were renamed in v0.5.0. The old names, `setupMatlabAgents` and `registerMatlabSkills`, no longer work:
 
 | Before | Now |
 |---|---|
@@ -187,7 +186,6 @@ version.
 |------|-------------|
 | `agenticMATLAB_setup.m` | Install or update the toolkits and set up all your agents. |
 | `agenticMATLAB_registerSkills.m` | Set up skill groups for all agents, at user or project scope. |
-| `setupMatlabAgents.m`, `registerMatlabSkills.m` | The old names. They call the new functions. |
 | `+agentSetup/` | The code these scripts use. Keep it in the same folder as the scripts. |
 | `tests/` | Tests: `addpath("tests")`, then `runAgentSetupTests`. They change nothing outside temporary folders. In the GitHub repository only: the release download leaves out `tests/` and `.github/`. |
 

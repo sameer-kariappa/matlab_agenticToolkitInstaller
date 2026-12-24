@@ -411,19 +411,6 @@ classdef SetupFlowTest < matlab.unittest.TestCase
             testCase.verifyEqual(testCase.configuredToolkits(), "matlab-agentic-toolkit");
         end
 
-        function oldNamesStillWork(testCase)
-            testCase.addPolyspace();
-            agentSetup.internal.util.autoAnswers("set", "Install/Update");
-            out = evalc("info = setupMatlabAgents(""Cursor"", InstallerPath=testCase.Installer, " + ...
-                "FixStartup=false, AskRegisterSkills=false, IncludePolyspace=true);");
-            testCase.verifySubstring(out, "is now called agenticMATLAB_setup");
-            testCase.verifyEqual(info.toolkits, ["matk", "satk", "patk"]);
-            testCase.verifyEqual(info.mode, "Cursor");
-            out = evalc("r = registerMatlabSkills(Scope=""user"", Choose=false, IncludePolyspace=false);");
-            testCase.verifySubstring(out, "is now called agenticMATLAB_registerSkills");
-            testCase.verifyEqual(unique(r.skills(:, 1)), ["MATK"; "SATK"]);
-        end
-
         function savedPolyspacePreferenceIsKept(testCase)
             % Set by a version before the toolkits argument.
             setpref("MatlabAgenticToolkits", "IncludePolyspace", true);
