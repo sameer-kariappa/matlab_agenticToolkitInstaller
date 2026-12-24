@@ -15,7 +15,7 @@ switch arch
     case "win64"
         plat.label = "Windows (x64)";          plat.asset = "agentic-toolkit-installer-windows-x64.exe";
     otherwise
-        error("setupMatlabAgents:unsupportedOS", "Unsupported platform: %s", arch);
+        error("agenticMATLAB_setup:unsupportedOS", "Unsupported platform: %s", arch);
 end
 if plat.isWindows
     plat.exeName = "agentic-toolkit-installer.exe";

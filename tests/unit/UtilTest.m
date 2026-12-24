@@ -69,7 +69,7 @@ classdef UtilTest < matlab.unittest.TestCase
 
         function writeTextErrorsForMissingFolder(testCase)
             testCase.verifyError(@() agentSetup.internal.util.writeText(fullfile(tempname, "no", "x.txt"), "x"), ...
-                "setupMatlabAgents:write");
+                "agenticMATLAB_setup:write");
         end
 
         function backupFileCopiesNextToIt(testCase)

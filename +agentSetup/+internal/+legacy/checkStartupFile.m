@@ -17,19 +17,19 @@ for k = 1:numel(files)
         printOK("startup.m has no old setup lines: " + f);
         continue
     end
-    printWarn(sprintf("Found %d line(s) from an old manual setup in %s:", nnz(hit), f));
+    printNote(sprintf("Found %d line(s) from an old manual setup in %s:", nnz(hit), f));
     fprintf("      %s\n", lines(hit));
     if ~fix
-        printInfo("FixStartup = false: remove these lines yourself before using the toolkits.");
+        printWarn("FixStartup = false: " + f + " has lines from an old setup. Remove these lines yourself before using the toolkits.");
         continue
     end
     question = sprintf("Comment out the %d old setup line(s) in %s? A backup is saved first.", nnz(hit), f);
     if askChoice("Old setup lines in startup.m", question, ["Yes", "No"], "Yes") ~= "Yes"
-        printInfo("Left as they are: remove these lines yourself before using the toolkits.");
+        printWarn(f + " still has lines from an old setup. Remove these lines yourself before using the toolkits.");
         continue
     end
     bak = backupFile(f);
-    lines(hit) = "% [disabled by setupMatlabAgents] " + lines(hit);
+    lines(hit) = "% [disabled by agenticMATLAB_setup] " + lines(hit);
     writelines(lines, f);
     printOK("Commented them out. Backup: " + bak);
 end

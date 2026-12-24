@@ -1,5 +1,5 @@
 function info = choose(opts)
-% The skill group choice step of registerMatlabSkills: reads the list, the toolkits'
+% The skill group choice step of agenticMATLAB_registerSkills: reads the list, the toolkits'
 % skill groups, opens the window and writes chosenMatlabSkills.md.
 %
 %   One list per scope, in the cross-agent .agents folder:
@@ -10,13 +10,15 @@ function info = choose(opts)
 %   from older versions (claudeMatlabSkills.md, cursorMatlabSkills.md) are merged in
 %   the first time.
 %
-%     1  Reads the Yes/No choices already in the list and the skills it lists.
-%     2  Reads each toolkit (MATK, SATK, and PATK when Polyspace is included): installed (Source="local"; GitHub only when
+%     1  Reads the remembered choices: the ones the MathWorks installer saved, when
+%        there are any (skills.installerChoices), otherwise the ones in the list.
+%     2  Reads each toolkit of this run (toolkit.list): installed (Source="local"; GitHub only when
 %        its local files are missing) or the latest release (Source="github").
 %     3  With Source="github" only: if a toolkit is missing or out of date, offers to
-%        run setupMatlabAgents instead (info.ranSetup).
+%        run agenticMATLAB_setup instead (info.ranSetup).
 %     4  Opens the window, one checkbox per skill group (Choose=true). Cancel leaves
-%        everything as it was (info.saved is false).
+%        everything as it was (info.saved is false). SkillGroups gives the groups
+%        without the window.
 %     5  Writes the list: release table, required groups, one table per toolkit with
 %        a Use column, and in the main list a change history.
 %
@@ -27,6 +29,7 @@ arguments
     opts.ProjectFolder (1,1) string = string(pwd)
     opts.Source (1,1) string {mustBeMember(opts.Source, ["github", "local"])} = "local"
     opts.Choose (1,1) logical = usejava("desktop")
+    opts.SkillGroups (1,:) string = string(missing)   % missing: not given
 end
 import agentSetup.internal.*
 import agentSetup.internal.util.*
@@ -41,11 +44,7 @@ here = string(fileparts(fileparts(fileparts(fileparts(mfilename("fullpath"))))))
 legacy.mergeOldLists(mainFile, [fullfile(home, ".claude", "claudeMatlabSkills.md"), ...
     fullfile(home, ".agents", "cursorMatlabSkills.md"), fullfile(here, "claudeMatlabSkills.md"), ...
     fullfile(here, "forCursor", "cursorMatlabSkills.md")]);
-% What to pass to setupMatlabAgents: "Cursor" when it last set up Cursor and Grok
-% Build only, otherwise nothing (all agents, the default).
-setupAgents = strings(1, 0);
-if savedMode() == "Cursor", setupAgents = "Cursor"; end
-setupName = "setupMatlabAgents(" + strjoin("""" + setupAgents + """", ", ") + ")";
+setupName = "agenticMATLAB_setup";
 isProject = opts.Scope == "project";
 if isProject
     if ~isfolder(opts.ProjectFolder)
@@ -64,28 +63,34 @@ info = struct("saved", false, "ranSetup", false, "list", skillsFile, "mainList",
 
 fprintf("\n%s\n  %s\n%s\n", repmat('-', 1, 78), ternary(isProject, ...
     "Choose extra skill groups for project " + projectName, ...
-    "Choose your " + strjoin([catalog.allToolkits().short], " / ") + " skill groups"), ...
+    "Choose your " + strjoin([toolkit.list().short], " / ") + " skill groups"), ...
     repmat('-', 1, 78));
 printKV("Skills list", skillsFile + ternary(isProject, " (builds on the main list)", ""));
 if isProject, printKV("Main list", mainFile); end
 printKV("Source", opts.Source);
 
-kits = catalog.allToolkits();
+kits = toolkit.list();
 
 %% ---------------------------------------------------------------- 1. Current choices
 printStep(1, "Read the current choices");
 [choices, oldSkills, old] = skills.readChoices(skillsFile);
 base = containers.Map();               % main-list Yes groups: locked in a project list
+projectRoot = "";
+if isProject
+    projectRoot = project;
+    base = skills.installerChoices(skills.readChoices(mainFile), "user", "");
+    for key = string(keys(base))
+        if base(key) ~= "Yes", remove(base, key); end
+    end
+end
+[choices, fromInstaller, note] = skills.installerChoices(choices, opts.Scope, projectRoot, string(keys(base)));
+for line = note, printInfo(line); end
 if isProject
     for key = string(keys(choices))    % main-list groups are re-read below, not the project's own
         if choices(key) == "Main", remove(choices, key); end
     end
-    mainChoices = skills.readChoices(mainFile);
-    for key = string(keys(mainChoices))
-        if mainChoices(key) == "Yes", base(key) = "Yes"; end
-    end
     if ~isfile(mainFile)
-        printWarn("No main list yet: run registerMatlabSkills(Scope=""user"") to choose groups for all projects.");
+        printWarn("No main list yet: run agenticMATLAB_registerSkills(Scope=""user"") to choose groups for all projects.");
     end
     printKV("From the main list", sprintf("%d group%s (always included)", base.Count, plural(base.Count)));
 end
@@ -97,7 +102,7 @@ else
     printOK(sprintf("Read %d group choice%s (%d set to Yes%s).", choices.Count, plural(choices.Count), nYesOld, ...
         ternary(isProject, " as extras", "")));
 end
-if polyspace.included() && ~isProject  % first time: Yes for the Polyspace products found here
+if polyspace.included() && ~isProject && ~any(fromInstaller == "patk")   % first time: Yes for the products found here
     for g = polyspace.findInstall().groups
         key = skills.choiceKey("PATK", g);
         if ~isKey(choices, key), choices(key) = "Yes"; end
@@ -154,8 +159,7 @@ if any(needSetup) && ~useLocal
             problems(end+1) = kits(k).short + " " + kits(k).tag + " is out (installed: " + kits(k).installed + ")."; %#ok<AGROW>
         end
     end
-    printWarn(strjoin(problems, " "));
-    printWarn("Run " + setupName + " to install or update them.");
+    printWarn([strjoin(problems, " "), "Run " + setupName + " to install or update them."]);
     if opts.Choose
         question = strjoin(problems, newline) + newline + newline + ...
             "Run " + setupName + " now? It installs the toolkits, then offers to " + ...
@@ -165,7 +169,7 @@ if any(needSetup) && ~useLocal
                 == installLabel
             printInfo("Stopping here and running " + setupName + ".");
             info.ranSetup = true;
-            setupMatlabAgents(setupAgents);
+            agenticMATLAB_setup(toolkit.chosen(), Agents=savedMode());
             return
         end
         printInfo("Keeping the existing toolkit versions.");
@@ -174,14 +178,24 @@ end
 
 %% ---------------------------------------------------------------- 4. Choose groups
 printStep(4, "Choose the skill groups");
-saved = true;                          % without the window, the choices in the file stand
-if opts.Choose
+saved = true;                          % without the window, the remembered choices stand
+choices = skills.linkShared(choices, kits);
+base = skills.linkShared(base, kits);
+if ~any(ismissing(opts.SkillGroups))
+    choices = skills.setGroups(choices, kits, opts.SkillGroups);
+    printOK("Choices taken from SkillGroups.");
+elseif opts.Choose
     printInfo("Tick the groups you want in the window, then click Register these skills.");
     win = struct("title", ternary(isProject, "Choose extra skill groups for " + projectName, ...
-        "Choose your MATLAB / Simulink skill groups"), ...
+        "Choose your " + strjoin([kits.product], " / ") + " skill groups"), ...
         "intro", ternary(isProject, "Groups from your main list are always included (ticked and locked). " + ...
         "Tick any extra groups this project needs.", ...
-        "Select the MATLAB and Simulink skills you expect to use as part of your work."));
+        "Tick the groups that fit your work, then click Register these skills. Each group lists its skills. " + ...
+        "You can change this later."));
+    if ~isProject && any([kits.short] == "MATK") && ~any(string(values(choices)) == "Yes")
+        win.intro = win.intro + newline + "Not sure? matlab-core is a good start.";
+    end
+    if ~isempty(note), win.intro = strjoin([win.intro, note], newline); end
     [choices, saved] = skills.chooseGroups(kits, choices, old, base, win);
     if saved
         printOK("Choices taken from the window.");
@@ -189,7 +203,7 @@ if opts.Choose
         printInfo("Window cancelled: the choices are unchanged.");
     end
 else
-    printInfo("Skipped (Choose=false): the choices in the file are kept.");
+    printInfo("Skipped (Choose=false): the remembered choices are used.");
 end
 
 %% ---------------------------------------------------------------- 5. Write file
@@ -229,6 +243,7 @@ for k = 1:numel(kits)
         if isKey(base, key) || skills.getChoice(choices, kits(k).short, g) == "Yes", yesGroups(end+1) = g; end %#ok<AGROW>
     end
 end
+if ~isProject, legacy.forgetToolkitPrefs(); end   % the list has the toolkits now
 printOK("Written.");
 printKV("New skills", sprintf("%d%s", numel(added), ternary(isempty(added), "", "  (" + strjoin(added, ", ") + ")")));
 printKV("Removed skills", sprintf("%d%s", numel(removed), ternary(isempty(removed), "", "  (" + strjoin(removed, ", ") + ")")));

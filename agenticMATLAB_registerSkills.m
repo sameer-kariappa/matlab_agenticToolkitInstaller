@@ -1,17 +1,19 @@
-function varargout = registerMatlabSkills(opts)
-%REGISTERMATLABSKILLS  Choose your MATLAB / Simulink skill groups and set them up for your coding agents.
+function varargout = agenticMATLAB_registerSkills(opts)
+%AGENTICMATLAB_REGISTERSKILLS  Choose the skill groups of your toolkits and set them up for your coding agents.
 %
-%   registerMatlabSkills()                                   % asks: all projects, or this project
-%   registerMatlabSkills(Scope="user")                       % all projects
-%   registerMatlabSkills(Scope="project")                    % the current folder's project
-%   registerMatlabSkills(Scope="project", ProjectFolder=f)   % that project only
-%   registerMatlabSkills(Choose=false)                       % no window: use the saved choices
-%   r = registerMatlabSkills(...)                            % also returns what was set up
-%                                                            % (nothing is returned otherwise)
+%   agenticMATLAB_registerSkills()                                   % asks: all projects, or this project
+%   agenticMATLAB_registerSkills(Scope="user")                       % all projects
+%   agenticMATLAB_registerSkills(Scope="project")                    % the current folder's project
+%   agenticMATLAB_registerSkills(Scope="project", ProjectFolder=f)   % that project only
+%   agenticMATLAB_registerSkills(SkillGroups=["matlab-core","radar"])   % no window: exactly these groups
+%   agenticMATLAB_registerSkills(Choose=false)                       % no window: the same groups as last time
+%   agenticMATLAB_registerSkills(Toolkits=["matk","satk"])           % change the toolkits too
+%   r = agenticMATLAB_registerSkills(...)                            % also returns what was set up
+%                                                                    % (nothing is returned otherwise)
 %
-%   SETUPMATLABAGENTS runs this for you with your saved choices. Run it yourself
+%   AGENTICMATLAB_SETUP runs this for you with your saved choices. Run it yourself
 %   whenever you want to change your skills. It reads the installed toolkits only:
-%   to update them, run SETUPMATLABAGENTS.
+%   to update them, run AGENTICMATLAB_SETUP.
 %     0  Without a Scope, asks whether to register the skills for all projects (user
 %        level) or for the project in the current folder (project level). Without the
 %        MATLAB desktop, it uses user level.
@@ -22,15 +24,12 @@ function varargout = registerMatlabSkills(opts)
 %        made in .agents/skills, .claude/skills and .cursor/skills. Only links that
 %        point into the toolkits, and copies marked .copied-by-setup, are removed.
 %     3  Claude Code, Codex, GitHub Copilot and OpenCode: runs the MathWorks Agentic Toolkit
-%        Installer's "configure" for the MATLAB and Simulink toolkits (and Polyspace
-%        only with IncludePolyspace=true), with the required groups plus your chosen groups. The
+%        Installer's "configure" for your toolkits (see Toolkits below), with the
+%        required groups plus your chosen groups. The
 %        installer sets up every one of these agents it finds on this computer: it
 %        copies the skills into ~/.claude/skills, ~/.codex/skills,
-%        ~/.copilot/skills and OpenCode's skills folder (each marked .mathworks-managed) and registers the MATLAB
-%        MCP server. Agents you install later are set up the next time this runs.
-%        When no skill group is chosen at all (no Simulink and nothing ticked),
-%        configure is not run: it would add model-based-design-core anyway. Those
-%        agents then keep their current skills and MCP entry.
+%        ~/.copilot/skills and OpenCode's skills folder (each marked .mathworks-managed) and registers the MCP
+%        servers the toolkits need. Agents you install later are set up the next time this runs.
 %     4  Cursor (not supported by the installer yet), when it is found on this
 %        computer: copies the same skills into ~/.cursor/skills, each marked with an
 %        empty .mathworks-managed file, exactly as the installer marks its own
@@ -61,29 +60,50 @@ function varargout = registerMatlabSkills(opts)
 %        is found: the same marked copies in ~/.config/devin/skills (Windows:
 %        %APPDATA%\devin\skills), or <project>/.devin/skills.
 %
-%   After setupMatlabAgents("Cursor"), ("GrokBuild") or ("Devin"), only Cursor, Grok
+%   For all projects, the MCP servers of Cursor, Grok Build and Devin are brought in line
+%   with the toolkits too.
+%
+%   After agenticMATLAB_setup(..., Agents="Cursor"), "GrokBuild" or "Devin", only Cursor, Grok
 %   Build and Devin are set up (each one found): the installer's "configure" is not run.
 %
-%   Skills lists: chosenMatlabSkills.md keeps your choices, one table per toolkit
-%   with a Use column (Yes / No) per skill group, the releases, and in the main list
-%   a change history (new releases, groups and skills). A project list builds on the
-%   main list: its groups are shown ticked and locked, and you tick extra groups for
-%   the project. To edit the list by hand instead of in the window, set Use, then run
-%   registerMatlabSkills(Choose=false). With Source="github", if a newer toolkit
-%   release is out, it offers to run SETUPMATLABAGENTS instead. GitHub allows 60
-%   unauthenticated API requests per hour; one GitHub read uses 4.
+%   Remembered choices: the toolkits and skill groups you chose last time are selected
+%   again. They come from what the MathWorks installer saved (its state.yaml), so changes
+%   made with the installer itself are picked up; a line says what changed. When the
+%   installer has nothing saved (only Cursor, Grok Build or Devin on this computer), they
+%   come from chosenMatlabSkills.md.
+%
+%   Skills lists: chosenMatlabSkills.md shows your choices, one table per toolkit with a
+%   Use column (Yes / No) per skill group, the releases, and in the main list a change
+%   history (new releases, groups and skills). It is written by every run: change the
+%   groups in the window or with SkillGroups, not in the file. A project list builds on
+%   the main list: its groups are shown ticked and locked, and you tick extra groups for
+%   the project. With Source="github", if a newer toolkit release is out, it offers to run
+%   AGENTICMATLAB_SETUP instead. GitHub allows 60 unauthenticated API requests per hour;
+%   one GitHub read uses 4.
 %
 %   When Claude Code or Codex skills are set up as well as Cursor's, a note says the
 %   skills might appear twice in Cursor, which can also load .claude/skills and
 %   .codex/skills. Devin loads Claude Code's, Cursor's, Codex's and Copilot's skills
 %   too: a note gives the read_config_from setting that turns that off.
 %
+%   What the Command Window shows is also saved, one file per run, in
+%   ~/.matlab-agentic-setup/logs.
+%
 %   Name-Value options:
 %     Scope               "user" | "project". Default: ask (user level without the
 %                         MATLAB desktop).
 %     ProjectFolder       The project for Scope="project". Default: the current folder.
+%     SkillGroups         The skill groups to set up, without the window: exactly these, plus
+%                         the required ones. [] is the required groups only. A name that
+%                         several of the toolkits have (such as "control-systems") counts
+%                         for all of them, as in the MathWorks installer. With
+%                         Scope="project", the project's extra groups.
 %     Choose              true: open the skills window first (default when the MATLAB
-%                         desktop is running). false: use the choices already saved.
+%                         desktop is running). false: use the remembered choices.
+%     Toolkits            "matk" (MATLAB), "satk" (Simulink), "patk" or "polyspace", an array
+%                         of these, or "all". Default: the toolkits chosen last time. For
+%                         all projects the choice is remembered; with Scope="project" it
+%                         counts for this run only.
 %     Source              "local" (default): the installed toolkits; GitHub is asked only
 %                         when a toolkit's local files are missing.
 %                         "github": the latest releases on GitHub.
@@ -97,16 +117,11 @@ function varargout = registerMatlabSkills(opts)
 %                         system PATH, for example agents a company portal manages.
 %                         Searched first, and put in front of the PATH the MathWorks
 %                         installer runs with. Saved, so later runs (and
-%                         setupMatlabAgents) use them too; [] clears them. Without
+%                         agenticMATLAB_setup) use them too; [] clears them. Without
 %                         it, only the usual install folders and the PATH are searched.
 %                         Default: the saved folders.
-%     IncludePolyspace    true: also set up the Polyspace Agentic Toolkit (MCP server and
-%                         skills) in every agent. Asks first, then warns when Polyspace
-%                         is not found on this computer. Its skill groups are added to
-%                         the window. Saved for later runs. false: remove it again.
-%                         Default: the saved choice, or false.
 %
-%   See also SETUPMATLABAGENTS.
+%   See also AGENTICMATLAB_SETUP.
 
 arguments
     opts.Scope (1,1) string {mustBeMember(opts.Scope, ["", "user", "project"])} = ""
@@ -116,35 +131,59 @@ arguments
     opts.ReplaceSkillCopies (1,1) logical = true
     opts.ShowBanner (1,1) logical = true
     opts.AgentFolders (1,:) string {mustBeFolder} = agentSetup.internal.agentFolders()
-    opts.IncludePolyspace (1,1) logical = agentSetup.internal.polyspace.saved()
+    opts.SkillGroups (1,:) string = string(missing)   % missing: not given
+    opts.Toolkits (1,:) string = strings(1, 0)          % default: the remembered ones
 end
 
-% Returns nothing unless an output is asked for (r = registerMatlabSkills(...)).
-result = registerSkills(opts);
+% Returns nothing unless an output is asked for (r = agenticMATLAB_registerSkills(...)).
+stopLog = agentSetup.internal.logs.start("agenticMATLAB_registerSkills");   % [] when setup runs this
+stopWarnings = agentSetup.internal.logs.collectWarnings();   % [] too: setup shows them all at its end
+try
+    result = registerSkills(opts);
+    if ~isempty(stopWarnings) && result.chosen, printEnd(result); end
+catch err
+    if ~isempty(stopWarnings) && ~isempty(agentSetup.internal.logs.warnings()), agentSetup.internal.logs.printWarnings(); end
+    if ~isempty(stopLog), agentSetup.internal.logs.addError(err); end
+    rethrow(err);
+end
 if nargout > 0, varargout{1} = result; end
 end
 
+function printEnd(result)
+% Last: how each agent ended up, and every warning of the run.
+import agentSetup.internal.*
+import agentSetup.internal.util.*
+line = repmat('=', 1, 78);
+fprintf("\n%s\n  Result\n%s\n", line, line);
+agent.printResults(agent.results(result, savedMode() == "all"));
+logs.printWarnings();
+fprintf("%s\n\n", line);
+end
+
 function result = registerSkills(opts)
-% The work of registerMatlabSkills; see its help.
+% The work of agenticMATLAB_registerSkills; see its help.
 import agentSetup.internal.*
 import agentSetup.internal.util.*
 
 % These scripts need R2023a or later (Simulink Agentic Toolkit; readlines/writelines).
 if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R2023a")
-    error("registerMatlabSkills:oldRelease", "registerMatlabSkills needs MATLAB R2023a or later. This is R%s.", version("-release"));
+    error("agenticMATLAB_registerSkills:oldRelease", "agenticMATLAB_registerSkills needs MATLAB R2023a or later. This is R%s.", version("-release"));
 end
 
 agentFolders(opts.AgentFolders);                 % saved for later runs
+if isempty(opts.Toolkits), opts.Toolkits = toolkit.remembered(); end
+toolkit.chosen(opts.Toolkits);                   % for everything called from here
+if ~any(ismissing(opts.SkillGroups)), opts.Choose = false; end
 oldMarkers = legacy.oldSkillMarker();             % marker of older versions of these scripts
 listName = "chosenMatlabSkills.md";
 home = homeFolder();
 mainList = fullfile(home, ".agents", listName);
 useInstaller = savedMode() == "all";
-setupName = "setupMatlabAgents";
+setupName = "agenticMATLAB_setup";
 if opts.Scope == ""
     opts.Scope = askScope(opts.ProjectFolder, opts.Choose);
     if opts.Scope == ""
-        printWarn("Cancelled: nothing was registered or removed.");
+        printInfo("Cancelled: nothing was registered or removed.");
         result = emptyResult("", agent.list(), "");
         return
     end
@@ -163,8 +202,9 @@ else
 end
 
 if opts.ShowBanner
-    printBanner("Register MATLAB / Simulink skills for your coding agents");
+    printBanner("Register " + strjoin([toolkit.list().product], " / ") + " skills for your coding agents");
 end
+printKV("Toolkits", strjoin([toolkit.list().name], ", "));
 printKV("Scope", opts.Scope + " (" + where + ")");
 agents = agent.list();                           % the agents set up here, not by the installer
 names = strjoin([agents.Name], " and ");
@@ -174,43 +214,39 @@ if ~isempty(agentFolders())
 end
 printKV("Agents", ternary(useInstaller, ...
     "every agent found: Claude Code, Codex, GitHub Copilot, OpenCode (via the MathWorks installer), " + names, ...
-    names + " only (as set up by setupMatlabAgents(""" + strjoin([agents.Arg], """) or (""") + """))"));
+    names + " only (as set up by agenticMATLAB_setup with Agents=""Cursor"")"));
 for k = 1:numel(agents)
-    printKV(agents(k).Product, ternary(found(k), "found", "not found: skipped (install it, then run this again)"));
+    printKV(agents(k).Product, ternary(found(k), "found", "not found: skipped"));
 end
 result = emptyResult(opts.Scope, agents, root);
-hadPolyspace = polyspace.saved();
 polyspaceInfo = polyspace.findInstall();
-if polyspace.ask(opts.IncludePolyspace)
-    if opts.ShowBanner, polyspace.report(polyspaceInfo, useInstaller); end   % setupMatlabAgents did it in step 2
-    if ~polyspace.included()
-        printWarn("The Polyspace toolkit is not installed. Run setupMatlabAgents(IncludePolyspace=true): the");
-        printWarn("MathWorks installer (v0.5.0 or later) downloads it.");
+fromSetup = ~opts.ShowBanner;                    % agenticMATLAB_setup did these in its own steps
+if any(toolkit.chosen() == "patk") && ~fromSetup, polyspace.report(polyspaceInfo, useInstaller); end
+for kit = toolkit.list()
+    if ~isfolder(fullfile(catalog.toolkitsRoot(), kit.repo))
+        printWarn("The " + kit.name + " is not installed. Run agenticMATLAB_setup: it downloads it.");
     end
-elseif hadPolyspace && opts.Scope == "project"
-    printInfo("Polyspace is turned off. To remove it for all projects too, run registerMatlabSkills(Scope=""user"").");
 end
 
 % ---------------------------------------------------------------- choose
 chosen = skills.choose(Scope=opts.Scope, ProjectFolder=opts.ProjectFolder, Choose=opts.Choose, ...
-    Source=opts.Source);
+    Source=opts.Source, SkillGroups=opts.SkillGroups);
 if chosen.ranSetup
     printInfo("Setup ran instead (a toolkit needed installing or updating). It sets up the");
     printInfo("skills when it finishes; otherwise run this again.");
     return
 elseif ~chosen.saved
-    printWarn("Cancelled in the skills window: nothing was registered or removed.");
+    printInfo("Cancelled in the skills window: nothing was registered or removed.");
     return
 end
-result.chosen = true;
-
 fprintf("\n%s\n  Register the skills: %s\n%s\n", repmat('-', 1, 78), where, repmat('-', 1, 78));
 toolkitsRoot = catalog.toolkitsRoot();
 if toolkitsRoot == ""
-    printWarn("The MATLAB / Simulink Agentic Toolkits are not installed. Run setupMatlabAgents first.");
+    printWarn("The Agentic Toolkits are not installed. Run agenticMATLAB_setup first.");
     return
 end
 printKV("Installed toolkits", toolkitsRoot);
+result.chosen = true;
 
 % ---------------------------------------------------------------- what to set up
 fprintf("\n");
@@ -245,16 +281,7 @@ if opts.Scope == "project"
 end
 
 % ---------------------------------------------------------------- 2 installer agents
-if useInstaller && isempty(instGroups)
-    % With no skill group, the installer's configure still adds its required group
-    % (model-based-design-core), even without Simulink. So it is not run at all.
-    fprintf("\n  MathWorks Agentic Toolkit Installer: configure\n");
-    printWarn("No skill groups chosen: the installer's configure was not run, because it would add");
-    printWarn("the Model-Based Design Core skills anyway. Claude Code, Codex, GitHub Copilot and OpenCode keep");
-    printWarn("their current skills and MATLAB MCP server entry (none, on a first setup). Choose at");
-    printWarn("least one skill group with registerMatlabSkills to set them up.");
-    result.installer = "not run: no skill groups chosen";
-elseif useInstaller
+if useInstaller
     result.installer = installer.configure(instGroups, opts.Scope, root);
 else
     fprintf("\n");
@@ -272,7 +299,10 @@ for k = 1:numel(agents)
     elseif found(k)
         result.(a.Key) = skills.syncMarkedCopies(a.skillsFolder(root), agentWanted, toolkitsRoot, oldMarkers, ...
             opts.ReplaceSkillCopies, a.Name);
-        polyspace.syncServer(a, home, polyspaceInfo, opts.Scope == "user");
+        if opts.Scope == "user"                  % MCP servers are for all projects only
+            if ~fromSetup, syncMatlabServer(a, home); end
+            polyspace.syncServer(a, home, polyspaceInfo, true);
+        end
     else
         fprintf("\n  %s\n", a.Name);
         printInfo(a.Product + " not found: skipped, the same way the installer skips agents it does not find.");
@@ -280,7 +310,7 @@ for k = 1:numel(agents)
 end
 
 if opts.Scope == "project" && isfolder(fullfile(root, ".git"))
-    printInfo("Git repo: these skill folders are copies that registerMatlabSkills replaces on every run.");
+    printInfo("Git repo: these skill folders are copies that agenticMATLAB_registerSkills replaces on every run.");
     printInfo("Consider adding " + strjoin([agents.Folder, ".claude", ".codex"] + "/skills/", ", ") + ...
         " and .github/skills/ to .gitignore.");
 end
@@ -292,8 +322,23 @@ printInfo("Skills load when your coding agent starts a new session.");
 result.skills = agentWanted;
 end
 
+function syncMatlabServer(a, home)
+% Bring the agent's MATLAB MCP server in line with the toolkits of this run.
+import agentSetup.internal.*
+import agentSetup.internal.util.*
+[outcome, msg, args] = toolkit.syncMatlabServer(a, home);
+switch outcome
+    case {"added", "updated", "removed"}
+        printOK("MCP server 'matlab' " + outcome + ternary(outcome == "added", " to ", " in ") + a.McpFileName + "." + msg);
+    case "failed"
+        printWarn(msg);
+        storage = string(fileparts(catalog.toolkitsRoot()));
+        a.printManualEntry(a.mcpFile(home), "matlab", fullfile(storage, "bin", platform.detect().serverName), args);
+end
+end
+
 function result = emptyResult(scope, agents, root)
-% What registerMatlabSkills returns before anything is set up: for each agent its
+% What agenticMATLAB_registerSkills returns before anything is set up: for each agent its
 % skills folder (<key>Folder) and the counts of skills set up (<key>).
 import agentSetup.internal.util.*
 result = struct("scope", scope, "skills", strings(0, 3), "installer", "", "chosen", false);
@@ -314,7 +359,7 @@ if ~canAsk || ~usejava("desktop")
     return
 end
 project = string(javaCanonical(projectFolder));
-fig = uifigure("Name", "Register MATLAB and Simulink skills", "Tag", "registerMatlabSkills.scope", ...
+fig = uifigure("Name", "Register MATLAB and Simulink skills", "Tag", "agenticMATLAB_registerSkills.scope", ...
     "Position", [100 100 560 250]);
 movegui(fig, "center");
 fig.CloseRequestFcn = @(f, ~) done(f, "");
@@ -326,7 +371,7 @@ userBtn = uiradiobutton(bg, "Text", "User level: all projects you work on on thi
     "Position", [10 95 520 22], "Value", true, "Tag", "user");
 uiradiobutton(bg, "Text", "Project level: only the project in this folder", ...
     "Position", [10 55 520 22], "Tag", "project");
-uilabel(bg, "Text", project, "Position", [32 30 500 22], "FontColor", [0.4 0.4 0.4], ...
+uilabel(bg, "Text", project, "Position", [32 30 500 22], "FontColor", [0.5 0.5 0.5], ...
     "Tooltip", project, "Tag", "projectFolder");
 bar = uigridlayout(g, [1 3], "ColumnWidth", {"1x", "fit", "fit"}, "Padding", [0 0 0 0]);
 uilabel(bar, "Text", "");
@@ -347,11 +392,3 @@ function done(fig, how)
 fig.UserData = how;
 uiresume(fig);
 end
-
-%% ======================================================================
-%% Agents
-%% ======================================================================
-
-%% ======================================================================
-%% Skills list
-%% ======================================================================

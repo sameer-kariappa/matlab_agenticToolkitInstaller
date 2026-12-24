@@ -12,20 +12,23 @@
 MathWorks updates the toolkits regularly, typically every two weeks, so update often to get the latest
 capabilities and fixes.
 
-To get the latest versions of the toolkits, including the MATLAB MCP Server, run `setupMatlabAgents()` again.
-It downloads the latest installer, updates the toolkits, copies the updated skills for every agent, and offers
-to run `registerMatlabSkills` so that you can enable skill groups added in the new release.
+To get the latest versions of the toolkits, including the MATLAB MCP Server, run `agenticMATLAB_setup` again and
+keep the toolkits it has selected. It downloads the latest installer, updates the toolkits, copies the updated skills for every agent, and offers
+to run `agenticMATLAB_registerSkills` so that you can enable skill groups added in the new release.
 
 ## Update These Scripts
 
 To update these scripts, download the
 [latest release](https://github.com/sameer-kariappa/matlab_agenticToolkitInstaller/releases/latest), which
 lists what changed, and extract it into your folder for these scripts, replacing the files there.
+If you update from v0.4.2 or earlier, the functions have [new names](Reference.md#old-function-names).
+Delete the old files, `setupMatlabAgents.m` and `registerMatlabSkills.m`, from your folder: extracting the new version
+does not remove them, and they no longer work.
 The scripts need the `+agentSetup` folder that comes with them: keep it in the same folder. (Only that
 folder goes on the MATLAB path; MATLAB finds `+agentSetup` through it.)
 
 Until MathWorks supports your agent directly, we recommend keeping these scripts in a permanent folder and
-adding that folder to the MATLAB path. Then `setupMatlabAgents` and `registerMatlabSkills` work from any
+adding that folder to the MATLAB path. Then `agenticMATLAB_setup` and `agenticMATLAB_registerSkills` work from any
 current folder:
 
 ```matlab
@@ -38,7 +41,7 @@ If you set up the toolkits before the Agentic Toolkit Installer, with `setupAgen
 (`agenticToolkitInstaller.mltbx`) or the earlier agent-driven setup, that installation must be removed before the
 installer installs.
 
-`setupMatlabAgents` looks for a previous installation in step 1 and lists what it finds. When you confirm the
+`agenticMATLAB_setup` looks for a previous installation in step 1 and lists what it finds. When you confirm the
 install, it removes it from MATLAB, the same way as the
 [manual installation guide](https://github.com/sameer-kariappa/matlab_agenticToolkits_manualInstall):
 
@@ -63,10 +66,10 @@ It also offers to comment out the old `addpath(...)` and `satk_initialize` lines
 ### If the Installer Still Finds a Previous Installation
 
 The installer removes what is left only when you run it yourself and confirm. If step 4 stops for this reason,
-`setupMatlabAgents` prints the command to run with your paths filled in, which is easiest to copy. To finish:
+`agenticMATLAB_setup` prints the command to run with your paths filled in, which is easiest to copy. To finish:
 
 1. Close your coding agents.
-2. Run the installer that `setupMatlabAgents` downloaded. Replace `<matlabroot>` with the output of `matlabroot`
+2. Run the installer that `agenticMATLAB_setup` downloaded. Replace `<matlabroot>` with the output of `matlabroot`
    in MATLAB.
 
    On macOS or Linux, in Terminal:
@@ -83,7 +86,7 @@ The installer removes what is left only when you run it yourself and confirm. If
 3. When the installer asks to remove the previous installation, confirm.
 4. In MATLAB, finish the setup:
    ```matlab
-   setupMatlabAgents(SkipInstall=true)
+   agenticMATLAB_setup(toolkits,SkipInstall=true)
    ```
 
 For details, see
@@ -113,7 +116,7 @@ For details, see
    `.mathworks-managed` file from `~/.config/devin/skills` and the `.devin/skills` folder of any project. On
    Windows, these are in `%APPDATA%\devin`. If you added `read_config_from` to `~/.config/devin/config.json`,
    remove it to load your other agents' skills again.
-   If you included Polyspace, also delete the `polyspace` entry from the file in steps 3, 5, and 6.
+   If you set up Polyspace, also delete the `polyspace` entry from the file in steps 3, 5, and 6.
 7. In MATLAB, run `rmpref("MatlabAgenticToolkits")`.
-8. Delete `~/.matlab-agentic-setup/`, `~/.agents/chosenMatlabSkills.md`, and your folder for these scripts. If
+8. Delete `~/.matlab-agentic-setup/` (the installer, its older versions, and the log files), `~/.agents/chosenMatlabSkills.md`, and your folder for these scripts. If
    you added that folder to the MATLAB path, remove it with `rmpath("<your folder>")`.

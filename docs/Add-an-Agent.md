@@ -27,7 +27,7 @@ supports an agent, its `configure` sets it up: remove the agent's class from
    |---|---|---|
    | `Name` | `"Kiro"` | Output, summary rows, and the agents named in the docs |
    | `Product` | `"Kiro CLI"` | What is looked for: "Kiro CLI not found" |
-   | `Arg` | `"Kiro"` | `setupMatlabAgents("Kiro")` |
+   | `Arg` | `"Kiro"` | `agenticMATLAB_setup(toolkits,Agents="Kiro")` |
    | `Aliases` | `strings(1, 0)` | Other accepted spellings of `Arg` (case is ignored anyway) |
    | `Key` | `"kiro"` | Field of the results: `info.kiro`, `result.kiro`, `result.kiroFolder` |
    | `Folder` | `".kiro"` | Its folder in the home folder and in projects |
@@ -44,7 +44,7 @@ supports an agent, its `configure` sets it up: remove the agent's class from
    - `locate`: where the agent is installed, or `""`. Look in the folder its
      installer uses, then on the PATH (`agentSetup.internal.util.findOnPath`).
    - `setServer`, `checkServer` and `removeServer`: add, test and remove an MCP
-     server entry (`"matlab"`, and `"polyspace"` with `IncludePolyspace=true`).
+     server entry (`"matlab"` or `"polyspace"`, depending on the toolkits).
      For a JSON file with an `mcpServers` object (like Cursor), call
      `agentSetup.internal.json.setServer`, `checkServer` and `removeServer`. For a TOML file with
      `[mcp_servers.<name>]` tables (like Grok Build), call the `toml` ones. Other
@@ -81,20 +81,20 @@ supports an agent, its `configure` sets it up: remove the agent's class from
    Cursor location. They all run on the macOS and Linux runners.
 
 6. Update the user docs: the agent lists in the [README](../README.md), a section in
-   [Agents and the MATLAB MCP Server](Agents-and-MCP.md) (where its MCP entry and
+   [Agents and MCP Servers](Agents-and-MCP.md) (where its MCP entry and
    skills go, and anything it reads from other agents' folders), the options in
    [Reference](Reference.md), and [Update and Uninstall](Update-and-Uninstall.md).
-   The help text of `setupMatlabAgents.m` and `registerMatlabSkills.m` names the
+   The help text of `agenticMATLAB_setup.m` and `agenticMATLAB_registerSkills.m` names the
    agents too.
 
 ## How the Code Is Organized
 
 | Folder | Contents |
 |---|---|
-| `setupMatlabAgents.m` | The seven setup steps, each a local function |
-| `registerMatlabSkills.m` | Register the skills (the skill group window is `skills.choose` and `skills.chooseGroups`) |
+| `agenticMATLAB_setup.m` | The seven setup steps, each a local function |
+| `agenticMATLAB_registerSkills.m` | Register the skills (the skill group window is `skills.choose` and `skills.chooseGroups`) |
 | `+agentSetup/+internal` | Everything else, by namespace: `help agentSetup.internal` |
 | `+agentSetup/+internal/+legacy` | Earlier installations; removable as a whole: `help agentSetup.internal.legacy` |
 | `tests/unit` | Fast tests of the namespace functions, imports and Code Analyzer |
-| `tests/integration` | `setupMatlabAgents` and `registerMatlabSkills` against a fake installer (macOS and Linux) |
+| `tests/integration` | `agenticMATLAB_setup` and `agenticMATLAB_registerSkills` against a fake installer (macOS and Linux) |
 | `.github/workflows/tests.yml` | Runs all tests on Linux, Windows and macOS for every pull request |
