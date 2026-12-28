@@ -66,10 +66,22 @@ to set up the toolkits you choose for your agents, from MATLAB:
 
 ### Download
 
-1. Download the [latest release](https://github.com/sameer-kariappa/matlab_agenticToolkitInstaller/releases/latest).
-   Under **Assets**, click **Source code (zip)**.
-2. Extract the ZIP file into a new folder. Choose any name and location, for example `agenticToolkitInstaller`.
-3. In MATLAB, open that folder as the current folder.
+In MATLAB, run these lines. They download the latest release into the folder `agenticMATLAB` in your MATLAB folder,
+usually `Documents/MATLAB`, and add it to the MATLAB path:
+
+```matlab
+folder = fullfile(userpath,"agenticMATLAB");
+unzip("https://github.com/sameer-kariappa/matlab_agenticToolkitInstaller/releases/latest/download/agenticMATLAB.zip",folder)
+addpath(folder)
+```
+
+You can use another folder that you can write to: change the first line. Or download
+[agenticMATLAB.zip](https://github.com/sameer-kariappa/matlab_agenticToolkitInstaller/releases/latest/download/agenticMATLAB.zip)
+in a browser, extract it into a folder, and add that folder to the path with `addpath`.
+
+Keep the folder: these scripts [update themselves](#update) in it. `addpath` lasts until you close MATLAB. To keep the
+folder on the path, add the line `addpath(fullfile(userpath,"agenticMATLAB"))` to your
+[`startup.m`](https://www.mathworks.com/help/matlab/ref/startup.html).
 
 ### Run Setup
 
@@ -236,17 +248,16 @@ Expected result:
 ## Update
 
 MathWorks updates the toolkits regularly, typically every two weeks. To update them, run `agenticMATLAB_setup`
-again from the folder that contains these scripts. The window opens with the toolkits you chose last time.
+again. The window opens with the toolkits you chose last time.
 
-Until MathWorks supports your agent directly, we recommend keeping these scripts in a permanent folder and
-adding that folder to the MATLAB path, so that `agenticMATLAB_setup` and `agenticMATLAB_registerSkills` work from any
-current folder:
+These scripts have updates too. When there is a newer version, `agenticMATLAB_setup` asks whether to update them
+first. After the update, run `agenticMATLAB_setup` again. To update only the scripts, run:
 
 ```matlab
-addpath("<your folder>")
+agenticMATLAB_selfUpdate
 ```
 
-To update these scripts, to upgrade from an older installation, or to uninstall, see
+The update replaces the scripts in the folder they are in, so your MATLAB path stays the same. For details, to upgrade from an older installation, or to uninstall, see
 [Update and Uninstall](docs/Update-and-Uninstall.md).
 
 ## More Information

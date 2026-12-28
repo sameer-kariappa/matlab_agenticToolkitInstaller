@@ -84,7 +84,7 @@ These scripts keep their own files in `~/.matlab-agentic-setup` (Windows: `%USER
 | Path | Contents |
 |------|----------|
 | `agentic-toolkit-installer` (`.exe` on Windows) | The Agentic Toolkit Installer that setup downloaded last |
-| `archive/` | Older versions of the installer, for example `agentic-toolkit-installer-v0.4.1`. When setup downloads a new version, the one it replaces is kept here. |
+| `archive/` | Older versions of the installer, for example `agentic-toolkit-installer-v0.4.1`. When setup downloads a new version, the one it replaces is kept here. Also older versions of these scripts, for example `scripts-v0.5.0`: see [Update These Scripts](Update-and-Uninstall.md#update-these-scripts) |
 | `logs/` | One log file for each run of `agenticMATLAB_setup` or `agenticMATLAB_registerSkills`, for example `2026-12-22_141530_agenticMATLAB_setup.log` |
 | `logs/mathworks-installer-logs/` | The detailed logs that the MathWorks installer itself writes for `install` and `configure`. One run can create several. Look here if the installer failed: see [Which Log to Look At](Troubleshooting.md#which-log-to-look-at) |
 
@@ -129,6 +129,7 @@ What each toolkit sets up in your agents:
 | `FixStartup` | `true` | Offer to comment out old Simulink Agentic Toolkit setup lines in `startup.m`. A backup is saved first. |
 | `AskRegisterSkills` | `true` | At the end of setup, ask whether to choose skills for all your projects now. With `false`, setup still shows which skills are registered, but does not warn you if there are none. |
 | `AgentFolders` | Saved folders, or none | Extra folders that contain the agents' commands (`claude`, `codex`, `copilot`, `cursor`, `grok`, `devin`), for agents that are not on the system PATH. They are searched first, and added to the front of the PATH that the MathWorks installer runs with. Saved for later runs and `agenticMATLAB_registerSkills`. A new value replaces the saved folders, and `[]` clears them. Without this option, setup searches only the usual install folders and the PATH. |
+| `CheckForUpdate` | `true` | Before anything else, look for a newer version of these scripts and ask whether to update them. To stay on the version you have, set this option to `false`. With `matlab -batch`, setup only says that there is a newer version. |
 
 For example:
 
@@ -168,6 +169,28 @@ Your choices come from the first of these that exists:
 `chosenMatlabSkills.md` also lists every skill group and a history of new releases and skills. To change your groups,
 use the window or `SkillGroups`: changes you make in the file can be lost.
 
+### `agenticMATLAB_selfUpdate`
+
+```matlab
+agenticMATLAB_selfUpdate
+agenticMATLAB_selfUpdate(CheckOnly=true)
+result = agenticMATLAB_selfUpdate(___)
+```
+
+Updates these scripts, not the toolkits, to their latest release. See
+[Update These Scripts](Update-and-Uninstall.md#update-these-scripts).
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `CheckOnly` | `false` | Only show whether there is a newer version. |
+
+`result` has the fields `installed` and `latest` (versions), `folder`, `archive` (where the replaced version is kept),
+and `status`: `"updated"`, `"available"`, `"up to date"`, `"clone"`, or `"cancelled"`.
+
+**Version numbers:** the first three numbers are the version of the MathWorks Agentic Toolkit Installer that the
+scripts were written for, for example v0.5.0. A fourth number counts later releases of these scripts for the same
+installer: v0.5.0.1 is newer than v0.5.0.
+
 ### Old Function Names
 
 The functions were renamed in v0.5.0. The old names, `setupMatlabAgents` and `registerMatlabSkills`, no longer work:
@@ -186,6 +209,7 @@ The functions were renamed in v0.5.0. The old names, `setupMatlabAgents` and `re
 |------|-------------|
 | `agenticMATLAB_setup.m` | Install or update the toolkits and set up all your agents. |
 | `agenticMATLAB_registerSkills.m` | Set up skill groups for all agents, at user or project scope. |
+| `agenticMATLAB_selfUpdate.m` | Update these scripts to their latest release. |
 | `+agentSetup/` | The code these scripts use. Keep it in the same folder as the scripts. |
 | `tests/` | Tests: `addpath("tests")`, then `runAgentSetupTests`. They change nothing outside temporary folders. In the GitHub repository only: the release download leaves out `tests/` and `.github/`. |
 

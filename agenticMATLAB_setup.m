@@ -149,7 +149,12 @@ function setupInfo = agenticMATLAB_setup(toolkits, opts)
 %                         it, only the usual install folders and the PATH are searched.
 %                         Default: the saved folders.
 %
-%   See also AGENTICMATLAB_REGISTERSKILLS.
+%     CheckForUpdate      true = first look for a newer version of these scripts and, when
+%                         there is one, ask whether to update them (see
+%                         AGENTICMATLAB_SELFUPDATE). After an update, run setup again.
+%                         false = do not look, to stay on this version. Default: true.
+%
+%   See also AGENTICMATLAB_REGISTERSKILLS, AGENTICMATLAB_SELFUPDATE.
 
 arguments
     toolkits (1,:) string = strings(1, 0)
@@ -162,6 +167,7 @@ arguments
     opts.DisableTelemetry (1,1) logical = false
     opts.AskRegisterSkills (1,1) logical = true
     opts.AgentFolders (1,:) string {mustBeFolder} = agentSetup.internal.agentFolders()
+    opts.CheckForUpdate (1,1) logical = true
 end
 import agentSetup.internal.*
 import agentSetup.internal.util.*
@@ -172,6 +178,10 @@ if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R
 end
 [s.mode, s.explicitInstallerAgent] = parseAgents(opts.Agents);
 if ~isempty(toolkits), toolkits = toolkit.parse(toolkits); end   % an error here comes before any change
+if opts.CheckForUpdate && selfupdate.offer()
+    if nargout > 0, setupInfo = struct(); end
+    return                             % these scripts were replaced: call nothing else of them
+end
 agentFolders(opts.AgentFolders);       % saved: agenticMATLAB_registerSkills and later runs use them too
 s.opts = opts;
 

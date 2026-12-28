@@ -1,0 +1,36 @@
+# Pushing a version tag (v0.5.0, v0.5.0.1) runs the tests, then makes a DRAFT release with
+# agenticMATLAB.zip and release.json. Nobody gets it until you publish it on GitHub: write
+# the notes, check the files, then click Publish and keep "Set as the latest release".
+#
+# Never move the tag of a published release: copies that already have that version would
+# not see the change. Give the fix the next number instead (v0.5.0.1).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  draft:
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Stop if this version is already released
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::$TAG already has a release. Use the next version number."
+            exit 1
+          fi
+      - name: Build
+        run: python3 .github/scripts/build_release.py "$TAG" dist
+      - name: Make the draft release
+        run: gh release create "$TAG" dist/agenticMATLAB.zip dist/release.json --draft --verify-tag --title "$TAG" --generate-notes

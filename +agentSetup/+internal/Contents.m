@@ -1,4 +1,4 @@
-% Internal code of agenticMATLAB_setup and agenticMATLAB_registerSkills
+% Internal code of agenticMATLAB_setup, agenticMATLAB_registerSkills and agenticMATLAB_selfUpdate
 %
 % Not meant to be called directly: these can change between versions.
 %
@@ -19,6 +19,7 @@
 %   toml      - The MCP server table in TOML configuration files (Grok Build).
 %   yaml      - A minimal reader for the installer's state.yaml.
 %   logs      - The log file of each run (~/.matlab-agentic-setup/logs).
+%   selfupdate - Update these scripts from their latest release.
 %   legacy    - Installations made before the current setup. Removable: see
 %               help agentSetup.internal.legacy.
 %   util      - Output, questions (askChoice; tests answer with autoAnswers), paths.
