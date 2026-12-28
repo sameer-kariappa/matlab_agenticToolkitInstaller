@@ -1,21 +1,24 @@
-function exe = findCommand(name, searchPath)
+function exe = findCommand(name, everywhere)
 % A command in the AgentFolders (see agentSetup.internal.agentFolders) first, then,
-% with searchPath (the default), on the system PATH. "" if none. On Windows,
-% name.exe, name.cmd and name.bat count.
+% with everywhere (the default), in the folders where agents usually install their
+% commands (installer.commandFolders) and on the system PATH: the same folders in the same
+% order as the installer gets. "" if none. On Windows, name.exe, name.cmd and name.bat count.
 arguments
     name (1,1) string
-    searchPath (1,1) logical = true
+    everywhere (1,1) logical = true
 end
 import agentSetup.internal.*
 import agentSetup.internal.util.*
+folders = agentFolders();
+if everywhere, folders = [folders, installer.commandFolders(getenv("PATH"))]; end
 exts = "";
 if ispc, exts = [".exe", ".cmd", ".bat", ""]; end
-for f = agentFolders()
+for f = folders
     for e = exts
         c = fullfile(f, name + e);
         if isfile(c), exe = string(c); return; end
     end
 end
 exe = "";
-if searchPath, exe = findOnPath(name); end
+if everywhere, exe = findOnPath(name); end
 end

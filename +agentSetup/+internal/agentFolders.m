@@ -1,6 +1,6 @@
 function folders = agentFolders(newFolders)
 % Extra folders to look in for the agents' commands: the AgentFolders option of
-% setupMatlabAgents and registerMatlabSkills, saved in the MatlabAgenticToolkits pref.
+% agenticMATLAB_setup and agenticMATLAB_registerSkills, saved in the MatlabAgenticToolkits pref.
 % For agents that are not on the system PATH, for example agents a company portal
 % manages. They are searched before the usual folders and the PATH.
 %

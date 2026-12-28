@@ -1,8 +1,8 @@
 function n = cleanUpOldSetup(folders, toolkitsRoot)
 % Remove what older versions of these scripts made: links that point into a
 % toolkit's skills-catalog, and copies marked .copied-by-setup. Never deletes
-% through a link and never touches anything else. setupMatlabAgents runs it before
-% the installer, so nothing is in the installer's way; registerMatlabSkills runs it
+% through a link and never touches anything else. agenticMATLAB_setup runs it before
+% the installer, so nothing is in the installer's way; agenticMATLAB_registerSkills runs it
 % in the folders it sets up.
 import agentSetup.internal.legacy.*
 import agentSetup.internal.util.*

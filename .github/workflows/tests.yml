@@ -1,5 +1,5 @@
 # Runs tests/runAgentSetupTests on every push to main and every pull request:
-# the unit tests, Code Analyzer, and the integration test (setupMatlabAgents with a
+# the unit tests, Code Analyzer, and the integration test (agenticMATLAB_setup with a
 # fake installer; it skips itself on Windows). MATLAB is free for public projects
 # on GitHub-hosted runners: no licence or secret is needed.
 name: Tests

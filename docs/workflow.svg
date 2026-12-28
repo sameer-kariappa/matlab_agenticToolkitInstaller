@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 180" width="960" height="180" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
-  <title>setupMatlabAgents, then registerMatlabSkills, then shareMATLABSession, connected to your agent</title>
+  <title>agenticMATLAB_setup, then agenticMATLAB_registerSkills, then shareMATLABSession, connected to your agent</title>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
       <path d="M0,0 L10,5 L0,10 z" fill="#5b6472"/>
@@ -9,26 +9,26 @@
   <!-- Solid card so it reads the same in GitHub's light and dark themes -->
   <rect x="0" y="0" width="960" height="180" rx="16" fill="#f7f8fa"/>
 
-  <!-- 1 setupMatlabAgents -->
+  <!-- 1 agenticMATLAB_setup -->
   <rect x="30" y="40" width="220" height="100" rx="12" fill="#ffffff" stroke="#d0d5dd" stroke-width="1.5"/>
   <circle cx="58" cy="68" r="14" fill="#0b6bcb"/>
   <text x="58" y="73" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
   <text x="82" y="73" font-size="15" font-weight="600" fill="#1d2939">Install</text>
-  <text x="50" y="114" font-size="15" font-family="SFMono-Regular, Menlo, Consolas, monospace" fill="#0b6bcb">setupMatlabAgents</text>
+  <text x="50" y="114" font-size="11" font-family="SFMono-Regular, Menlo, Consolas, monospace" fill="#0b6bcb">agenticMATLAB_setup</text>
 
-  <!-- 2 registerMatlabSkills -->
+  <!-- 2 agenticMATLAB_registerSkills -->
   <rect x="290" y="40" width="220" height="100" rx="12" fill="#ffffff" stroke="#d0d5dd" stroke-width="1.5"/>
   <circle cx="318" cy="68" r="14" fill="#0b6bcb"/>
   <text x="318" y="73" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
   <text x="342" y="73" font-size="15" font-weight="600" fill="#1d2939">Choose skills</text>
-  <text x="310" y="114" font-size="15" font-family="SFMono-Regular, Menlo, Consolas, monospace" fill="#0b6bcb">registerMatlabSkills</text>
+  <text x="310" y="114" font-size="11" font-family="SFMono-Regular, Menlo, Consolas, monospace" fill="#0b6bcb">agenticMATLAB_registerSkills</text>
 
   <!-- 3 shareMATLABSession -->
   <rect x="550" y="40" width="220" height="100" rx="12" fill="#ffffff" stroke="#d0d5dd" stroke-width="1.5"/>
   <circle cx="578" cy="68" r="14" fill="#0b6bcb"/>
   <text x="578" y="73" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
   <text x="602" y="73" font-size="15" font-weight="600" fill="#1d2939">Share MATLAB</text>
-  <text x="570" y="114" font-size="15" font-family="SFMono-Regular, Menlo, Consolas, monospace" fill="#0b6bcb">shareMATLABSession</text>
+  <text x="570" y="114" font-size="11" font-family="SFMono-Regular, Menlo, Consolas, monospace" fill="#0b6bcb">shareMATLABSession</text>
 
   <!-- Agent -->
   <rect x="810" y="62" width="120" height="56" rx="10" fill="#1d2939"/>

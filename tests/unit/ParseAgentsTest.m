@@ -1,5 +1,5 @@
 classdef ParseAgentsTest < matlab.unittest.TestCase
-    % Tests for agentSetup.internal.parseAgents: what setupMatlabAgents(agents)
+    % Tests for agentSetup.internal.parseAgents: what agenticMATLAB_setup(agents)
     % sets up.
 
     properties (TestParameter)
@@ -30,7 +30,7 @@ classdef ParseAgentsTest < matlab.unittest.TestCase
         end
 
         function unknownAgentErrors(testCase)
-            testCase.verifyError(@() agentSetup.internal.parseAgents("Gemini"), "setupMatlabAgents:unknownAgent");
+            testCase.verifyError(@() agentSetup.internal.parseAgents("Gemini"), "agenticMATLAB_setup:unknownAgent");
         end
     end
 end

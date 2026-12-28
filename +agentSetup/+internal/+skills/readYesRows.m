@@ -8,7 +8,7 @@ import agentSetup.internal.*
 import agentSetup.internal.util.*
 wanted = strings(0, 3);
 kit = "";
-shorts = strjoin([catalog.allToolkits().short], "|");   % Polyspace groups count only when it is included
+shorts = strjoin([toolkit.list().short], "|");   % only the toolkits of this run count
 for ln = splitlines(string(fileread(file))).'
     if ln == "## Change history", break; end
     if startsWith(ln, "## ")

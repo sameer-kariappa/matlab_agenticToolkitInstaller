@@ -42,7 +42,7 @@ classdef Devin < agentSetup.internal.agent.Agent
                 c = fullfile(homeFolder(), ".local", "bin", "devin");
             end
             if isfile(c), exe = string(c); return; end
-            exe = findOnPath("devin");
+            exe = findCommand("devin");
             if exe ~= "", return; end
             if ismac
                 for app = ["/Applications/Devin.app", string(fullfile(homeFolder(), "Applications", "Devin.app"))]

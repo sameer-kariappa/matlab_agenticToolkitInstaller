@@ -10,7 +10,7 @@ classdef CodeAnalyzerTest < matlab.unittest.TestCase
         function files = allFiles()
             root = string(fileparts(fileparts(fileparts(mfilename("fullpath")))));
             d = [dir(fullfile(root, "+agentSetup", "**", "*.m")); dir(fullfile(root, "tests", "**", "*.m"))];
-            files = [fullfile(root, ["setupMatlabAgents.m", "registerMatlabSkills.m"]), ...
+            files = [fullfile(root, ["agenticMATLAB_setup.m", "agenticMATLAB_registerSkills.m"]), ...
                 string(fullfile({d.folder}, {d.name}))];
             names = erase(extractAfter(files, strlength(root) + 1), ["+agentSetup", "+internal", "+", ".m"]);
             names = matlab.lang.makeValidName(strip(replace(names, ["/", "\"], "_"), "_"));

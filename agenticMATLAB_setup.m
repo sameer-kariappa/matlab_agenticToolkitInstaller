@@ -1,52 +1,64 @@
-function setupInfo = setupMatlabAgents(agents, opts)
-%SETUPMATLABAGENTS  Install or update the MATLAB & Simulink Agentic Toolkits for all your coding agents.
+function setupInfo = agenticMATLAB_setup(toolkits, opts)
+%AGENTICMATLAB_SETUP  Install or update the MATLAB, Simulink and Polyspace Agentic Toolkits for all your coding agents.
 %
-%   setupMatlabAgents()                         % all agents (the default)
-%   setupMatlabAgents("Cursor")                 % Cursor, Grok Build and Devin only
-%   setupMatlabAgents("GrokBuild")              % the same: Cursor, Grok Build and Devin only
-%   setupMatlabAgents("Devin")                  % the same: Cursor, Grok Build and Devin only
-%   setupMatlabAgents(Name=Value, ...)
-%   setupMatlabAgents(AgentFolders=f)           % also look for the agents' commands in folders f
-%   info = setupMatlabAgents(...)
+%   agenticMATLAB_setup                               % a window asks which toolkits
+%   agenticMATLAB_setup(toolkits)                     % these toolkits, no window
+%   agenticMATLAB_setup(toolkits, Name=Value)         % with options, see below
+%   agenticMATLAB_setup(Name=Value)                   % options, and the window
+%   info = agenticMATLAB_setup(...)                   % also returns what was set up
+%
+%   toolkits is one of these, or an array of them:
+%     "matk"      MATLAB Agentic Toolkit
+%     "satk"      Simulink Agentic Toolkit
+%     "patk"      Polyspace Agentic Toolkit ("polyspace" is the same)
+%     "all"       all three
+%   There is no default: without toolkits, a window asks, with your last choice ticked.
+%   The first time MATLAB is ticked, Simulink when it is installed, and Polyspace is not.
+%   Without the MATLAB desktop (matlab -batch) toolkits must be given.
+%
+%   Examples:
+%     agenticMATLAB_setup("matk")                     % MATLAB only
+%     agenticMATLAB_setup(["matk","satk"])            % MATLAB and Simulink
+%     agenticMATLAB_setup("patk")                     % Polyspace only
+%     agenticMATLAB_setup("all")                      % MATLAB, Simulink and Polyspace
+%     agenticMATLAB_setup("matk", Agents="Cursor")    % Cursor, Grok Build and Devin only
+%
+%   Your agents get only what the toolkits need: the MATLAB MCP server with "matk" or
+%   "satk", the Polyspace MCP server with "patk". What an earlier choice set up and this
+%   one does not need is removed.
 %
 %   By default every coding agent is set up, so you can use any of them:
 %     Claude Code, Codex, GitHub Copilot, OpenCode  by the MathWorks Agentic
 %                 Toolkit Installer ("configure"): every one of these it finds on this
 %                 computer gets the skills (copied into ~/.claude/skills,
 %                 ~/.codex/skills, ~/.copilot/skills and OpenCode's skills folder,
-%                 marked .mathworks-managed) and the MCP server.
+%                 marked .mathworks-managed) and the MCP servers.
 %                 Agents you install later are set up when you run this again.
 %     Cursor      not supported by the installer yet, so set up here, the same way:
 %                 when Cursor is found on this computer, the skills are copied into
 %                 ~/.cursor/skills (marked .mathworks-managed, like the installer's
-%                 own copies) and the MCP server is added to ~/.cursor/mcp.json with
+%                 own copies) and the MCP servers are added to ~/.cursor/mcp.json with
 %                 the same arguments the installer uses. When the installer supports
 %                 Cursor, its configure takes these over and setup stops copying.
 %     Grok Build  xAI's "grok" CLI, not supported by the installer either: set up
 %                 here like Cursor, when it is found (~/.grok/bin or the path). The
-%                 skills are copied into ~/.grok/skills and the MCP server is added
-%                 to ~/.grok/config.toml as [mcp_servers.matlab].
+%                 skills are copied into ~/.grok/skills and the MCP servers are added
+%                 to ~/.grok/config.toml as [mcp_servers.<name>].
 %     Devin       Devin CLI ("devin", 3000.3 or later) or Devin Desktop, not supported
 %                 by the installer either: set up here like Cursor, when it is found
 %                 (~/.local/bin, the path, or inside Devin.app). The skills are copied
-%                 into ~/.config/devin/skills and the MCP server is added to
+%                 into ~/.config/devin/skills and the MCP servers are added to
 %                 ~/.config/devin/mcp_config.json (Windows: %APPDATA%\devin). Devin
 %                 also loads other agents' skills; a note says how to turn that off.
-%   setupMatlabAgents("Cursor"), ("GrokBuild") and ("Devin") do the same: they skip
-%   the installer's agents and set up Cursor, Grok Build and Devin, each one that is
-%   found on this computer.
 %   Agents that are not found are skipped, by the installer and here alike. Install
 %   them, then run this again.
-%   Older calls such as setupMatlabAgents("Claude") or setupMatlabAgents(["Cursor",
-%   "Claude"]) still work and set up all agents.
 %
 %   Run it the first time, and again whenever you want the latest toolkits. Updates
 %   follow MathWorks' recommended path (agentic-toolkit-installer README, "Update the
 %   Installer and Toolkits"): download the installer again and rerun "install
 %   --skip-configure". The toolkits are replaced in place; nothing is uninstalled.
 %
-%     Step 1  Existing toolkits: show installed vs latest versions (with
-%             IncludePolyspace=true, the Polyspace toolkit's too) and what will be
+%     Step 1  Existing toolkits: show installed vs latest versions and what will be
 %             replaced, then ask once: Install/Update or Cancel. Also looks for a
 %             previous installation (setupAgenticToolkit or the earlier
 %             agent-driven setup) and checks startup.m for lines from an old manual
@@ -60,22 +72,25 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %             skill's name but no .mathworks-managed marker (which the installer
 %             will not replace) are moved to <agent>/skills-backup/<time>/.
 %     Step 2  System: MATLAB version, Simulink (version, licence), OS and version,
-%             and which agents are installed. With IncludePolyspace=true, also
-%             asks about Polyspace and looks for it.
-%     Step 3  Download the latest Agentic Toolkit Installer for this OS.
+%             and which agents are installed. With "patk", also
+%             looks for Polyspace.
+%     Step 3  Download the latest Agentic Toolkit Installer for this OS. An older version
+%             is kept in ~/.matlab-agentic-setup/archive.
 %     Step 4  Install / update the toolkits:
 %             "install --non-interactive --skip-configure", then a Before -> After table.
+%             The installer always downloads all three toolkits; only the ones you chose
+%             are set up in your agents.
 %             First removes the skill links that older versions of these scripts made
 %             in ~/.agents/skills, ~/.claude/skills and ~/.cursor/skills.
 %             If the installer still finds a previous installation, it will not
 %             remove it non-interactively. If it stops for that reason, setup
 %             explains why and gives the command to run once in a terminal.
 %             Warns when the output shows the installer did not find MATLAB.
-%     Step 5  Cursor's MCP server, when Cursor is found: the "matlab" entry in
+%     Step 5  With "matk" or "satk": Cursor's MCP server, when Cursor is found: the "matlab" entry in
 %             ~/.cursor/mcp.json (other servers are kept; a backup is saved first).
 %             It is built from the installer's state.yaml exactly as the installer's
 %             "configure" builds the other agents' entries: the server, its extension
-%             files (tools.json), any arguments saved there, and --disable-telemetry
+%             files (tools.json) for your toolkits, any arguments saved there, and --disable-telemetry
 %             when telemetry is off. Like those entries it has no --matlab-root: the
 %             agent connects to the MATLAB session shared with shareMATLABSession().
 %             MatlabRoot only decides which MATLAB gets the toolboxes.
@@ -83,22 +98,30 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %             [mcp_servers.matlab] table in ~/.grok/config.toml (backup first).
 %             Devin, when found: the same entry in ~/.config/devin/mcp_config.json.
 %             The other agents' MCP server is set up by the installer in step 6.
-%     Step 6  Register the skills: runs REGISTERMATLABSKILLS with your saved choices
-%             (the required group model-based-design-core when Simulink is installed,
-%             plus the groups you chose). It runs the installer's
+%     Step 6  Register the skills: runs AGENTICMATLAB_REGISTERSKILLS with your saved choices
+%             (the required groups of your toolkits, plus the groups you chose
+%             last time). It runs the installer's
 %             "configure" for Claude Code, Codex, GitHub Copilot and OpenCode and copies the
 %             same skills for Cursor, Grok Build and Devin. Every run deletes the marked copies and copies
 %             them again, so do not edit them. Folders without a marker are left alone.
 %     Step 7  Run tests: the toolkits, Cursor's, Grok Build's and Devin's skills and MCP entries (when
 %             found), and each agent the installer set up.
-%     Then    A summary, and an offer to register user-level skills now
-%             (REGISTERMATLABSKILLS with Scope="user": choose the skill groups).
+%     Then    A summary, and a question about registering skills for all your projects
+%             (AGENTICMATLAB_REGISTERSKILLS with Scope="user": choose the skill groups).
+%
+%   What the Command Window shows is also saved, one file per run, in
+%   ~/.matlab-agentic-setup/logs (Windows: %USERPROFILE%\.matlab-agentic-setup\logs).
 %
 %   The paths found here are saved with SETPREF (group "MatlabAgenticToolkits")
-%   so that CHOOSEMATLABSKILLS and REGISTERMATLABSKILLS can find
-%   the toolkits later.
+%   so that AGENTICMATLAB_REGISTERSKILLS can find the toolkits later. The toolkits and
+%   skill groups are remembered as described there.
 %
 %   Name-Value options:
+%     Agents              "all" (default): every agent above that is found. "Cursor",
+%                         "GrokBuild" or "Devin": skip the installer's agents and set up
+%                         Cursor, Grok Build and Devin, each one that is found. (Naming
+%                         "Claude", "Codex", "Copilot" or "OpenCode" sets up all agents:
+%                         the installer cannot be limited to one.)
 %     MatlabRoot          MATLAB installation that gets the toolboxes (the installer's
 %                         --matlab-root). To use several MATLAB releases, run setup
 %                         from each, or once per MatlabRoot.
@@ -115,26 +138,22 @@ function setupInfo = setupMatlabAgents(agents, opts)
 %     FixStartup          true = offer to comment out old SATK lines in startup.m.
 %                         false = only report them. Default: true.
 %     DisableTelemetry    Pass --disable-telemetry to the installer. Default: false.
-%     AskRegisterSkills   true = at the end, ask whether to register user-level skills.
+%     AskRegisterSkills   true = at the end, ask whether to register skills for all projects.
 %                         Default: true.
 %     AgentFolders        Extra folders that hold the agents' commands (claude, codex,
 %                         copilot, cursor, grok, devin), for agents that are not on the
 %                         system PATH, for example agents a company portal manages.
 %                         Searched first, and put in front of the PATH the MathWorks
 %                         installer runs with. Saved, so later runs (and
-%                         registerMatlabSkills) use them too; [] clears them. Without
+%                         agenticMATLAB_registerSkills) use them too; [] clears them. Without
 %                         it, only the usual install folders and the PATH are searched.
 %                         Default: the saved folders.
-%     IncludePolyspace    true = also set up the Polyspace Agentic Toolkit (MCP server and
-%                         skills) in every agent. Asks first, then warns when Polyspace
-%                         is not found on this computer. Saved, so later runs (and
-%                         registerMatlabSkills) keep it; false removes it again.
-%                         Default: the saved choice, or false: MATLAB and Simulink only.
 %
-%   See also REGISTERMATLABSKILLS.
+%   See also AGENTICMATLAB_REGISTERSKILLS.
 
 arguments
-    agents (1,:) string = strings(1, 0)
+    toolkits (1,:) string = strings(1, 0)
+    opts.Agents (1,:) string = "all"
     opts.MatlabRoot (1,1) string = string(matlabroot)
     opts.InstallerPath (1,1) string = ""
     opts.SkipInstall (1,1) logical = false
@@ -143,31 +162,58 @@ arguments
     opts.DisableTelemetry (1,1) logical = false
     opts.AskRegisterSkills (1,1) logical = true
     opts.AgentFolders (1,:) string {mustBeFolder} = agentSetup.internal.agentFolders()
-    opts.IncludePolyspace (1,1) logical = agentSetup.internal.polyspace.saved()
 end
 import agentSetup.internal.*
 import agentSetup.internal.util.*
 
 % These scripts need R2023a or later (Simulink Agentic Toolkit; readlines/writelines).
 if exist("isMATLABReleaseOlderThan", "file") == 0 || isMATLABReleaseOlderThan("R2023a")
-    error("setupMatlabAgents:oldRelease", "setupMatlabAgents needs MATLAB R2023a or later. This is R%s.", version("-release"));
+    error("agenticMATLAB_setup:oldRelease", "agenticMATLAB_setup needs MATLAB R2023a or later. This is R%s.", version("-release"));
 end
-% Everything the steps share, in one struct: each step adds to it, and to s.summary,
-% the [step, result] rows of the final table.
-agentFolders(opts.AgentFolders);       % saved: registerMatlabSkills and later runs use them too
+[s.mode, s.explicitInstallerAgent] = parseAgents(opts.Agents);
+if ~isempty(toolkits), toolkits = toolkit.parse(toolkits); end   % an error here comes before any change
+agentFolders(opts.AgentFolders);       % saved: agenticMATLAB_registerSkills and later runs use them too
 s.opts = opts;
+
+stopLog = logs.start("agenticMATLAB_setup");   % the log ends when this function does
+stopWarnings = logs.collectWarnings();         % and so does the list of warnings
+try
+    info = setUp(s, toolkits);
+catch err
+    if ~isempty(stopWarnings) && ~isempty(logs.warnings()), logs.printWarnings(); end
+    if ~isempty(stopLog), logs.addError(err); end
+    rethrow(err);
+end
+if nargout > 0, setupInfo = info; end
+end
+
+function setupInfo = setUp(s, toolkits)
+% Everything after the options are checked. The steps share one struct: each step adds
+% to it, and to s.summary, the [step, result] rows of the final table.
+import agentSetup.internal.*
+import agentSetup.internal.util.*
+opts = s.opts;
+setupInfo = struct();
 s.targetRel = platform.matlabRootRelease(opts.MatlabRoot);   % MatlabRoot must be R2023a or later too
 s.plat = platform.detect();
-[s.mode, s.explicitInstallerAgent] = parseAgents(agents);
 s.useInstaller = s.mode == "all";   % "all": every agent. "Cursor": Cursor, Grok Build and Devin only.
 s.agents = agent.list();            % the agents set up here, not by the installer
 s.agentText = ternary(s.useInstaller, "all coding agents", strjoin([s.agents.Name], " and "));
-s.setupDir = fullfile(s.plat.home, ".matlab-agentic-setup");
+s.setupDir = setupFolder();
 s.summary = strings(0, 2);
 s.t0 = tic;
-if nargout > 0, setupInfo = struct(); end
+if isempty(toolkits)
+    toolkits = toolkit.ask(toolkit.remembered(s.mode));
+    if isempty(toolkits)
+        printInfo("Cancelled: nothing was changed.");
+        return
+    end
+end
+toolkit.chosen(toolkits);              % for everything called from here
+s.products = strjoin([toolkit.list().product], ", ");
+s.needsMatlabServer = any(ismember(["matk", "satk"], toolkits));
 
-printBanner("MATLAB & Simulink Agentic Toolkits -> " + s.agentText + " (install or update)");
+printBanner(s.products + " -> " + s.agentText + " (install or update)");
 s = existingToolkits(s);            % step 1, ends with the one question
 if s.cancelled, return; end
 s = checkSystem(s);                 % step 2
@@ -176,19 +222,21 @@ s = installToolkits(s);             % step 4
 s = setUpMcpServer(s);              % step 5
 s = registerSkills(s);              % step 6
 s = runTests(s);                    % step 7
-printSummary(s);
-if nargout > 0
-    setupInfo = s.paths;
-    setupInfo.platform = s.plat;
-    setupInfo.mode = s.mode;
-    setupInfo.versions = s.after.versions;
-    setupInfo.claudeCli = s.claudeExe;
-    for k = 1:numel(s.agents)       % where each agent is installed ("" if not found): cursor, grok, devin
-        setupInfo.(s.agents(k).Key) = s.where(k);
-    end
-    setupInfo.skills = s.reg;
-    setupInfo.tests = s.tests;
+s = printSummary(s);
+setupInfo = s.paths;
+setupInfo.platform = s.plat;
+setupInfo.mode = s.mode;
+setupInfo.toolkits = toolkit.chosen();
+setupInfo.versions = s.after.versions;
+setupInfo.claudeCli = s.claudeExe;
+for k = 1:numel(s.agents)       % where each agent is installed ("" if not found): cursor, grok, devin
+    setupInfo.(s.agents(k).Key) = s.where(k);
 end
+setupInfo.skills = s.reg;
+setupInfo.tests = s.tests;
+setupInfo.agents = s.results;       % [agent, state, detail], as in the final table
+setupInfo.warnings = logs.warnings();
+setupInfo.logFile = logs.activeFile();
 end
 
 %% ======================================================================
@@ -199,15 +247,14 @@ function s = existingToolkits(s)
 % Step 1: what is installed, what is new, a previous installation; then ask once.
 import agentSetup.internal.*
 import agentSetup.internal.util.*
-printStep(1, "Existing toolkits");
-s.components = struct( ...
-    "name", {"MATLAB Agentic Toolkit", "Simulink Agentic Toolkit", "MATLAB MCP Server", "Agentic Toolkit Installer"}, ...
-    "repo", {"matlab-agentic-toolkit", "simulink-agentic-toolkit", "matlab-mcp-server", "agentic-toolkit-installer"}, ...
-    "org",  "matlab");
-if s.opts.IncludePolyspace   % the installer installs it too; list it when it is set up
-    s.components(end+1) = struct("name", "Polyspace Agentic Toolkit", ...
-        "repo", "polyspace-agentic-toolkit", "org", "mathworks");
+startStep(1, "Existing toolkits");
+kits = toolkit.list();                 % the installer installs the others too: not listed
+s.components = struct("name", {kits.name}, "repo", {kits.repo}, "org", {kits.org});
+if s.needsMatlabServer
+    s.components(end+1) = struct("name", "MATLAB MCP Server", "repo", "matlab-mcp-server", "org", "matlab");
 end
+s.components(end+1) = struct("name", "Agentic Toolkit Installer", "repo", "agentic-toolkit-installer", "org", "matlab");
+printKV("Toolkits to set up", strjoin([kits.name], ", "));
 found = installer.agentsFound(s.plat);
 if s.useInstaller
     printKV("Agents to set up", "every agent found on this computer");
@@ -250,7 +297,7 @@ end
 fprintf("\n");
 if s.before.storage == ""
     printInfo("First install: the toolkits will be downloaded and installed.");
-    question = "Install the MATLAB & Simulink Agentic Toolkits for " + s.agentText + "?";
+    question = "Install the Agentic Toolkits (" + s.products + ") for " + s.agentText + "?";
 elseif nChanges == 0
     printOK("Everything is up to date.");
     question = "Everything is already up to date. Run the installer again anyway?";
@@ -268,7 +315,7 @@ if ~isempty(s.previous)
 end
 s.cancelled = askChoice("Install or update", question, ["Install/Update", "Cancel"], "Install/Update") ~= "Install/Update";
 if s.cancelled
-    printWarn("Cancelled: nothing was changed.");
+    printInfo("Cancelled: nothing was changed.");
     return
 end
 fprintf("\n");
@@ -289,7 +336,7 @@ function s = checkSystem(s)
 % Step 2: MATLAB, Simulink, the OS, and which agents are installed.
 import agentSetup.internal.*
 import agentSetup.internal.util.*
-printStep(2, "System");
+startStep(2, "System");
 s.mlRoot = char(s.opts.MatlabRoot);
 simVer = ver("simulink");
 s.hasSimulink = ~isempty(simVer) && license("test", "Simulink");
@@ -301,7 +348,7 @@ if ~samePath(s.mlRoot, matlabroot)
     printKV("MatlabRoot release", s.targetRel);
 end
 if isempty(simVer)
-    printKV("Simulink", "not installed (MATLAB-only setup)");
+    printKV("Simulink", "not installed");
 else
     printKV("Simulink", "version " + simVer(1).Version + ternary(s.hasSimulink, ", licensed", ", no licence available"));
 end
@@ -311,20 +358,22 @@ if ~isempty(agentFolders())
 end
 s.where = arrayfun(@(a) a.locate(), s.agents);
 for k = 1:numel(s.agents)
-    printKV(s.agents(k).Product, ternary(s.where(k) == "", "not found: skipped (install it, then run setup again)", s.where(k)));
+    printKV(s.agents(k).Product, ternary(s.where(k) == "", "not found: skipped", s.where(k)));
 end
-s.claudeExe = installer.claudeCli(s.plat);
+s.claudeExe = installer.claudeCli();
 if s.useInstaller
-    printKV("Claude Code", ternary(s.claudeExe == "", "not found", s.claudeExe));
-    printKV("Codex", ternary(findCommand("codex") == "", "not found", findCommand("codex")));
-    printKV("GitHub Copilot CLI", ternary(findCommand("copilot") == "", "not found", findCommand("copilot")));
-    printKV("OpenCode", ternary(installer.openCodeCli() == "", "not found", installer.openCodeCli()));
+    for a = installer.supportedAgents(s.plat)
+        printKV(a.name, ternary(a.where ~= "", a.where, "not found: skipped" + ternary(a.note == "", "", " (" + a.note + ")")));
+    end
 end
 if ~isfolder(s.mlRoot)
-    error("setupMatlabAgents:badRoot", "MatlabRoot does not exist: %s", s.mlRoot);
+    error("agenticMATLAB_setup:badRoot", "MatlabRoot does not exist: %s", s.mlRoot);
 end
-s.polyspace = "";                      % what was found, when Polyspace is included
-if polyspace.ask(s.opts.IncludePolyspace)
+if any(toolkit.chosen() == "satk") && ~s.hasSimulink
+    printWarn("The Simulink toolkit is set up as you chose, but its tools do not work without Simulink.");
+end
+s.polyspace = "";                      % what was found, when Polyspace is set up
+if any(toolkit.chosen() == "patk")
     s.polyspace = polyspace.report(polyspace.findInstall(), s.useInstaller);
 end
 printOK("System checked.");
@@ -335,7 +384,7 @@ function s = downloadInstaller(s)
 % Step 3: the latest Agentic Toolkit Installer for this OS (or InstallerPath).
 import agentSetup.internal.*
 import agentSetup.internal.util.*
-printStep(3, "Download the agentic installer");
+startStep(3, "Download the agentic installer");
 s.installer = installer.download(s.plat, s.setupDir, s.opts.InstallerPath);
 instVer = installer.programVersion(s.installer);
 printKV("Installer version", ternary(instVer == "", "(unknown)", instVer));
@@ -344,10 +393,10 @@ end
 
 function s = installToolkits(s)
 % Step 4: "install --skip-configure", the Before -> After table, and the paths
-% saved for registerMatlabSkills.
+% saved for agenticMATLAB_registerSkills.
 import agentSetup.internal.*
 import agentSetup.internal.util.*
-printStep(4, "Install the agentic toolkits");
+startStep(4, "Install the agentic toolkits");
 opts = s.opts;
 if ~opts.SkipInstall
     % Skill links made by older versions of these scripts: remove them first, so they
@@ -369,24 +418,24 @@ if ~opts.SkipInstall
         % (matlab/agentic-toolkit-installer issue #12).
         if ~isempty(regexp(out, "(?i)previous install|migrat", "once"))
             legacy.printPreviousInstallHelp(s.installer, s.mlRoot, s.plat, s.mode, opts);
-            error("setupMatlabAgents:previousInstall", ...
+            error("agenticMATLAB_setup:previousInstall", ...
                 "The installer must remove a previous installation first. Follow the steps above.");
         end
         if ~isempty(s.previous)
             printInfo("Step 1 found a previous installation. If the output above is about it, run the");
             printInfo("installer yourself once in a terminal: " + q(s.installer) + " install --skip-configure");
         end
-        error("setupMatlabAgents:installFailed", "The installer exited with code %d. See its output above.", st);
+        error("agenticMATLAB_setup:installFailed", "The installer exited with code %d. See its output above.", st);
     end
     printOK("Installer finished.");
     % The installer finishes without error even when it did not find this MATLAB;
     % then it installed no MATLAB toolboxes (shareMATLABSession, satk_doctor).
     if contains(out, "Unable to find MATLAB", "IgnoreCase", true) || ...
             ~contains(out, "Installing toolkits for R", "IgnoreCase", true)
-        printWarn("The installer output does not show 'Installing toolkits for R20xx': it may not have");
-        printWarn("found MATLAB at " + string(s.mlRoot) + ", so the MATLAB toolboxes may be missing.");
-        printWarn("Check the output above. If it says 'Unable to find MATLAB', run setup again with");
-        printWarn("MatlabRoot set to your MATLAB installation (not its bin folder).");
+        printWarn(["The installer output does not show 'Installing toolkits for R20xx': it may not have", ...
+            "found MATLAB at " + string(s.mlRoot) + ", so the MATLAB toolboxes may be missing.", ...
+            "Check the output above. If it says 'Unable to find MATLAB', run setup again with", ...
+            "MatlabRoot set to your MATLAB installation (not its bin folder)."]);
     end
 else
     printInfo("SkipInstall = true: not running 'install'.");
@@ -395,7 +444,7 @@ end
 [s.after, statusOut] = installer.status(s.installer);
 if s.after.storage == ""
     fprintf("%s\n", indent(statusOut));
-    error("setupMatlabAgents:noStorage", ...
+    error("agenticMATLAB_setup:noStorage", ...
         "Could not find the 'Storage:' line in the installer status output (shown above).");
 end
 fprintf("\n  %-27s %-16s %s\n", "Component", "Before", "After");
@@ -418,45 +467,41 @@ p.toolsJson  = fullfile(p.simulinkTK, "tools", "tools.json");
 p.matlabToolsJson = fullfile(p.matlabTK, "tools-catalog", "matlab-core", "tools.json");
 s.paths = p;
 printKV("Storage folder", p.storage);
-if ~isfile(p.mcpServer) || ~isfolder(p.matlabTK)
-    error("setupMatlabAgents:missingParts", ...
-        "The MCP server or MATLAB toolkit is missing from %s. Run setup again without SkipInstall.", p.storage);
+missingParts = fullfile("toolkits", [toolkit.list().repo]);
+missingParts = missingParts(~isfolder(fullfile(storage, missingParts)));
+if s.needsMatlabServer && ~isfile(p.mcpServer), missingParts(end+1) = fullfile("bin", s.plat.serverName); end
+if ~isempty(missingParts)
+    error("agenticMATLAB_setup:missingParts", "Missing from %s: %s. Run setup again without SkipInstall.", ...
+        p.storage, strjoin(missingParts, ", "));
 end
-s.useSimulink = s.hasSimulink && isfile(p.toolsJson) && isfolder(p.simulinkTK);
+s.useSimulink = any(toolkit.chosen() == "satk") && s.hasSimulink;
 if s.plat.isMac   % Gatekeeper must not block the server when an agent starts it
     for f = [string(p.mcpServer), fullfile(storage, "bin", "polyspace-mcp-server")]
         [~, ~] = system(sprintf('xattr -d com.apple.quarantine %s 2>/dev/null', q(f)));
     end
 end
 
-% Remember everything for registerMatlabSkills.
+% Remember everything for agenticMATLAB_registerSkills.
 if ispref('ClaudeAgenticToolkits'), rmpref('ClaudeAgenticToolkits'); end   % older name
 setpref('MatlabAgenticToolkits', ...
     {'StorageFolder', 'ToolkitsFolder', 'MatlabToolkit', 'SimulinkToolkit', 'McpServer', ...
-     'ToolsJson', 'InstallerPath', 'MatlabRoot', 'UseSimulink', 'Agents', 'SetupDate'}, ...
+     'ToolsJson', 'InstallerPath', 'MatlabRoot', 'Agents', 'SetupDate'}, ...
     {p.storage, p.toolkits, p.matlabTK, p.simulinkTK, p.mcpServer, ...
-     p.toolsJson, s.installer, s.mlRoot, s.useSimulink, char(s.mode), char(datetime("now"))});
-printOK("Saved the paths for registerMatlabSkills.");
+     p.toolsJson, s.installer, s.mlRoot, char(s.mode), char(datetime("now"))});
+printOK("Saved the paths for agenticMATLAB_registerSkills.");
 s.summary(end+1, :) = ["4 Install toolkits", ternary(opts.SkipInstall, "skipped (SkipInstall)", ...
-    strjoin([versionOf(s.after.versions, "matlab-agentic-toolkit"), versionOf(s.after.versions, "simulink-agentic-toolkit")], ", "))];
+    strjoin(arrayfun(@(r) versionOf(s.after.versions, r), [toolkit.list().repo]), ", "))];
 end
 
 function s = setUpMcpServer(s)
-% Step 5: the "matlab" MCP server entry for each agent set up here. Built from
-% state.yaml exactly as the installer's configure builds it for its agents: no
+% Step 5: the "matlab" MCP server entry for each agent set up here (removed when only
+% Polyspace is set up; step 6 does the "polyspace" one). Built from state.yaml exactly as the installer's configure builds it for its agents: no
 % --matlab-root, no other options.
 import agentSetup.internal.*
 import agentSetup.internal.installer.*
 import agentSetup.internal.util.*
-printStep(5, "Set up the MCP server");
+startStep(5, "Set up the MCP server");
 p = s.paths;
-serverArgs = installer.serverArgs(p.storage);
-if isempty(serverArgs) && s.useSimulink          % no state.yaml: at least the Simulink tools
-    serverArgs = ["--extension-file", string(p.toolsJson)];
-end
-if (s.opts.DisableTelemetry || installer.telemetryOff(p.storage)) && ~any(serverArgs == "--disable-telemetry")
-    serverArgs(end+1) = "--disable-telemetry";
-end
 for k = 1:numel(s.agents)
     a = s.agents(k);
     row = "5 " + a.Name + " MCP";
@@ -468,7 +513,7 @@ for k = 1:numel(s.agents)
     end
     file = a.mcpFile(s.plat.home);
     printKV("MCP config", file);
-    [result, msg] = a.setServer(file, "matlab", p.mcpServer, serverArgs);
+    [result, msg, serverArgs] = toolkit.syncMatlabServer(a, s.plat.home, s.opts.DisableTelemetry);
     switch result
         case "already"
             printOK("MCP server 'matlab' is already in " + a.McpFileName + " with these paths: nothing to change.");
@@ -476,6 +521,12 @@ for k = 1:numel(s.agents)
         case {"added", "updated"}
             printOK("MCP server 'matlab' " + result + " in " + a.McpFileName + " (all projects)." + msg);
             s.summary(end+1, :) = [row, result];
+        case "none"
+            printInfo("Not needed for " + s.products + ".");
+            s.summary(end+1, :) = [row, "not needed"];
+        case "removed"
+            printOK("MCP server 'matlab' removed from " + a.McpFileName + ": not needed for " + s.products + "." + msg);
+            s.summary(end+1, :) = [row, "removed (not needed)"];
         otherwise
             printWarn(msg);
             a.printManualEntry(file, "matlab", p.mcpServer, serverArgs);
@@ -489,19 +540,19 @@ end
 end
 
 function s = registerSkills(s)
-% Step 6: registerMatlabSkills with the saved choices, for all projects.
+% Step 6: agenticMATLAB_registerSkills with the saved choices, for all projects.
 import agentSetup.internal.*
 import agentSetup.internal.util.*
-printStep(6, "Register the skills");
-printInfo("The required groups plus your saved choices (change them with registerMatlabSkills).");
+startStep(6, "Register the skills");
+printInfo("The required groups plus your remembered choices (change them with agenticMATLAB_registerSkills).");
 try
-    reg = registerMatlabSkills(Scope="user", Choose=false, Source="local", ShowBanner=false, ...
-        ReplaceSkillCopies=s.opts.ReplaceSkillCopies);
+    reg = agenticMATLAB_registerSkills(Scope="user", Choose=false, Source="local", ShowBanner=false, ...
+        ReplaceSkillCopies=s.opts.ReplaceSkillCopies, Toolkits=toolkit.chosen());
 catch err
     printWarn("Registering the skills failed: " + err.message);
-    reg = struct("skills", strings(0, 3), "installer", "WARN: failed");
+    reg = struct("scope", "user", "skills", strings(0, 3), "installer", "WARN: failed", "chosen", false);
 end
-for a = s.agents                     % registerMatlabSkills returns early when cancelled
+for a = s.agents                     % agenticMATLAB_registerSkills returns early when cancelled
     if ~isfield(reg, a.Key) || ~isfield(reg.(a.Key), "copied"), reg.(a.Key) = struct("copied", 0); end
 end
 if s.useInstaller
@@ -526,13 +577,17 @@ function s = runTests(s)
 % Step 7: the toolkits, each agent's skills and MCP entry, and the installer's agents.
 import agentSetup.internal.*
 import agentSetup.internal.util.*
-printStep(7, "Run tests");
+startStep(7, "Run tests");
 p = s.paths;
 tests = strings(0, 3);                 % [result, check, detail]
-tests(end+1, :) = testRow(isfile(p.mcpServer), "MCP server program", p.mcpServer);
-tests(end+1, :) = testRow(isfolder(p.matlabTK), "MATLAB Agentic Toolkit", p.matlabTK);
-tests(end+1, :) = testRow(isfile(p.matlabToolsJson), "MATLAB tools.json", p.matlabToolsJson);
-if s.useSimulink
+if s.needsMatlabServer
+    tests(end+1, :) = testRow(isfile(p.mcpServer), "MCP server program", p.mcpServer);
+end
+if any(toolkit.chosen() == "matk")
+    tests(end+1, :) = testRow(isfolder(p.matlabTK), "MATLAB Agentic Toolkit", p.matlabTK);
+    tests(end+1, :) = testRow(isfile(p.matlabToolsJson), "MATLAB tools.json", p.matlabToolsJson);
+end
+if any(toolkit.chosen() == "satk")
     tests(end+1, :) = testRow(isfolder(p.simulinkTK), "Simulink Agentic Toolkit", p.simulinkTK);
     tests(end+1, :) = testRow(isfile(p.toolsJson), "Simulink tools.json", p.toolsJson);
 end
@@ -544,10 +599,12 @@ for k = 1:numel(s.agents)
         continue
     end
     nMarked = numel(skills.markedFolders(a.skillsFolder(s.plat.home), skills.marker()));
-    tests(end+1, :) = testRow(nWanted > 0 && nMarked == nWanted, a.Name + " skills", ...
+    tests(end+1, :) = testRow(nMarked == nWanted, a.Name + " skills", ...
         sprintf("%d of %d in %s/skills", nMarked, nWanted, a.homeFolderText())); %#ok<AGROW>
-    [ok, detail] = a.checkServer(a.mcpFile(s.plat.home), "matlab", p.mcpServer);
-    tests(end+1, :) = testRow(ok, a.Name + " MCP in " + a.McpFileName, detail); %#ok<AGROW>
+    if s.needsMatlabServer
+        [ok, detail] = a.checkServer(a.mcpFile(s.plat.home), "matlab", p.mcpServer);
+        tests(end+1, :) = testRow(ok, a.Name + " MCP in " + a.McpFileName, detail); %#ok<AGROW>
+    end
     if polyspace.included()
         [ok, detail] = a.checkServer(a.mcpFile(s.plat.home), "polyspace", polyspace.serverFile());
         tests(end+1, :) = testRow(ok, a.Name + " Polyspace MCP", detail); %#ok<AGROW>
@@ -557,13 +614,15 @@ s.configured = strings(0, 2);
 if s.useInstaller
     s.configured = installer.agentStatus(s.installer);
     if isempty(s.configured)
-        tests(end+1, :) = ["WARN", "Installer agents", "none set up (no Claude Code, Codex, GitHub Copilot or OpenCode found)"];
+        failed = startsWith(s.reg.installer, "WARN");
+        tests(end+1, :) = [ternary(failed, "WARN", "SKIP"), "Installer agents", ternary(failed, ...
+            "none set up: configure failed", "no Claude Code, Codex, GitHub Copilot or OpenCode found")];
     end
     for k = 1:size(s.configured, 1)
         tests(end+1, :) = [ternary(contains(s.configured(k, 2), "MCP configured"), "PASS", "WARN"), ...
             s.configured(k, 1), s.configured(k, 2)]; %#ok<AGROW>
     end
-    if s.claudeExe ~= ""
+    if s.claudeExe ~= "" && s.needsMatlabServer
         regInfo = installer.claudeMcpStatus(s.claudeExe);
         if regInfo.found
             connected = contains(lower(regInfo.status), "connected") && ~contains(lower(regInfo.status), "fail");
@@ -575,52 +634,80 @@ if s.polyspace ~= ""
     tests(end+1, :) = [ternary(startsWith(s.polyspace, "WARN"), "WARN", "PASS"), "Polyspace", erase(s.polyspace, "WARN: ")];
 end
 rehash toolboxcache
-hasShare = exist("shareMATLABSession", "file") > 0;
-tests(end+1, :) = [ternary(hasShare, "PASS", "WARN"), "shareMATLABSession", ...
-    ternary(hasShare, "available", "not found yet: restart MATLAB")];
+if s.needsMatlabServer
+    hasShare = exist("shareMATLABSession", "file") > 0;
+    tests(end+1, :) = [ternary(hasShare, "PASS", "WARN"), "shareMATLABSession", ...
+        ternary(hasShare, "available", "not found yet: restart MATLAB")];
+end
 for k = 1:size(tests, 1)
     fprintf("  [%-4s] %-28s %s\n", tests(k, 1), tests(k, 2), tests(k, 3));
+end
+% For the list at the end. The agents have their own table there, and Polyspace its own warning.
+other = ~startsWith(tests(:, 2), [[s.agents.Name] + " ", "Polyspace", "Installer agents"]) & ~ismember(tests(:, 2), s.configured(:, 1));
+for k = find(other & ismember(tests(:, 1), ["WARN", "FAIL"])).'
+    logs.warnings("add", tests(k, 2) + ": " + tests(k, 3) + ".");
 end
 s.summary(end+1, :) = ["7 Run tests", sprintf("%d passed, %d warnings, %d failed", ...
     sum(tests(:, 1) == "PASS"), sum(tests(:, 1) == "WARN"), sum(tests(:, 1) == "FAIL"))];
 s.tests = tests;
 end
 
-function printSummary(s)
-% The summary table, the offer to register user-level skills, and the next steps.
+function s = printSummary(s)
+% The summary table, the offer to register user-level skills, and then what matters most,
+% last and short: how each agent ended up, the next steps, and every warning of the run.
+import agentSetup.internal.*
 import agentSetup.internal.util.*
-fprintf("\n%s\n  Summary (%.0f s)\n%s\n", repmat('=', 1, 78), toc(s.t0), repmat('=', 1, 78));
+line = repmat('=', 1, 78);
+fprintf("\n%s\n  Summary (%.0f s)\n%s\n", line, toc(s.t0), line);
 for k = 1:size(s.summary, 1)
     fprintf("  %-26s %s\n", s.summary(k, 1), s.summary(k, 2));
 end
-if any(s.tests(:, 1) == "FAIL")
-    printWarn("Some tests failed: see Step 7 above.");
-end
-if s.opts.AskRegisterSkills
-    askToRegisterSkills();
+logs.warnings("step", "");
+s.results = agent.results(s.reg, s.useInstaller);
+choseNow = false;
+if s.opts.AskRegisterSkills && any(s.results(:, 2) == "Set up")
+    reg = askToRegisterSkills(s.reg, s.results);
+    if ~isempty(reg) && reg.chosen                       % the groups chosen just now
+        choseNow = true;
+        s.reg = reg;
+        s.results = agent.results(s.reg, s.useInstaller);
+    end
 end
 
-% Last, and short, so it is not lost after the skill registration output.
-agentNames = s.configured(contains(s.configured(:, 2), "MCP configured"), 1).';
-agentNames = [agentNames, [s.agents(s.where ~= "").Name]];
-fprintf("\n%s\n", repmat('=', 1, 78));
-fprintf("  Toolkits installed.\n");
-if isempty(agentNames)
-    fprintf("  No coding agent was found to set up.\n");
+fprintf("\n%s\n  Result\n%s\n", line, line);
+fprintf("  Toolkits set up: %s.\n", s.products);
+anySetUp = any(s.results(:, 2) == "Set up");
+needsSkills = false;
+if anySetUp, needsSkills = printSkills(skills.registered(s.reg.skills), choseNow, s.opts.AskRegisterSkills); end
+agent.printResults(s.results);
+fprintf("\n  Next steps\n");
+products = listText([toolkit.list().product]);
+next = "Restart MATLAB" + ternary(s.useSimulink, ", then run satk_doctor", "") + ".";
+if anySetUp
+    next = [next, "Restart your coding agent.", "Try working with " + products + " from your agent."];
 else
-    fprintf("  Agents set up: %s%s.\n", strjoin(agentNames, ", "), ...
-        ternary(s.useSimulink, ", with the required skills registered", ""));
+    next = [next, "No agent is ready yet: see above, then run setup again."];
 end
-fprintf("\n  Next steps:\n");
-fprintf("    1. Restart MATLAB%s.\n", ternary(s.useSimulink, ", then run satk_doctor", ""));
-fprintf("    2. Restart your coding agent.\n");
-fprintf("    3. Try working with MATLAB from your agent.\n");
-fprintf("%s\n\n", repmat('=', 1, 78));
+if needsSkills
+    next = ["Register skills, to get the most from your agents with " + products + ":" + newline + ...
+        "         agenticMATLAB_registerSkills" + ternary(usejava("desktop"), "", "(SkillGroups=[""<group>"",""<group>""])"), next];
+end
+for k = 1:numel(next), fprintf("    %d. %s\n", k, next(k)); end
+logs.printWarnings();
+fprintf("%s\n\n", line);
 end
 
 %% ======================================================================
 %% Helpers
 %% ======================================================================
+
+function startStep(n, title)
+% The heading of step n, which the warnings from here on are listed under.
+import agentSetup.internal.*
+import agentSetup.internal.util.*
+printStep(n, title);
+logs.warnings("step", "Step " + n);
+end
 
 function reportManaged(m, useInstaller, agentText)
 % What the MathWorks installer already set up (from installer.managed).
@@ -641,21 +728,44 @@ function v = versionOf(map, repo)
 if isKey(map, char(repo)), v = string(map(char(repo))); else, v = ""; end
 end
 
-function askToRegisterSkills()
-% Offer to register user-level skills now: choose the skill groups, then set them up
-% for all projects.
+function needsSkills = printSkills(have, choseNow, asked)
+% The line about the registered skills, and a warning when the user was asked and still
+% has none, or only the ones a toolkit always brings.
+import agentSetup.internal.*
 import agentSetup.internal.util.*
-question = "Register user-level skills now?" + newline + newline + ...
-    "User-level skills apply to all projects you work on on this computer.";
-if askChoice("Register user-level skills", question, ["Register now", "Later"], "Register now") ~= "Register now"
-    printInfo("You can do this later by calling registerMatlabSkills.");
-    return
+needsSkills = have.kind ~= "chosen";
+later = " run agenticMATLAB_registerSkills.";
+switch have.kind
+    case "none"
+        fprintf("  Skills: none registered.\n");
+        txt = "No skills were registered. Your agents can use " + listText([toolkit.list().product]) + ...
+            ", but without the MathWorks skills that guide them. To register skills," + later;
+    case "basic"
+        basic = "basic " + listText(have.basicFor) + " skills";
+        fprintf("  Skills: %s only.\n", basic);
+        txt = "Only the " + basic + " were registered. To add the skills that fit your work," + later;
+    otherwise
+        fprintf("  Skills: %d group%s, %d skill%s%s.\n", have.nGroups, plural(have.nGroups), ...
+            have.nSkills, plural(have.nSkills), ternary(choseNow, "", " (not changed)"));
 end
+if needsSkills && asked, logs.warnings("add", txt); end
+end
+
+function reg = askToRegisterSkills(reg, rows)
+% Offer to register user-level skills now: choose the skill groups, then set them up
+% for all projects. [] when that was not done. reg: what step 6 registered; rows:
+% from agent.results.
+import agentSetup.internal.*
+import agentSetup.internal.util.*
+q = skills.questionText(skills.registered(reg.skills), rows(rows(:, 2) == "Set up", 1).', ...
+    rows(rows(:, 2) == "Failed", 1).');
+reg = [];
+if ~skills.askNow(q), return; end
 try
-    registerMatlabSkills(Scope="user");
+    reg = agenticMATLAB_registerSkills(Scope="user", Toolkits=toolkit.chosen());
 catch err
-    printWarn("registerMatlabSkills failed: " + err.message);
-    printInfo("Setup itself finished. Run registerMatlabSkills again later.");
+    printWarn("agenticMATLAB_registerSkills failed: " + err.message);
+    printInfo("Setup itself finished. Run agenticMATLAB_registerSkills again later.");
 end
 end
 

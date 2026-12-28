@@ -34,7 +34,7 @@ for k = 1:size(wanted, 1)
     end
     [ok, msg] = copyfile(src, dst);
     if ~ok
-        error("registerMatlabSkills:copyFailed", "Could not copy %s to %s:\n%s", src, dst, msg);
+        error("agenticMATLAB_registerSkills:copyFailed", "Could not copy %s to %s:\n%s", src, dst, msg);
     end
     fclose(fopen(fullfile(dst, marker), "w"));   % empty, like the installer's own marker
     c.copied = c.copied + 1;

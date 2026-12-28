@@ -24,7 +24,7 @@ classdef GrokBuild < agentSetup.internal.agent.Agent
             if exe ~= "", return; end
             exe = string(fullfile(homeFolder(), ".grok", "bin", ternary(ispc, "grok.exe", "grok")));
             if isfile(exe), return; end
-            exe = findOnPath("grok");
+            exe = findCommand("grok");
             if exe == "", return; end
             try
                 real = string(java.nio.file.Paths.get(char(exe), javaArray("java.lang.String", 0)).toRealPath( ...

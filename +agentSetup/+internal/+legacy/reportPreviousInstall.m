@@ -5,7 +5,7 @@ if isempty(found)
     printOK("No previous installation (setupAgenticToolkit or agent-driven setup) found.");
     return
 end
-printWarn("Found a previous installation of the toolkits (setupAgenticToolkit or the earlier agent-driven setup):");
+printNote("Found a previous installation of the toolkits (setupAgenticToolkit or the earlier agent-driven setup):");
 for k = 1:size(found, 1)
     fprintf("      - %-38s %s\n", found(k, 1), found(k, 2));
 end

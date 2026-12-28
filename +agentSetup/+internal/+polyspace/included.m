@@ -1,7 +1,6 @@
 function tf = included()
-% True when the Polyspace toolkit is set up too: the user chose it, and the toolkit is
-% installed.
+% True when Polyspace is one of the toolkits of this run, and its toolkit is installed.
 import agentSetup.internal.*
-tf = polyspace.saved() && ...
+tf = any(toolkit.chosen() == "patk") && ...
     isfile(fullfile(catalog.toolkitsRoot(), "polyspace-agentic-toolkit", "manifest.yaml"));
 end

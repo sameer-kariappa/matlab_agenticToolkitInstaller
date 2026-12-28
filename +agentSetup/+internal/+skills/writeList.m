@@ -4,25 +4,19 @@ import agentSetup.internal.util.*
 isProject = projectName ~= "";
 L = strings(0, 1);
 if isProject
-    L(end+1) = "# MATLAB / Simulink skills for the project " + projectName;
+    L(end+1) = "# Agent skills for the project " + projectName;
     L(end+1) = "";
-    L(end+1) = "Extra MATK / SATK skill groups for this project, on top of your main list (`~/.agents/chosenMatlabSkills.md`).";
-    L(end+1) = "Groups marked `Yes (main list)` come from the main list and are always included; change them there.";
-    L(end+1) = "Set **Use** to `Yes` for extra groups this project needs, then run `registerMatlabSkills(Scope=""project"")`";
-    L(end+1) = "in the project folder: it sets them up for this project for every agent (`.claude/skills`, `.codex/skills`,";
-    L(end+1) = "`.github/skills` through the MathWorks installer, and `.cursor/skills` for Cursor).";
+    L(end+1) = "Extra skill groups for this project, on top of your main list (`~/.agents/chosenMatlabSkills.md`).";
+    L(end+1) = "Groups marked `Yes (main list)` come from the main list and are always included.";
+    L(end+1) = "To change this list, run `agenticMATLAB_registerSkills(Scope=""project"")` in the project folder.";
 else
-    L(end+1) = "# MATLAB / Simulink skills for your coding agents";
+    L(end+1) = "# MATLAB, Simulink and Polyspace skills for your coding agents";
     L(end+1) = "";
-    L(end+1) = "These are the agent skill groups in the MATLAB Agentic Toolkit (MATK) and the Simulink Agentic Toolkit (SATK),";
-    L(end+1) = "with the skills in each group. Set **Use** to `Yes` for the groups you want, then run `registerMatlabSkills`";
-    L(end+1) = "to set up every skill of each Yes group for all projects and all your coding agents: Claude Code, Codex,";
-    L(end+1) = "GitHub Copilot and OpenCode through the MathWorks installer (`~/.claude/skills`, `~/.codex/skills`, `~/.copilot/skills` and OpenCode's),";
-    L(end+1) = "and Cursor as copies in `~/.cursor/skills`.";
+    L(end+1) = "The skill groups of your toolkits, and which ones are set up for all projects in all your coding agents.";
+    L(end+1) = "To change them, run `agenticMATLAB_registerSkills`. This file is written by that command: changes you";
+    L(end+1) = "make here can be lost. A project can add groups with its own list in `<project>/.agents/`.";
     L(end+1) = "";
-    L(end+1) = "This is your main list. A project can add groups on top of it with its own list in `<project>/.agents/`.";
-    L(end+1) = "New groups in a release are added as `No`, and new skills in a Yes group are set up the next time you run";
-    L(end+1) = "`registerMatlabSkills`.";
+    L(end+1) = "**Toolkits:** " + strjoin([toolkit.list().product] + " (" + [toolkit.list().short] + ")", ", ");
 end
 L(end+1) = "";
 L(end+1) = "_Last updated: " + string(datetime("now", "Format", "yyyy-MM-dd HH:mm")) + "_";
@@ -47,7 +41,7 @@ end
 L(end+1) = "";
 L(end+1) = "## Global skills (already included for every project)";
 L(end+1) = "";
-L(end+1) = "The toolkits mark these groups as required, so `setupMatlabAgents` and `registerMatlabSkills` always set them up for every project and every agent. Nothing to edit here.";
+L(end+1) = "The toolkits mark these groups as required, so they are always set up for every project and every agent.";
 L(end+1) = "";
 L(end+1) = "| Toolkit | Group | Skills | Use |";
 L(end+1) = "|---|---|---|---|";
@@ -60,7 +54,7 @@ for k = 1:numel(kits)
     end
 end
 
-% Editable tables: one row per group, one per toolkit.
+% The other groups: one row per group, one per toolkit.
 for k = 1:numel(kits)
     kt = kits(k);
     L(end+1) = ""; %#ok<AGROW>
@@ -78,12 +72,25 @@ for k = 1:numel(kits)
     end
 end
 
+% Choices of toolkits that are turned off, so that turning one on again brings them back.
+off = setdiff(["MATK", "SATK", "PATK"], [kits.short], "stable");
+kept = strings(0, 1);
+for key = string(keys(choices))
+    part = split(key, "/");
+    if any(upper(part(1)) == off) && any(choices(key) == ["Yes", "No"])
+        kept(end+1) = sprintf("| %s | %s | %s |", upper(part(1)), part(2), choices(key)); %#ok<AGROW>
+    end
+end
+if ~isempty(kept)
+    L = [L(:); ""; "## Choices kept for toolkits that are not set up"; ""; "| Toolkit | Group | Use |"; "|---|---|---|"; kept(:)];
+end
+
 % Change history, newest first (main list only).
 if ~isProject
     L(end+1) = "";
     L(end+1) = "## Change history";
     L(end+1) = "";
-    L(end+1) = "Added by `registerMatlabSkills` when a new MATK or SATK release appears, or skills are added or removed. Newest first.";
+    L(end+1) = "Added by `agenticMATLAB_registerSkills` when a new toolkit release appears, or skills are added or removed. Newest first.";
     L(end+1) = "";
     if isempty(history)
         L(end+1) = "_No changes recorded yet._";
@@ -94,7 +101,7 @@ end
 L(end+1) = "";
 
 fid = fopen(file, "w", "n", "UTF-8");
-if fid < 0, error("registerMatlabSkills:write", "Cannot write %s", file); end
+if fid < 0, error("agenticMATLAB_registerSkills:write", "Cannot write %s", file); end
 cleanup = onCleanup(@() fclose(fid));
 fprintf(fid, "%s\n", L);
 end

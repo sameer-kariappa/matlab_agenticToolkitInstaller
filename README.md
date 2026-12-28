@@ -1,8 +1,8 @@
-# MATLAB and Simulink Agentic Toolkits for Cursor, Claude Code, Codex, GitHub Copilot, OpenCode, Grok Build, and Devin
+# MATLAB, Simulink, and Polyspace Agentic Toolkits for Cursor, Claude Code, Codex, GitHub Copilot, OpenCode, Grok Build, and Devin
 
 ![Install, choose skills, share MATLAB, then connect your agent](docs/workflow.svg)
 
-Run MATLAB&reg; and Simulink&reg; with these AI coding agents:
+Run MATLAB&reg;, Simulink&reg;, and Polyspace&reg; with these AI coding agents:
 
 1. [Cursor](https://cursor.com)
 2. [Claude Code](https://claude.com/product/claude-code), including the Code tab in the Claude desktop app
@@ -13,10 +13,11 @@ Run MATLAB&reg; and Simulink&reg; with these AI coding agents:
 7. [Devin](https://devin.ai) (Devin CLI and Devin Desktop)
 
 This repository uses the MathWorks [Agentic Toolkit Installer](https://github.com/matlab/agentic-toolkit-installer)
-to set up these toolkits for your agent, from MATLAB:
+to set up the toolkits you choose for your agents, from MATLAB:
 
 - [MATLAB Agentic Toolkit (GitHub)](https://github.com/matlab/matlab-agentic-toolkit) — provides agent skills for MATLAB
 - [Simulink Agentic Toolkit (GitHub)](https://github.com/matlab/simulink-agentic-toolkit) — provides agent skills for Simulink
+- [Polyspace Agentic Toolkit (GitHub)](https://github.com/mathworks/polyspace-agentic-toolkit) — provides agent skills and an MCP server for Polyspace
 - [MATLAB MCP Server (GitHub)](https://github.com/matlab/matlab-mcp-server) — connects agents to MATLAB and Simulink
 
 > [!NOTE]
@@ -44,7 +45,10 @@ to set up these toolkits for your agent, from MATLAB:
 
 ## Requirements
 
-- MATLAB R2023a or later, for both MATLAB-only and Simulink setups. Earlier releases are not supported.
+- MATLAB R2023a or later to run these scripts, whichever toolkits you choose. Earlier releases are not supported.
+- For the Simulink Agentic Toolkit: Simulink.
+- For the Polyspace Agentic Toolkit: Polyspace as You Code, Bug Finder, Code Prover, or Polyspace Test, R2025a or
+  later.
 - One or more supported AI coding agents:
   - [Cursor](https://cursor.com)
   - [Claude Code](https://claude.com/product/claude-code), or the Code tab in the Claude desktop app
@@ -72,60 +76,105 @@ to set up these toolkits for your agent, from MATLAB:
 Close your coding agents and any other MATLAB sessions. The installer adds toolboxes to MATLAB, and MATLAB
 sessions that are running pick them up only after a restart.
 
-Then run this command in MATLAB:
+Then call `agenticMATLAB_setup` in MATLAB.
+
+#### Syntax
 
 ```matlab
-setupMatlabAgents()
+agenticMATLAB_setup
+agenticMATLAB_setup(toolkits)
+agenticMATLAB_setup(toolkits,Name=Value)
+info = agenticMATLAB_setup(___)
 ```
 
-For setup options, such as installing into a different MATLAB, using an installer you already downloaded, or
-looking for agents in other folders, see [`setupMatlabAgents` options](docs/Reference.md#setupmatlabagents).
+#### Description
+
+`agenticMATLAB_setup` opens a window where you choose the toolkits, then sets them up in every supported coding
+agent on this computer. If you are not sure which syntax to use, use this one.
+
+<img src="docs/chooseToolkitsApp.png" alt="Window with a checkbox for the MATLAB, Simulink, and Polyspace Agentic Toolkits" width="500">
+
+`agenticMATLAB_setup(toolkits)` sets up the toolkits you name, without the window. Specify `toolkits` as one of
+these values, or as an array of them:
+
+| Value | Toolkit |
+|---|---|
+| `"matk"` | MATLAB Agentic Toolkit |
+| `"satk"` | Simulink Agentic Toolkit |
+| `"patk"` or `"polyspace"` | Polyspace Agentic Toolkit |
+| `"all"` | All three |
+
+`agenticMATLAB_setup(toolkits,Name=Value)` also sets options, such as which agents to set up. See
+[`agenticMATLAB_setup` options](docs/Reference.md#agenticmatlab_setup).
+
+`info = agenticMATLAB_setup(___)` also returns what was set up.
+
+#### Examples
+
+| To set up | Run |
+|---|---|
+| Toolkits you choose in a window | `agenticMATLAB_setup` |
+| MATLAB only | `agenticMATLAB_setup("matk")` |
+| MATLAB and Simulink | `agenticMATLAB_setup(["matk","satk"])` |
+| Polyspace only | `agenticMATLAB_setup("patk")` |
+| MATLAB, Simulink, and Polyspace | `agenticMATLAB_setup("all")` |
+| MATLAB in Cursor, Grok Build, and Devin only | `agenticMATLAB_setup("matk",Agents="Cursor")` |
+| MATLAB in agents that are not on the system PATH | `agenticMATLAB_setup("matk",AgentFolders="C:\portal\bin")` |
+
+#### Tips
+
+- Your choice is remembered: the next time, the window opens with it selected. The first time, MATLAB is
+  selected, Simulink is selected if it is installed, and Polyspace is not.
+- Each agent gets only what your toolkits need. If you leave out a toolkit you set up earlier, it is removed from
+  your agents.
+- Each run is also saved in a [log file](docs/Reference.md#log-files-and-older-installers), next to the installer in
+  `~/.matlab-agentic-setup`. The installer's own logs and older versions of the installer are kept there too. See
+  [Which Log to Look At](docs/Troubleshooting.md#which-log-to-look-at).
+- In a script or with `matlab -batch`, specify `toolkits`: there is no window, so leaving it out is an error.
 
 ### What Setup Does
 
-`setupMatlabAgents` finds the coding agents installed on this computer and sets up each of them:
+`agenticMATLAB_setup` finds the coding agents installed on this computer and sets up each of them:
 
 1. Checks the installed and latest toolkit versions, and removes a previous installation after you confirm.
-2. Checks your MATLAB release and Simulink.
-3. Downloads the MathWorks Agentic Toolkit Installer, and installs the MATLAB Agentic Toolkit, the Simulink
-   Agentic Toolkit, and the MATLAB MCP Server.
-4. Adds the MATLAB MCP Server to Claude Code, Codex, GitHub Copilot, OpenCode, Cursor, Grok Build, and Devin, set up the
-   same way for every agent.
-5. Registers the MATLAB and Simulink skills for every agent, then asks whether to register your user-level
-   skills now: these apply to all projects you work on on this computer. See [Register MATLAB and Simulink Skills](docs/Register-MATLAB-and-Simulink-Skills.md).
-6. Runs tests and prints a summary.
+2. Checks your MATLAB release, and Simulink and Polyspace.
+3. Downloads the MathWorks Agentic Toolkit Installer, and installs the toolkits.
+4. Adds the MCP servers that your toolkits need to Claude Code, Codex, GitHub Copilot, OpenCode, Cursor, Grok Build,
+   and Devin, set up the same way for every agent: the MATLAB MCP Server for MATLAB and Simulink, and the Polyspace
+   MCP Server for Polyspace.
+5. Registers the required skills of your toolkits, and any you chose before, for every agent. At the end, setup explains what skills are and asks
+   whether to choose the ones that fit your work now, for all your projects on this computer. If you choose **Later**,
+   setup reminds you how to do it. See [Register Skills](docs/Register-MATLAB-and-Simulink-Skills.md).
+6. Runs tests, then ends with one table of all seven agents (set up, failed, or not found) and a list of every warning
+   from the run.
 
 For each step in detail, see [How Setup Works](docs/Reference.md#how-setup-works).
 
 ### If Your Agents Are Not on the System PATH
 
-Setup finds an agent by its command (`claude`, `codex`, `copilot`, `cursor`, `grok`, or `devin`) in the folders the
-agents usually install into and on the system PATH. Some companies manage their agents through a portal and
-keep these commands off the PATH. In that case, give the folder that contains the command:
+If setup shows an agent you have as "Not found", this is the likely reason. Setup finds most agents by their command
+(`claude`, `codex`, `copilot`, `cursor`, `grok`, or `devin`) in the folders the agents usually install into and on the
+system PATH. Some companies manage their agents through a portal such as
+DevAI and keep these commands off the PATH. In that case, give the folder that contains the command. To find it, run
+`where claude` (Windows) or `which claude` (macOS and Linux) in the terminal where the agent works:
 
 ```matlab
-setupMatlabAgents(AgentFolders="C:\Users\<you>\<portal folder>\bin")
+agenticMATLAB_setup("matk",AgentFolders="C:\Users\<you>\DevAI\bin")
 ```
 
-The folders are saved, so `registerMatlabSkills` and later runs use them too. To clear them, run
-`setupMatlabAgents(AgentFolders=[])`. Ask your IT team before you set up agents that a portal manages. See
+The folder in this example is not a fixed location: ask your IT team or administrator for yours. The folders are
+saved, so `agenticMATLAB_registerSkills` and later runs use them too. A new value replaces them. To clear them, run
+`agenticMATLAB_setup(toolkits,AgentFolders=[])`. Ask your IT team before you set up agents that a portal manages. See
 [Troubleshooting](docs/Troubleshooting.md).
 
-### If You Also Use Polyspace
+### If You Use Polyspace
 
-Setup covers MATLAB and Simulink. To also set up the
-[Polyspace Agentic Toolkit](https://github.com/mathworks/polyspace-agentic-toolkit) in all your agents, run:
-
-```matlab
-setupMatlabAgents(IncludePolyspace=true)
-```
-
-Setup asks you to confirm, then warns you if it does not find Polyspace (R2025a or later) on this computer. See
-[Polyspace](docs/Agents-and-MCP.md#polyspace).
+Include `"patk"` in the toolkits, or select Polyspace in the window. Setup warns you if it does not find Polyspace
+(R2025a or later) on this computer. See [Polyspace](docs/Agents-and-MCP.md#polyspace).
 
 ### Restart MATLAB and Check the Setup
 
-After `setupMatlabAgents` finishes, restart MATLAB. The installer adds toolboxes to MATLAB, and they are on
+After `agenticMATLAB_setup` finishes, restart MATLAB. The installer adds toolboxes to MATLAB, and they are on
 the path only after a restart. Until then, `shareMATLABSession` and `satk_doctor` might not be found.
 
 After MATLAB restarts, run this command:
@@ -135,7 +184,7 @@ satk_doctor
 ```
 
 `satk_doctor` checks the toolkit's MATLAB tools, the MATLAB path, and MATLAB session sharing. It is part of
-the Simulink Agentic Toolkit, so it is available only when Simulink is installed. Fix any problems it reports.
+the Simulink Agentic Toolkit, so use it when you set up `"satk"`. Fix any problems it reports.
 
 ### Connect to a MATLAB Session
 
@@ -151,19 +200,20 @@ For more options, see [Connect to a MATLAB Session](docs/Agents-and-MCP.md#conne
 ## Verify
 
 Before you verify, [restart MATLAB and run `satk_doctor`](#restart-matlab-and-check-the-setup).
-Then restart your agent and ask it to list the MATLAB MCP tools. Expected result:
+Then restart your agent and ask it to list its MCP tools. Expected result:
 
-- The agent lists the `matlab` MCP server with its tools:
+- With `"matk"` or `"satk"`, the agent lists the `matlab` MCP server with its tools:
   - The MATLAB tools, such as `evaluate_matlab_code` and `run_matlab_test_file`.
-  - When Simulink is installed, the Simulink tools, such as `model_overview` and `model_read`.
+  - With `"satk"`, the Simulink tools, such as `model_overview` and `model_read`.
   - On MATLAB R2025a or later, the MATLAB desktop tools `read_matlab_desktop` and `control_matlab_desktop`.
     These tools need R2025a; on earlier releases they are not available.
 
   Which tools appear depends on your MATLAB release and on the toolkit versions, so this guide does not give a
   number. The tests below check that the tools work.
-- The agent's skills list includes the MATLAB and Simulink skills of the groups you chose.
+- With `"patk"`, the agent lists the `polyspace` MCP server.
+- The agent's skills list includes the skills of the groups you chose.
 
-Then run the two tests below in order. The MATLAB test checks the base connection first, so if the Simulink
+If you set up MATLAB and Simulink, run the two tests below in order. The MATLAB test checks the base connection first, so if the Simulink
 test fails, you know the issue is specific to the Simulink setup. Ask your agent:
 
 - To test MATLAB:
@@ -185,11 +235,11 @@ Expected result:
 
 ## Update
 
-MathWorks updates the toolkits regularly, typically every two weeks. To update them, run `setupMatlabAgents()`
-again from the folder that contains these scripts.
+MathWorks updates the toolkits regularly, typically every two weeks. To update them, run `agenticMATLAB_setup`
+again from the folder that contains these scripts. The window opens with the toolkits you chose last time.
 
 Until MathWorks supports your agent directly, we recommend keeping these scripts in a permanent folder and
-adding that folder to the MATLAB path, so that `setupMatlabAgents` and `registerMatlabSkills` work from any
+adding that folder to the MATLAB path, so that `agenticMATLAB_setup` and `agenticMATLAB_registerSkills` work from any
 current folder:
 
 ```matlab
@@ -203,8 +253,8 @@ To update these scripts, to upgrade from an older installation, or to uninstall,
 
 | Topic | Contents |
 |---|---|
-| [Register MATLAB and Simulink Skills](docs/Register-MATLAB-and-Simulink-Skills.md) | Register skills with `registerMatlabSkills`, choose skill groups for all projects or one project, and where skills go |
-| [Agents and the MATLAB MCP Server](docs/Agents-and-MCP.md) | Connect to a MATLAB session, Codex, GitHub Copilot and OpenCode settings, and tool timeouts |
+| [Register Skills](docs/Register-MATLAB-and-Simulink-Skills.md) | Register skills with `agenticMATLAB_registerSkills`, choose skill groups for all projects or one project, and where skills go |
+| [Agents and MCP Servers](docs/Agents-and-MCP.md) | Connect to a MATLAB session, Polyspace, Codex, GitHub Copilot and OpenCode settings, and tool timeouts |
 | [Update and Uninstall](docs/Update-and-Uninstall.md) | Update the toolkits and these scripts, upgrade from a previous installation, and uninstall |
 | [Reference](docs/Reference.md) | How setup works, where the toolkits are installed, options, and files |
 | [Troubleshooting](docs/Troubleshooting.md) | Common problems, and known issues and limitations |
@@ -212,11 +262,12 @@ To update these scripts, to upgrade from an older installation, or to uninstall,
 
 ## Data Collection
 
-The Agentic Toolkit Installer and the MATLAB MCP Server may collect fully anonymized usage information and
-send it to MathWorks. This data collection is on by default. To opt out, run
-`setupMatlabAgents(DisableTelemetry=true)`. For details, see
-[Data Collection](https://github.com/matlab/agentic-toolkit-installer#data-collection) in the Agentic Toolkit
-Installer documentation.
+By default, the MathWorks products that setup installs send information about their use to MathWorks. To opt out, run
+`agenticMATLAB_setup(toolkits,DisableTelemetry=true)`. For what each product sends, see its documentation:
+
+- MATLAB MCP Server: [Telemetry](https://github.com/matlab/matlab-mcp-server#telemetry)
+- Agentic Toolkit Installer: [Data Collection](https://github.com/matlab/agentic-toolkit-installer#data-collection)
+- Polyspace MCP Server: [Data Collection](https://github.com/mathworks/polyspace-agentic-toolkit#data-collection)
 
 ## Security Considerations
 
@@ -242,5 +293,5 @@ in the Agentic Toolkit Installer documentation.
 
 ## Disclaimer
 
-This is an independent project. It is not affiliated with or endorsed by The MathWorks, Inc. MATLAB and
-Simulink are registered trademarks of The MathWorks, Inc.
+This is an independent project. It is not affiliated with or endorsed by The MathWorks, Inc. MATLAB,
+Simulink, and Polyspace are registered trademarks of The MathWorks, Inc.

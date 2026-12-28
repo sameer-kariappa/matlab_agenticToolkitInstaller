@@ -9,7 +9,7 @@ if samePath(root, matlabroot)
     return
 end
 if ~isfolder(root)
-    error("setupMatlabAgents:badRoot", "MatlabRoot does not exist: %s", root);
+    error("agenticMATLAB_setup:badRoot", "MatlabRoot does not exist: %s", root);
 end
 rel = "";
 info = fullfile(root, "VersionInfo.xml");
@@ -22,11 +22,11 @@ if rel == ""
     if endsWith(lower(root), ["/bin", "\bin"])
         hint = " Do not include the bin folder.";
     end
-    error("setupMatlabAgents:badRoot", ...
+    error("agenticMATLAB_setup:badRoot", ...
         "MatlabRoot is not a MATLAB installation (no release in VersionInfo.xml): %s.%s", root, hint);
 end
 if rel < "R2023a"
-    error("setupMatlabAgents:oldRelease", ...
+    error("agenticMATLAB_setup:oldRelease", ...
         "MatlabRoot is MATLAB %s. These scripts need MATLAB R2023a or later: %s", rel, root);
 end
 end

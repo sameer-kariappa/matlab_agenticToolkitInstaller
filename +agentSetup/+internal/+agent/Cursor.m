@@ -14,7 +14,7 @@ classdef Cursor < agentSetup.internal.agent.Agent
     methods
         function app = locate(~)
             % Its "cursor" command in the AgentFolders, the app, or else the
-            % command on the PATH.
+            % command in the usual folders or on the PATH.
             import agentSetup.internal.util.*
             app = findCommand("cursor", false);
             if app ~= "", return; end
@@ -26,7 +26,7 @@ classdef Cursor < agentSetup.internal.agent.Agent
                 c = string(fullfile(getenv("LOCALAPPDATA"), "Programs", "cursor", "Cursor.exe"));
                 if isfile(c), app = c; return; end
             end
-            app = findOnPath("cursor");
+            app = findCommand("cursor");
         end
 
         function [result, msg] = setServer(~, file, name, server, serverArgs)
