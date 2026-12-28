@@ -22,7 +22,7 @@ try
         file = base + "_" + n + ".log";
     end
     writeText(file, join([name, "Date:   " + string(datetime("now", "Format", "yyyy-MM-dd HH:mm:ss")), ...
-        "MATLAB: R" + version("-release") + " (" + version + ")", "System: " + computer("arch"), "", ""], newline));
+        "Scripts: " + scriptsVersion(), "MATLAB: R" + version("-release") + " (" + version + ")", "System: " + computer("arch"), "", ""], newline));
     wasOn = string(get(0, "Diary")) == "on";
     oldFile = get(0, "DiaryFile");
     diary(file);
@@ -33,6 +33,11 @@ end
 logs.activeFile(file);
 stop = onCleanup(@() finish(file, wasOn, oldFile));
 printInfo("Log file: " + file);
+end
+
+function txt = scriptsVersion()
+have = agentSetup.internal.selfupdate.installedVersion();
+txt = strtrim(have.text + " " + have.commit);
 end
 
 function finish(file, wasOn, oldFile)

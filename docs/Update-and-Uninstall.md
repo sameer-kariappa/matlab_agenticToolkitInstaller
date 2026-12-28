@@ -18,22 +18,38 @@ to run `agenticMATLAB_registerSkills` so that you can enable skill groups added 
 
 ## Update These Scripts
 
-To update these scripts, download the
-[latest release](https://github.com/sameer-kariappa/matlab_agenticToolkitInstaller/releases/latest), which
-lists what changed, and extract it into your folder for these scripts, replacing the files there.
-If you update from v0.4.2 or earlier, the functions have [new names](Reference.md#old-function-names).
-Delete the old files, `setupMatlabAgents.m` and `registerMatlabSkills.m`, from your folder: extracting the new version
-does not remove them, and they no longer work.
-The scripts need the `+agentSetup` folder that comes with them: keep it in the same folder. (Only that
-folder goes on the MATLAB path; MATLAB finds `+agentSetup` through it.)
-
-Until MathWorks supports your agent directly, we recommend keeping these scripts in a permanent folder and
-adding that folder to the MATLAB path. Then `agenticMATLAB_setup` and `agenticMATLAB_registerSkills` work from any
-current folder:
+When there is a newer version of these scripts, `agenticMATLAB_setup` asks whether to update them before it does
+anything else. After the update it stops: run it again to use the new version. If you choose **Not now**, setup
+continues with the version you have. To update without running setup:
 
 ```matlab
-addpath("<your folder>")
+agenticMATLAB_selfUpdate                    % update, if there is a newer version
+agenticMATLAB_selfUpdate(CheckOnly=true)    % only check
 ```
+
+The update works in the folder the scripts are in, wherever that is, so your MATLAB path stays the same:
+
+1. It downloads the new version to a temporary folder and checks that it is complete.
+2. If you changed any of these scripts, it lists the changed files and asks before replacing them.
+3. It copies your present version to `~/.matlab-agentic-setup/archive/scripts-<version>`.
+4. It replaces the scripts, and deletes files that the new version no longer has. Your own files in the folder are
+   left alone. If a file cannot be replaced, your present version is put back.
+
+To go back to an older version, copy its files from the archive folder over the scripts. To stay on a version, use
+`agenticMATLAB_setup(toolkits,CheckForUpdate=false)`, which does not look for a newer one.
+
+Two kinds of copies are different:
+
+- **A clone of the Git repository** is not updated this way. Use `git pull`. Clones are for
+  [working on these scripts](Add-an-Agent.md); to use them, [download the release](../README.md#download).
+- **A "Source code" download** from GitHub does not say which version it is, so an update is always offered. The first
+  update turns it into a normal copy.
+
+### Update from v0.4.2 or Earlier
+
+These versions cannot update themselves. [Download the latest release](../README.md#download) once, into a **new**
+folder. Then delete the old folder, and remove it from your MATLAB path and `startup.m` if you added it there. The
+functions have [new names](Reference.md#old-function-names).
 
 ## Upgrade from a Previous Installation
 
@@ -118,5 +134,5 @@ For details, see
    remove it to load your other agents' skills again.
    If you set up Polyspace, also delete the `polyspace` entry from the file in steps 3, 5, and 6.
 7. In MATLAB, run `rmpref("MatlabAgenticToolkits")`.
-8. Delete `~/.matlab-agentic-setup/` (the installer, its older versions, and the log files), `~/.agents/chosenMatlabSkills.md`, and your folder for these scripts. If
+8. Delete `~/.matlab-agentic-setup/` (the installer, older versions of the installer and these scripts, and the log files), `~/.agents/chosenMatlabSkills.md`, and your folder for these scripts. If
    you added that folder to the MATLAB path, remove it with `rmpath("<your folder>")`.

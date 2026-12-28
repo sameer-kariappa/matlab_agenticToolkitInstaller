@@ -93,8 +93,23 @@ supports an agent, its `configure` sets it up: remove the agent's class from
 |---|---|
 | `agenticMATLAB_setup.m` | The seven setup steps, each a local function |
 | `agenticMATLAB_registerSkills.m` | Register the skills (the skill group window is `skills.choose` and `skills.chooseGroups`) |
+| `agenticMATLAB_selfUpdate.m` | Update these scripts; it replaces the files itself, with helpers in `+selfupdate` |
 | `+agentSetup/+internal` | Everything else, by namespace: `help agentSetup.internal` |
 | `+agentSetup/+internal/+legacy` | Earlier installations; removable as a whole: `help agentSetup.internal.legacy` |
 | `tests/unit` | Fast tests of the namespace functions, imports and Code Analyzer |
 | `tests/integration` | `agenticMATLAB_setup` and `agenticMATLAB_registerSkills` against a fake installer (macOS and Linux) |
 | `.github/workflows/tests.yml` | Runs all tests on Linux, Windows and macOS for every pull request |
+| `.github/workflows/release.yml` | Makes a draft release when a version tag is pushed |
+| `.github/scripts/build_release.py` | Builds the release files, `agenticMATLAB.zip` and `release.json` |
+
+## Make a Release
+
+1. Choose the version: the MathWorks installer's version (v0.5.0), with a fourth number for later releases for the
+   same installer (v0.5.0.1).
+2. Push the tag from `main`: `git tag v0.5.0.1`, then `git push origin v0.5.0.1`. The workflow runs the tests and makes
+   a draft release.
+3. On GitHub, write the notes and publish the draft as the latest release. From then on, `agenticMATLAB_setup` offers it.
+
+Do not edit the release files or move the tag of a published release: copies that already have that version would not
+see the change. Release the next number instead. The latest release must always have both files, or nobody is offered
+an update.
