@@ -63,27 +63,30 @@ addpath(folderName)
 
 ### Run Setup
 
-Close your coding agents and any other MATLAB sessions. The installer adds toolboxes to MATLAB, and MATLAB sessions that are running pick them up only after a restart. Run one of these commands in MATLAB:
+Close your coding agents and any other MATLAB sessions. The installer adds toolboxes to MATLAB, and MATLAB sessions that are running pick them up only after a restart.
+
+In MATLAB, run this command:
 
 ##### MATLAB
 
 ```matlab
 agenticMATLAB_setup
-agenticMATLAB_setup(["matk","satk"])
-info = agenticMATLAB_setup("all")
-
-% To set options, you can add Name=Value arguments.
-agenticMATLAB_setup("all",DisableTelemetry=true)
-agenticMATLAB_setup("all",AgentFolders="C:\Users\<you>\DevAI\bin")
 ```
 
-#### Description
-
-`agenticMATLAB_setup` opens a window where you choose the toolkits, then sets them up in every supported coding agent on this computer.
+A window opens where you choose the toolkits. Setup then sets them up in every supported coding agent on this computer.
 
 <img src="docs/chooseToolkitsApp.png" alt="Window with a checkbox for the MATLAB, Simulink, and Polyspace Agentic Toolkits" width="500">
 
-`agenticMATLAB_setup(["matk","satk"])` sets up the toolkits you name, without the window. Use one or more of these values:
+#### Other Ways to Run Setup
+
+| To | Run |
+| --- | --- |
+| Set up the toolkits you name, without the window | `agenticMATLAB_setup(["matk","satk"])` |
+| Set up all three toolkits, and stop them from sending usage information to MathWorks | `agenticMATLAB_setup("all",DisableTelemetry=true)` |
+| Also look for your agents in a folder you name, if your company manages them through a portal such as DevAI. See [If Your Agents Are Not on the System PATH](docs/Troubleshooting.md#if-your-agents-are-not-on-the-system-path). | `agenticMATLAB_setup("all",AgentFolders="C:\Users\<you>\DevAI\bin")` |
+| Also return what was set up | `info = agenticMATLAB_setup("all")` |
+
+To name toolkits, use one or more of these values:
 
 | Value | Toolkit |
 | --- | --- |
@@ -92,11 +95,7 @@ agenticMATLAB_setup("all",AgentFolders="C:\Users\<you>\DevAI\bin")
 | `"patk"` or `"polyspace"` | Polyspace Agentic Toolkit. See [Polyspace](docs/Agents-and-MCP.md#polyspace). |
 | `"all"` | All three |
 
-`agenticMATLAB_setup("all",DisableTelemetry=true)` sets up all three toolkits and stops them from sending usage information to MathWorks. For other options, such as which agents to set up, see [`agenticMATLAB_setup` options](docs/Reference.md#agenticmatlab_setup).
-
-`agenticMATLAB_setup("all",AgentFolders="C:\Users\<you>\DevAI\bin")` also looks for your agents in the folder you name. Use this if your company manages your agents through a portal such as DevAI. See [If Your Agents Are Not on the System PATH](docs/Troubleshooting.md#if-your-agents-are-not-on-the-system-path).
-
-`info = agenticMATLAB_setup("all")` also returns what was set up.
+For other options, such as which agents to set up, see [`agenticMATLAB_setup` options](docs/Reference.md#agenticmatlab_setup).
 
 #### Tips
 
