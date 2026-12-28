@@ -38,6 +38,10 @@ The update works in the folder the scripts are in, wherever that is, so your MAT
 To go back to an older version, copy its files from the archive folder over the scripts. To stay on a version, use
 `agenticMATLAB_setup(toolkits,CheckForUpdate=false)`, which does not look for a newer one.
 
+You can also run the [Download](../README.md#download) code again in the same folder. Unlike `agenticMATLAB_selfUpdate`,
+this replaces scripts you changed without asking, keeps no copy of your present version, and leaves files that the new
+version no longer has.
+
 Two kinds of copies are different:
 
 - **A clone of the Git repository** is not updated this way. Use `git pull`. Clones are for
@@ -48,7 +52,7 @@ Two kinds of copies are different:
 ### Update from v0.4.2 or Earlier
 
 These versions cannot update themselves. [Download the latest release](../README.md#download) once, into a **new**
-folder. Then delete the old folder, and remove it from your MATLAB path and `startup.m` if you added it there. The
+folder. Then delete the old folder, and remove it from your MATLAB path, your saved path, and `startup.m` if you added it there. The
 functions have [new names](Reference.md#old-function-names).
 
 ## Upgrade from a Previous Installation
