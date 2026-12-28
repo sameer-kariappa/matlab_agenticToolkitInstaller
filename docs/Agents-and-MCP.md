@@ -3,10 +3,12 @@
 [Back to the README](../README.md)
 
 - [Connect to a MATLAB Session](#connect-to-a-matlab-session)
+- [Tools Your Agent Lists](#tools-your-agent-lists)
 - [Codex, GitHub Copilot, and OpenCode](#codex-github-copilot-and-opencode)
 - [Grok Build](#grok-build)
 - [Devin](#devin)
 - [Polyspace](#polyspace)
+- [Other Agents](#other-agents)
 - [Tool Timeout](#tool-timeout)
 - [How the MCP Server Entries Are Set Up](#how-the-mcp-server-entries-are-set-up)
 
@@ -26,6 +28,17 @@ recently ran this command. You can also add this command to your
 
 > [!TIP]
 > Keep your agent's working folder and the MATLAB current folder the same.
+
+## Tools Your Agent Lists
+
+When you ask your agent to list its MCP tools, the `matlab` server shows:
+
+- With `"matk"` or `"satk"`, the MATLAB tools, such as `evaluate_matlab_code` and `run_matlab_test_file`.
+- With `"satk"`, also the Simulink tools, such as `model_overview` and `model_read`.
+- On MATLAB R2025a or later, the MATLAB desktop tools `read_matlab_desktop` and `control_matlab_desktop`. On earlier
+  releases they are not available.
+
+Which tools appear depends on your MATLAB release and on the toolkit versions.
 
 ## Codex, GitHub Copilot, and OpenCode
 
@@ -137,6 +150,13 @@ How the Polyspace MCP server finds Polyspace:
 To remove Polyspace from your agents, run setup again without it, or, if you do not want to update the toolkits,
 run for example `agenticMATLAB_registerSkills(Toolkits=["matk","satk"])`. This removes the Polyspace skills and the
 `polyspace` MCP server from every agent.
+
+## Other Agents
+
+For agents that these scripts do not set up, including Gemini CLI and Sourcegraph Amp, see the
+[manual installation guide](https://github.com/sameer-kariappa/matlab_agenticToolkits_manualInstall) or MathWorks'
+[Manual Coding Agent Setup](https://github.com/matlab/simulink-agentic-toolkit/blob/main/Manual-Coding-Agent-Setup.md).
+To add support for an agent to these scripts, see [Add an Agent](Add-an-Agent.md).
 
 ## Tool Timeout
 

@@ -4,6 +4,7 @@
 
 - [Which Log to Look At](#which-log-to-look-at)
 - [Common Problems](#common-problems)
+- [If Your Agents Are Not on the System PATH](#if-your-agents-are-not-on-the-system-path)
 - [Known Issues and Limitations](#known-issues-and-limitations)
 
 ## Which Log to Look At
@@ -24,15 +25,17 @@ include your user name: check them before you share them. For more, see
 |---|---|
 | `shareMATLABSession`, `satk_doctor`, or the MCP tools fail with "Undefined function" | Restart MATLAB after setup, so that the toolboxes the installer added are on the path. If the problem continues, the installer did not find MATLAB: see the next row. |
 | Setup warns that the installer output does not show `Installing toolkits for R20xx`, or the output shows `Unable to find MATLAB` | The installer did not find MATLAB, so it installed no MATLAB toolboxes. Run `agenticMATLAB_setup(toolkits,MatlabRoot="<matlabroot>")` with your MATLAB installation folder, not its `bin` folder. |
-| `agenticMATLAB_setup` or `agenticMATLAB_registerSkills` is "Undefined" | MATLAB is not in the folder that contains these scripts. Change to that folder, or add it to the MATLAB path. See [Update These Scripts](Update-and-Uninstall.md#update-these-scripts). |
+| `agenticMATLAB_setup` or `agenticMATLAB_registerSkills` is "Undefined" | The folder that contains these scripts is not on the MATLAB path. `addpath` lasts only until you close MATLAB. Change to that folder, or add it to the path permanently: see [Update](../README.md#update). |
+| `savepath` warns that it cannot save the path | You cannot write to the file where MATLAB saves its path, which is common on computers that your company manages. Add the line `addpath("<folder that contains these scripts>")` to your [`startup.m`](https://www.mathworks.com/help/matlab/ref/startup.html) instead. |
+| The Simulink tools do not work, or the Simulink test in [Verify](../README.md#verify) fails | Restart MATLAB, then run `satk_doctor` in MATLAB and fix any problems it reports. It checks the toolkit's MATLAB tools, the MATLAB path, and MATLAB session sharing. It is part of the Simulink Agentic Toolkit, so it is available only when you set up `"satk"`. |
 | A tool call fails with `no valid MATLAB environments found` | No MATLAB session is shared, and the MCP server cannot find MATLAB to start one. This is common on macOS. Run `shareMATLABSession()` in MATLAB first. See [How the MCP Server Entries Are Set Up](Agents-and-MCP.md#how-the-mcp-server-entries-are-set-up). |
 | The agent does not see the MATLAB tools | Restart your agent after setup. In Cursor, check that the `matlab` MCP server is enabled in Cursor Settings. In Claude Code, run `claude mcp list`. In Grok Build, run `grok mcp list` or `grok inspect`. In Devin, run `devin mcp list`, and in Devin Desktop start a new chat. |
 | Setup stops in step 4 because of a previous installation | Run the installer once yourself in a terminal, then run `agenticMATLAB_setup` again with `SkipInstall=true`. See [Upgrade from a Previous Installation](Update-and-Uninstall.md#upgrade-from-a-previous-installation). |
 | `agenticMATLAB_setup` says "Say which toolkits to set up" | MATLAB is running without its desktop, so there is no window to ask in. Specify the toolkits, for example `agenticMATLAB_setup(["matk","satk"])`. |
 | MATLAB does not recognize `setupMatlabAgents` or `registerMatlabSkills`, or they stop with an error | The functions were renamed in v0.5.0. If the old files are still in your folder, delete them. See [Old Function Names](Reference.md#old-function-names). |
 | Skills from an update are missing | Run `agenticMATLAB_registerSkills` again, and run `agenticMATLAB_registerSkills(Scope="project")` in projects with project-scope skill groups. |
-| An agent has no MATLAB skills or MCP server | Check that the toolkit is one you chose: run `agenticMATLAB_setup` and look at the window. Only installed agents are set up. If you installed the agent after setup, run `agenticMATLAB_registerSkills(Choose=false)` or `agenticMATLAB_setup` again. If it is installed, check that its command (`claude`, `codex`, `copilot`, `cursor`, `grok`, or `devin`) runs in a terminal. If the command is not on the PATH, see the next row. |
-| Setup reports an agent as "not found", but it is installed and works through your company's portal (for example DevAI) | The agent's command is not on the system PATH, so neither setup nor the MathWorks installer can find it. Find the folder that contains the command (`claude`, `codex`, `copilot`, `cursor`, `grok`, or `devin`; on Windows `.exe` or `.cmd`), and run `agenticMATLAB_setup(toolkits,AgentFolders="<that folder>")`. The folder is saved for later runs. If you already saved a folder, give both, because a new value replaces the saved ones: `AgentFolders=["<saved folder>","<that folder>"]`. If the portal starts the agent under a different command name, or manages the agent's settings itself, `AgentFolders` cannot help: ask your IT team to add the MATLAB MCP server and skills through the portal. Ask your IT team before you set up an agent that a portal manages. |
+| An agent has no MATLAB skills or MCP server | Check that the toolkit is one you chose: run `agenticMATLAB_setup` and look at the window. Only installed agents are set up. If you installed the agent after setup, run `agenticMATLAB_registerSkills(Choose=false)` or `agenticMATLAB_setup` again. If it is installed, check that its command (`claude`, `codex`, `copilot`, `cursor`, `grok`, or `devin`) runs in a terminal. If the command is not on the PATH, see [If Your Agents Are Not on the System PATH](#if-your-agents-are-not-on-the-system-path). |
+| Setup reports an agent as "not found", but it is installed and works through your company's portal (for example DevAI) | The agent's command is not on the system PATH. See [If Your Agents Are Not on the System PATH](#if-your-agents-are-not-on-the-system-path). |
 | macOS blocks the MATLAB MCP Server | Gatekeeper quarantine. Setup clears it; if it comes back, run `xattr -d com.apple.quarantine "<storage folder>/bin/matlab-mcp-server"`. See [Where the Toolkits Are Installed](Reference.md#where-the-toolkits-are-installed). |
 | Tool calls time out | Increase the MCP tool timeout in your agent's settings. See [Tool Timeout](Agents-and-MCP.md#tool-timeout). |
 | The agent lists the `matlab` server twice | The server is registered at more than one scope, or an entry from a previous installation remains. Keep one `matlab` entry. |
@@ -47,6 +50,29 @@ include your user name: check them before you share them. For more, see
 | Setup says "Could not check for a newer version of these scripts" | MATLAB could not reach GitHub, for example because of a proxy. Setup continues with the version you have. To update by hand, [download the release](../README.md#download) into a new folder. |
 | `agenticMATLAB_selfUpdate` cannot write in the folder, or cannot replace a file | The folder is read-only, or another program has the file open. Your present version is still there. Close the other program, or [download the release](../README.md#download) into a folder of your own. |
 | Setup cannot download the installer | Check your internet connection and proxy, then run setup again. Or download the installer for your system from the [Agentic Toolkit Installer releases](https://github.com/matlab/agentic-toolkit-installer/releases) and run `agenticMATLAB_setup(toolkits,InstallerPath="<downloaded file>")`. |
+
+## If Your Agents Are Not on the System PATH
+
+If setup shows an agent you have as "Not found", this is the likely reason. Setup finds most agents by their command
+(`claude`, `codex`, `copilot`, `cursor`, `grok`, or `devin`) in the folders the agents usually install into and on the
+system PATH. Some companies manage their agents through a portal such as DevAI and keep these commands off the PATH.
+
+In that case, give the folder that contains the command. To find it, run `where claude` (Windows) or `which claude`
+(macOS and Linux) in the terminal where the agent works:
+
+```matlab
+agenticMATLAB_setup("all",AgentFolders="C:\Users\<you>\DevAI\bin")
+```
+
+The folder in this example is not a fixed location: ask your IT team or administrator for yours. Ask them too before
+you set up an agent that a portal manages.
+
+- **Later runs**: setup remembers the folder, and `agenticMATLAB_registerSkills` uses it too. To clear it, run
+  `agenticMATLAB_setup(toolkits,AgentFolders=[])`.
+- **More than one folder**: a new value replaces the saved ones, so give them all:
+  `AgentFolders=["<saved folder>","<new folder>"]`.
+- **When this cannot help**: if the portal starts the agent under a different command name, or manages the agent's
+  settings itself, ask your IT team to add the MATLAB MCP server and skills through the portal.
 
 ## Known Issues and Limitations
 
